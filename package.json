@@ -1,0 +1,23 @@
+{
+  "name": "skillrank-collector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Gom skill hot mỗi ngày cho app SkillRank (bước A2: phần đọc nguồn).",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@vercel/blob": "^3.0.0",
+    "@vercel/oidc": "^6.0.6",
+    "@vercel/schedules": "^0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "@types/node": "^22.0.0"
+  }
+}

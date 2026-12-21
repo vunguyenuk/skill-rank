@@ -1,0 +1,43 @@
+export type SourceId =
+  | 'skills.sh' | 'github' | 'awesome-list' | 'anthropic' | 'hackernews'
+  | 'stackoverflow' | 'skillsmp' | 'claude-skills-hub' | 'claude-marketplaces';
+
+export interface Metrics {
+  /** Tổng lượt cài (skills.sh). Mức tăng 24 giờ = tổng hôm nay trừ tổng trong bảng hôm qua. */
+  installs?: number;
+  /** Lượt cài giờ vừa qua trừ cùng giờ hôm qua (skills.sh). Chỉ dùng ngày đầu, khi chưa có bảng hôm qua. */
+  installsHourChange?: number;
+  stars?: number;
+}
+
+/** Một skill như một nguồn thấy nó. Gộp trùng ở bước A3. */
+export interface RawSkill {
+  source: SourceId;
+  name: string;
+  /** "owner/repo", chữ thường, nếu tìm ra kho GitHub. Là khóa để gộp trùng. */
+  repo?: string;
+  url: string;
+  description?: string;
+  metrics: Metrics;
+}
+
+/** Một bài thảo luận (HN, Stack Overflow) nhắc tới skill. */
+export interface Mention {
+  source: SourceId;
+  url: string;
+  title: string;
+  points: number;
+  comments: number;
+  repos: string[];
+  createdAt: string;
+}
+
+export interface SourceResult {
+  source: SourceId;
+  skills: RawSkill[];
+  mentions: Mention[];
+  /** Có khi nguồn lỗi; bảng vẫn chạy tiếp với nguồn khác. */
+  error?: string;
+}
+
+export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;

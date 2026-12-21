@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/daily.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "skillrank-daily": {
+      "schedule": "0 7 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "function": "api/daily"
+    }
+  }
+}

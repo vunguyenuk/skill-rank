@@ -1,0 +1,26 @@
+{
+ "total_count": 23620,
+ "items": [
+  {
+   "full_name": "thedotmack/claude-mem",
+   "name": "claude-mem",
+   "html_url": "https://github.com/thedotmack/claude-mem",
+   "description": "Persistent Context Across Sessions for Every Agent –  Captures everything your agent does during sessions, compresses it with AI, and injects relevant context back into future sessions. Works with Claude Code, OpenClaw, Codex, Gemini, Hermes, Copilot, OpenCode + More",
+   "stargazers_count": 123651
+  },
+  {
+   "full_name": "paperclipai/paperclip",
+   "name": "paperclip",
+   "html_url": "https://github.com/paperclipai/paperclip",
+   "description": "The open-source app everyone uses to manage agents at work",
+   "stargazers_count": 123410
+  },
+  {
+   "full_name": "tt-a1i/archify",
+   "name": "archify",
+   "html_url": "https://github.com/tt-a1i/archify",
+   "description": "Turn any idea, plan, or codebase into an interactive diagram or one-page answer: 10 diagram types, Architecture Diagnosis, Story video and PR walkthroughs. An Agent Skill for Claude Code, Codex, Cursor and more.",
+   "stargazers_count": 112855
+  }
+ ]
+}

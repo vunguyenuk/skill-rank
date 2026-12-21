@@ -1,0 +1,1 @@
+{ "results": [ { "name": "a11y-contrast-check", "description": "Flags text and color pairs with low contrast", "stars": "1,050", "source_url": "https://github.com/a11y-lab/a11y-contrast-check" } ] }

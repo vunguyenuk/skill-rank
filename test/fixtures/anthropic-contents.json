@@ -1,0 +1,3 @@
+[ { "name": "pdf", "type": "dir", "path": "skills/pdf", "html_url": "https://github.com/anthropics/skills/tree/main/skills/pdf" },
+  { "name": "README.md", "type": "file", "path": "skills/README.md", "html_url": "https://github.com/anthropics/skills/blob/main/skills/README.md" },
+  { "name": "docx", "type": "dir", "path": "skills/docx", "html_url": "https://github.com/anthropics/skills/tree/main/skills/docx" } ]

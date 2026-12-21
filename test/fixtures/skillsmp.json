@@ -1,0 +1,1 @@
+{ "data": { "skills": [ { "name": "design-token-sync", "description": "Syncs colors and type between Figma and code", "githubUrl": "https://github.com/tokens-studio/design-token-sync", "stars": 860 } ] } }
