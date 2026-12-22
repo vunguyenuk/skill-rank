@@ -1,0 +1,17 @@
+{
+ "id": "x",
+ "audits": [
+  {
+   "provider": "Gen Agent Trust Hub",
+   "status": "pass"
+  },
+  {
+   "provider": "Socket",
+   "status": "pass"
+  },
+  {
+   "provider": "Snyk",
+   "status": "pass"
+  }
+ ]
+}

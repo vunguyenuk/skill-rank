@@ -21,6 +21,10 @@ export interface MergedSkill {
   aliases: string[];
   /** Kho có nhiều skill: sao và PR là của cả kho, không riêng skill này. */
   repoShared: boolean;
+  /** Mã trên skills.sh để hỏi trang kiểm an toàn. */
+  skillsShId?: string;
+  /** Có dấu hiệu bơm số ở skills.sh. */
+  suspect: boolean;
   mentions: Mention[];
 }
 
@@ -68,6 +72,8 @@ function build(slug: string, repo: string | undefined, entries: RawSkill[], repo
     starsFrom,
     aliases: repo && !repoShared ? [`${repo}#*`] : [],
     repoShared,
+    skillsShId: pick(entries, ['skills.sh', 'anthropic'], (e) => e.skillsShId),
+    suspect: entries.some((e) => e.suspect),
     mentions: [],
   };
 }

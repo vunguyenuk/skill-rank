@@ -6,14 +6,14 @@ import { mergeSkills } from '../src/merge.ts';
 import { scoreSkill } from '../src/score.ts';
 import { runDaily } from '../src/daily.ts';
 import { memoryStore } from '../src/store.ts';
-import { fakeFetch } from './helpers.ts';
+import { fakeFetch, SKILLS_DAY1, SKILLS_DAY2 } from './helpers.ts';
 
 const raw = (source: RawSkill['source'], name: string, repo: string | undefined, metrics: RawSkill['metrics'] = {}): RawSkill =>
   ({ source, name, repo, url: repo ? `https://github.com/${repo}` : `https://x/${name}`, metrics });
 const res = (source: RawSkill['source'], skills: RawSkill[]): SourceResult => ({ source, skills, mentions: [] });
 const at = (d: string) => new Date(`${d}T00:00:00Z`);
-const ok = { 'skills.sh/api/v1/skills': 'skillssh-hot.json' };
-const ok2 = { 'skills.sh/api/v1/skills': 'skillssh-hot-day2.json' };
+const ok = { ...SKILLS_DAY1 };
+const ok2 = { ...SKILLS_DAY2 };
 
 test('R1: mọi nguồn lỗi thì giữ bảng hôm qua cho app, không lưu ngày rỗng', async () => {
   const store = memoryStore();
@@ -72,11 +72,10 @@ test('R5: bảng hôm qua rỗng thì không đánh New cho mọi skill', async 
   assert.ok(b.skills.every((s) => !s.isNew && s.rankChange === null));
 });
 
-test('R6: skill mới chỉ có số theo giờ được quy ra ngày, không bị đẩy xuống cuối', () => {
+test('R6 (sửa 22/12): skill mới chỉ có số theo giờ thì chưa có mức tăng, không quy ra ngày', () => {
   const [s] = mergeSkills([res('skills.sh', [raw('skills.sh', 'x', 'a/x', { installs: 50, installsHourChange: 12 })])]);
-  assert.equal(scoreSkill(s).gain, 12 * 24);
+  assert.deepEqual([scoreSkill(s).gain, scoreSkill(s).gainBasis], [0, 'none']);
 });
-
 test('R7: tên khác của cùng một skill ở trang danh mục không tạo dòng thứ hai', () => {
   const merged = mergeSkills([res('skills.sh', [raw('skills.sh', 'figma-auto-layout-pro', 'o/figma', { installs: 10 })]),
     res('skillsmp', [raw('skillsmp', 'Figma Auto-Layout', 'o/figma', { stars: 40 })]),

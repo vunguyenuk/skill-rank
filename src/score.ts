@@ -10,23 +10,20 @@ export const WEIGHTS = { gain: 1, discussion: 0.5, prRegularity: 1, extraSource:
 /** Ngày của từng số (installsAt, starsAt) để tính đúng khi số được mang sang từ ngày trước. */
 export type Previous = Record<string, { installs?: number; installsAt?: string; stars?: number; starsAt?: string; starsFrom?: SourceId }>;
 export interface PrActivity { prs7d: number; prDays7d: number }
-/** day: so với bảng hôm qua. hour: ngày đầu, chỉ có mức đổi theo giờ của skills.sh. none: chưa đo được. */
-export type GainBasis = 'day' | 'hour' | 'none';
+/** day: so với bảng hôm qua. none: chưa đủ số (chưa có số hôm qua), không đoán. */
+export type GainBasis = 'day' | 'none';
 
 export interface Scored { gain: number; gainBasis: GainBasis; discussion: number; prs7d: number; prDays7d: number; score: number }
 
 const dayNumber = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
-
-/** Lượt cài một giờ quy ra một ngày, cho skill chưa có số hôm qua (thường là skill mới nổi). */
-export const HOURS_PER_DAY = 24;
 
 /** today: ngày của bảng; days: số ngày tới bảng đem ra so, dùng khi số không ghi ngày. Lỡ ngày thì chia đều để vẫn là mức tăng một ngày. */
 export function scoreSkill(s: MergedSkill, prev?: Previous[string], pr?: PrActivity, ctx: { today?: string; days?: number } = {}): Scored {
   const daysSince = (at?: string) => (at && ctx.today ? Math.max(1, dayNumber(ctx.today) - dayNumber(at)) : ctx.days ?? 1);
   let gain = 0;
   let gainBasis: GainBasis = 'none';
+  // Chỉ một cách: tổng hôm nay trừ tổng hôm qua. Chưa có số hôm qua thì gain = 0, gainBasis = 'none' (không nhân số theo giờ lên).
   if (prev?.installs !== undefined && s.installs !== undefined) { gain += Math.max(0, s.installs - prev.installs) / daysSince(prev.installsAt); gainBasis = 'day'; }
-  else if (s.installsHourChange !== undefined) { gain += Math.max(0, s.installsHourChange) * HOURS_PER_DAY; gainBasis = 'hour'; }
   // Sao là của cả kho: chỉ tính khi kho có một skill, skill không có lượt cài riêng, và hai ngày lấy sao cùng một nguồn.
   const sameStarSource = prev?.starsFrom === undefined || prev.starsFrom === s.starsFrom;
   if (!s.repoShared && s.installs === undefined && sameStarSource && prev?.stars !== undefined && s.stars !== undefined) {

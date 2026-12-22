@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fakeFetch } from './helpers.ts';
+import { fakeFetch, SKILLS_DAY1, SKILLS_DAY2 } from './helpers.ts';
 import { runDaily } from '../src/daily.ts';
 import { memoryStore, fileStore, type DayRecord } from '../src/store.ts';
 import { boardDate, type Board } from '../src/board.ts';
 
-const day1 = () => fakeFetch({ 'skills.sh/api/v1/skills': 'skillssh-hot.json' });
-const day2 = () => fakeFetch({ 'skills.sh/api/v1/skills': 'skillssh-hot-day2.json' });
+const day1 = () => fakeFetch({ ...SKILLS_DAY1 });
+const day2 = () => fakeFetch({ ...SKILLS_DAY2 });
 const at = (d: string) => new Date(`${d}T00:00:00Z`); // 7:00 giờ Việt Nam
 const opts = (d: string) => ({ now: at(d), vercelOidcToken: 'tok', prTop: 0 });
 const row = (b: Board, name: string) => b.skills.find((s) => s.name === name)!;
@@ -35,7 +35,7 @@ test('ngày sau: mức tăng 24 giờ theo bảng hôm qua, có lên xuống và
   assert.deepEqual([hig.rank, hig.rankChange, hig.isNew], [1, 1, false], 'hạng 2 lên hạng 1: lên 1');
   assert.deepEqual([figma.rank, figma.rankChange], [2, -1]);
   assert.deepEqual([copy.isNew, copy.rankChange], [true, null]);
-  assert.equal(copy.gainBasis, 'hour', 'skill mới chưa có số hôm qua thì dùng mức đổi theo giờ');
+  assert.deepEqual([copy.gain, copy.gainBasis], [0, 'none'], 'skill mới chưa có số hôm qua: chưa đủ số, không đoán');
 });
 
 test('lỡ một ngày: so với ngày gần nhất, chia mức tăng theo số ngày', async () => {

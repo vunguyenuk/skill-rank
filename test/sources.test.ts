@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeFetch, fixture } from './helpers.ts';
+import { fakeFetch, fixture, SKILLS_DAY1, SKILLS_DAY2 } from './helpers.ts';
 import { readSkillsSh } from '../src/sources/skillssh.ts';
 import { readGitHub, SKILL_TOPICS } from '../src/sources/github.ts';
 import { parseMarkdownList, readAwesomeLists, readAnthropic } from '../src/sources/lists.ts';
@@ -8,18 +8,32 @@ import { readHackerNews, readStackOverflow } from '../src/sources/discussions.ts
 import { readSkillsMp, readClaudeSkillsHub, readClaudeMarketplaces } from '../src/sources/directories.ts';
 import { collectAll } from '../src/collect.ts';
 
-test('skills.sh: đọc tổng lượt cài và mức đổi theo giờ, bỏ bản sao, gửi mã Vercel', async () => {
-  const f = fakeFetch({ 'skills.sh/api/v1/skills': 'skillssh-hot.json' });
+test('skills.sh: tổng lượt cài lấy ở All Time, lượt cài trong giờ lấy ở Hot, bỏ bản sao, gửi mã Vercel', async () => {
+  const f = fakeFetch(SKILLS_DAY1);
   const r = await readSkillsSh(f, 'tok');
   assert.equal(r.error, undefined);
   assert.equal(r.skills.length, 2, 'bản sao (isDuplicate) bị bỏ');
-  assert.deepEqual(r.skills[0], { source: 'skills.sh', name: 'figma-auto-layout-pro', repo: 'figma-tools/figma-auto-layout-pro',
-    url: 'https://skills.sh/figma-tools/figma-auto-layout-pro/figma-auto-layout-pro', description: 'Turns hand-drawn frames into auto layout',
-    metrics: { installs: 8420, installsHourChange: 52 } });
-  assert.equal(f.calls[0].headers.authorization, 'Bearer tok');
-  assert.match(f.calls[0].url, /view=hot/);
+  const figma = r.skills.find((s) => s.name === 'figma-auto-layout-pro')!;
+  assert.equal(figma.skillsShId, 'figma-tools/figma-auto-layout-pro/figma-auto-layout-pro');
+  assert.deepEqual(figma.metrics, { installs: 8420, installsHour: 83, installsHourChange: 52 }, 'installs là tổng, không phải số trong giờ');
+  assert.equal(figma.suspect, undefined);
+  assert.ok(f.calls.every((c) => c.headers.authorization === 'Bearer tok'));
+  assert.ok(f.calls.some((c) => /view=hot/.test(c.url)) && f.calls.some((c) => /view=all-time/.test(c.url)));
 });
 
+test('skills.sh: lượt cài trong giờ bằng tổng (hôm qua chưa có lượt nào) thì đánh dấu nghi ngờ', async () => {
+  const r = await readSkillsSh(fakeFetch({ 'view=hot': 'skillssh-hot-campaign.json', 'view=all-time': 'skillssh-alltime-campaign.json' }), 'tok');
+  const bad = r.skills.find((s) => s.name === 'telegram-bot-automation')!;
+  const good = r.skills.find((s) => s.name === 'figma-auto-layout-pro')!;
+  assert.equal(bad.suspect, true);
+  assert.equal(good.suspect, undefined);
+});
+
+test('Claude Skills Hub: kho đọc từ trường source.repo của API thật', async () => {
+  const r = await readClaudeSkillsHub(fakeFetch({ 'claudeskills.info': 'hub-real.json' }));
+  assert.equal(r.skills[0].repo, 'mattpocock/skills');
+  assert.equal(r.skills[0].url, 'https://github.com/mattpocock/skills/tree/HEAD/skills/productivity/grill-me');
+});
 test('skills.sh: thiếu mã Vercel thì báo lỗi, không gọi mạng', async () => {
   const f = fakeFetch({});
   const r = await readSkillsSh(f, undefined);

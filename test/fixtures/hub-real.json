@@ -1,0 +1,19 @@
+{
+ "total": 1,
+ "limit": 20,
+ "offset": 0,
+ "results": [
+  {
+   "slug": "skills-grill-me",
+   "name": "grill-me",
+   "description": "A relentless interview to sharpen a plan or design.",
+   "category": "communication",
+   "type": "skill",
+   "stars": 354840,
+   "source": {
+    "repo": "mattpocock/skills",
+    "url": "https://github.com/mattpocock/skills/tree/HEAD/skills/productivity/grill-me"
+   }
+  }
+ ]
+}

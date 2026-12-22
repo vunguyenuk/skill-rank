@@ -3,9 +3,11 @@ export type SourceId =
   | 'stackoverflow' | 'skillsmp' | 'claude-skills-hub' | 'claude-marketplaces';
 
 export interface Metrics {
-  /** Tổng lượt cài (skills.sh). Mức tăng 24 giờ = tổng hôm nay trừ tổng trong bảng hôm qua. */
+  /** Tổng lượt cài (skills.sh, bảng All Time). Mức tăng 24 giờ = tổng hôm nay trừ tổng trong bảng hôm qua. */
   installs?: number;
-  /** Lượt cài giờ vừa qua trừ cùng giờ hôm qua (skills.sh). Chỉ dùng ngày đầu, khi chưa có bảng hôm qua. */
+  /** Lượt cài trong giờ vừa qua (skills.sh, bảng Hot). Chỉ để soi dấu hiệu bơm số, không dùng tính điểm. */
+  installsHour?: number;
+  /** Lượt cài giờ vừa qua trừ cùng giờ hôm qua (skills.sh, bảng Hot). Chỉ lưu lại, không dùng tính điểm. */
   installsHourChange?: number;
   stars?: number;
 }
@@ -18,6 +20,10 @@ export interface RawSkill {
   repo?: string;
   url: string;
   description?: string;
+  /** Mã trên skills.sh "{source}/{slug}", để hỏi trang kiểm an toàn. */
+  skillsShId?: string;
+  /** Có dấu hiệu bơm số (xem sources/skillssh.ts). Không lên bảng. */
+  suspect?: boolean;
   metrics: Metrics;
 }
 

@@ -6,7 +6,7 @@ import { tagFields } from '../src/fields.ts';
 import { rankSkills, scoreSkill } from '../src/score.ts';
 import { readPrActivity } from '../src/sources/prs.ts';
 import { buildBoard, boardDate } from '../src/board.ts';
-import { fakeFetch } from './helpers.ts';
+import { fakeFetch, SKILLS_DAY1, SKILLS_DAY2 } from './helpers.ts';
 
 const raw = (source: RawSkill['source'], name: string, repo: string | undefined, metrics: RawSkill['metrics'] = {}, description?: string): RawSkill =>
   ({ source, name, repo, url: repo ? `https://github.com/${repo}` : `https://example.com/${name}`, description, metrics });
@@ -74,14 +74,11 @@ test('điểm: skill tăng nhiều hơn đứng trên', () => {
   assert.ok(ranked.every((r) => r.gainBasis === 'day'));
 });
 
-test('điểm: ngày đầu chưa có bảng hôm qua thì dùng mức đổi theo giờ, không âm', () => {
-  const [s] = mergeSkills([res('skills.sh', [raw('skills.sh', 'x', 'a/x', { installs: 50, installsHourChange: 12 })])]);
-  assert.deepEqual(scoreSkill(s).gain, 12 * 24, 'số một giờ quy ra một ngày');
-  assert.equal(scoreSkill(s).gainBasis, 'hour');
-  const [neg] = mergeSkills([res('skills.sh', [raw('skills.sh', 'y', 'a/y', { installs: 50, installsHourChange: -5 })])]);
-  assert.equal(scoreSkill(neg).gain, 0);
+test('điểm: ngày đầu chưa có bảng hôm qua thì không có mức tăng, không nhân số theo giờ lên', () => {
+  const [s] = mergeSkills([res('skills.sh', [raw('skills.sh', 'x', 'a/x', { installs: 50, installsHour: 12, installsHourChange: 12 })])]);
+  assert.equal(scoreSkill(s).gain, 0);
+  assert.equal(scoreSkill(s).gainBasis, 'none');
 });
-
 test('điểm: sao mới chỉ cộng khi kho có một skill', () => {
   const single = mergeSkills([res('github', [raw('github', 'solo', 'o/solo', { stars: 150 })])])[0];
   assert.equal(scoreSkill(single, { stars: 100 }).gain, 50);
@@ -120,7 +117,7 @@ test('bảng: ngày theo giờ Việt Nam', () => {
 });
 
 test('bảng: chạy đủ từ đầu tới cuối, có nguồn thiếu, chỉ hỏi PR cho các skill đầu bảng', async () => {
-  const f = fakeFetch({ 'skills.sh/api/v1/skills': 'skillssh-hot.json', 'search/repositories': 'github-search.json', 'search/issues': 'github-prs.json' });
+  const f = fakeFetch({ ...SKILLS_DAY1, 'search/repositories': 'github-search.json', 'search/issues': 'github-prs.json' });
   const board = await buildBoard(f, { now: new Date('2026-12-21T00:00:00Z'), vercelOidcToken: 'tok', githubToken: 'gh', prTop: 3 });
   assert.equal(board.date, '2026-12-21');
   assert.equal(board.firstDay, true);
@@ -134,7 +131,7 @@ test('bảng: chạy đủ từ đầu tới cuối, có nguồn thiếu, chỉ 
 });
 
 test('bảng: ngày sau dùng số của bảng hôm qua để tính mức tăng 24 giờ', async () => {
-  const f = fakeFetch({ 'skills.sh/api/v1/skills': 'skillssh-hot.json' });
+  const f = fakeFetch({ ...SKILLS_DAY1 });
   const board = await buildBoard(f, { now: new Date('2026-12-21T00:00:00Z'), vercelOidcToken: 'tok', prTop: 0,
     previous: { 'figma-tools/figma-auto-layout-pro#figma-auto-layout-pro': { installs: 7180 } } });
   const s = board.skills.find((x) => x.name === 'figma-auto-layout-pro')!;

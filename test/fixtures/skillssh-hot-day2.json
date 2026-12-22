@@ -1,5 +1,42 @@
-{ "skills": [
-  { "id": "figma-tools/figma-auto-layout-pro/figma-auto-layout-pro", "slug": "figma-auto-layout-pro", "name": "figma-auto-layout-pro", "source": "figma-tools/figma-auto-layout-pro", "url": "https://skills.sh/figma-tools/figma-auto-layout-pro/figma-auto-layout-pro", "description": "Turns hand-drawn frames into auto layout", "installs": 9660, "installsYesterday": 40, "change": 30 },
-  { "id": "apple-kit/hig-review/hig-review", "slug": "hig-review", "name": "hig-review", "source": "apple-kit/hig-review", "url": "https://skills.sh/apple-kit/hig-review/hig-review", "installs": 4000, "installsYesterday": 50, "change": 20 },
-  { "id": "words/ux-copy-polish/ux-copy-polish", "slug": "ux-copy-polish", "name": "ux-copy-polish", "source": "words/ux-copy-polish", "url": "https://skills.sh/words/ux-copy-polish/ux-copy-polish", "description": "Rewrites button and error text", "installs": 312, "installsYesterday": 0, "change": 9 }
-] }
+{
+ "data": [
+  {
+   "id": "figma-tools/figma-auto-layout-pro/figma-auto-layout-pro",
+   "slug": "figma-auto-layout-pro",
+   "name": "figma-auto-layout-pro",
+   "source": "figma-tools/figma-auto-layout-pro",
+   "sourceType": "github",
+   "installUrl": "https://github.com/figma-tools/figma-auto-layout-pro",
+   "url": "https://skills.sh/figma-tools/figma-auto-layout-pro/figma-auto-layout-pro",
+   "installs": 70,
+   "description": "Turns hand-drawn frames into auto layout",
+   "installsYesterday": 40,
+   "change": 30
+  },
+  {
+   "id": "apple-kit/hig-review/hig-review",
+   "slug": "hig-review",
+   "name": "hig-review",
+   "source": "apple-kit/hig-review",
+   "sourceType": "github",
+   "installUrl": "https://github.com/apple-kit/hig-review",
+   "url": "https://skills.sh/apple-kit/hig-review/hig-review",
+   "installs": 70,
+   "installsYesterday": 50,
+   "change": 20
+  },
+  {
+   "id": "words/ux-copy-polish/ux-copy-polish",
+   "slug": "ux-copy-polish",
+   "name": "ux-copy-polish",
+   "source": "words/ux-copy-polish",
+   "sourceType": "github",
+   "installUrl": "https://github.com/words/ux-copy-polish",
+   "url": "https://skills.sh/words/ux-copy-polish/ux-copy-polish",
+   "installs": 9,
+   "description": "Rewrites button and error text",
+   "installsYesterday": 0,
+   "change": 9
+  }
+ ]
+}

@@ -50,7 +50,10 @@ export async function runDaily(fetcher: Fetcher, store: BoardStore, o: Omit<Buil
   }
 
   const missing = new Set(board.missing.map((m) => m.source));
-  if (board.skills.length === 0 || (missing.has('skills.sh') && missing.has('github'))) return board;
+  // Không đọc được nguồn nào để xét: giữ bảng cũ. Đọc được nhưng lọc an toàn bỏ hết: vẫn lưu bảng rỗng,
+  // để app không còn thấy bảng cũ có thể chứa skill độc.
+  const screenedSome = (board.safety?.considered ?? 0) > 0;
+  if ((board.skills.length === 0 && !screenedSome) || (missing.has('skills.sh') && missing.has('github'))) return board;
 
   await store.write(today, { board, snapshot: carryForward(prev?.snapshot ?? {}, snapshot, today) });
   await store.publish(board);

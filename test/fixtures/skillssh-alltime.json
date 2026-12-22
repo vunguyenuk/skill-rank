@@ -1,0 +1,25 @@
+{
+ "data": [
+  {
+   "id": "figma-tools/figma-auto-layout-pro/figma-auto-layout-pro",
+   "slug": "figma-auto-layout-pro",
+   "name": "figma-auto-layout-pro",
+   "source": "figma-tools/figma-auto-layout-pro",
+   "sourceType": "github",
+   "installUrl": "https://github.com/figma-tools/figma-auto-layout-pro",
+   "url": "https://skills.sh/figma-tools/figma-auto-layout-pro/figma-auto-layout-pro",
+   "installs": 8420,
+   "description": "Turns hand-drawn frames into auto layout"
+  },
+  {
+   "id": "apple-kit/hig-review/hig-review",
+   "slug": "hig-review",
+   "name": "hig-review",
+   "source": "apple-kit/hig-review",
+   "sourceType": "github",
+   "installUrl": "https://github.com/apple-kit/hig-review",
+   "url": "https://skills.sh/apple-kit/hig-review/hig-review",
+   "installs": 2310
+  }
+ ]
+}

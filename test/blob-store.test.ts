@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blobStore, type BlobApi } from '../src/blob-store.ts';
 import { runDaily } from '../src/daily.ts';
-import { fakeFetch } from './helpers.ts';
+import { fakeFetch, SKILLS_DAY1, SKILLS_DAY2 } from './helpers.ts';
 
 /** Kho Blob giả trong bộ nhớ, đủ 3 hàm put, list, del như @vercel/blob. */
 function fakeBlob() {
@@ -28,8 +28,8 @@ function fakeBlob() {
   return { api, read, files };
 }
 
-const day1 = () => fakeFetch({ 'skills.sh/api/v1/skills': 'skillssh-hot.json' });
-const day2 = () => fakeFetch({ 'skills.sh/api/v1/skills': 'skillssh-hot-day2.json' });
+const day1 = () => fakeFetch({ ...SKILLS_DAY1 });
+const day2 = () => fakeFetch({ ...SKILLS_DAY2 });
 
 test('Blob: lưu từng ngày vào days/, bảng cho app ở latest.json, công khai, không thêm đuôi ngẫu nhiên', async () => {
   const b = fakeBlob();

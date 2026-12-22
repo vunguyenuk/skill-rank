@@ -40,7 +40,7 @@ export function readAnthropic(fetcher: Fetcher, token: string | undefined): Prom
     const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
     const items = await getJson<Content[]>(fetcher, 'https://api.github.com/repos/anthropics/skills/contents/skills', headers);
     const skills: RawSkill[] = items.filter((c) => c.type === 'dir').map((c) => ({
-      source: 'anthropic', name: c.name, repo: 'anthropics/skills', url: c.html_url, metrics: {} }));
+      source: 'anthropic', name: c.name, repo: 'anthropics/skills', url: c.html_url, skillsShId: `anthropics/skills/${c.name}`, metrics: {} }));
     return { skills, mentions: [] };
   });
 }

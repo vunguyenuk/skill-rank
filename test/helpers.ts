@@ -17,3 +17,12 @@ export function fakeFetch(routes: Record<string, string | number>): Fetcher & { 
   f.calls = calls;
   return f;
 }
+
+/** Đường giả cho skills.sh: bảng Hot (lượt cài trong giờ), All Time (tổng), trang kiểm an toàn (mặc định đủ 3 pass). */
+export const skillsSh = (day: 1 | 2, audit = 'skillssh-audit-pass.json'): Record<string, string> => ({
+  'skills/audit/': audit,
+  'view=hot': day === 1 ? 'skillssh-hot.json' : 'skillssh-hot-day2.json',
+  'view=all-time': day === 1 ? 'skillssh-alltime.json' : 'skillssh-alltime-day2.json',
+});
+export const SKILLS_DAY1 = skillsSh(1);
+export const SKILLS_DAY2 = skillsSh(2);

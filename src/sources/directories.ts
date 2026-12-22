@@ -24,7 +24,10 @@ export function readSkillsMp(fetcher: Fetcher, apiKey?: string, queries = ['clau
   });
 }
 
-interface HubItem { name?: string; description?: string; stars?: number; url?: string; source_url?: string; github?: string }
+// API thật trả kho ở trường source: { repo: "owner/repo", url } (đọc 22/12/2026); các trường còn lại để phòng bản cũ.
+// stars ở đây là sao của cả kho, không riêng skill.
+interface HubItem { name?: string; description?: string; stars?: number; url?: string; source_url?: string; github?: string;
+  source?: { repo?: string; url?: string } }
 
 export function readClaudeSkillsHub(fetcher: Fetcher, query = ''): Promise<SourceResult> {
   return safely('claude-skills-hub', async () => {
@@ -32,8 +35,9 @@ export function readClaudeSkillsHub(fetcher: Fetcher, query = ''): Promise<Sourc
       `https://claudeskills.info/api/v1/search?type=skill&q=${encodeURIComponent(query)}`);
     const items = body.results ?? body.items ?? body.data ?? [];
     const skills: RawSkill[] = items.filter((i) => i.name).map((i) => {
-      const url = i.source_url ?? i.github ?? i.url ?? '';
-      return { source: 'claude-skills-hub', name: i.name!, repo: repoFromUrl(url), url, description: i.description, metrics: { stars: num(i.stars) } };
+      const url = i.source?.url ?? i.source_url ?? i.github ?? i.url ?? '';
+      const repo = i.source?.repo && /^[^/\s]+\/[^/\s]+$/.test(i.source.repo) ? i.source.repo.toLowerCase() : repoFromUrl(url);
+      return { source: 'claude-skills-hub', name: i.name!, repo, url, description: i.description, metrics: { stars: num(i.stars) } };
     });
     return { skills, mentions: [] };
   });

@@ -5,6 +5,7 @@ import { mergeSkills } from './merge.ts';
 import { rankSkills, type GainBasis, type Previous } from './score.ts';
 import { readPrActivity } from './sources/prs.ts';
 import type { Field } from './fields.ts';
+import { screen, type SafetyStats } from './safety.ts';
 
 export interface BoardSkill {
   rank: number;
@@ -42,11 +43,13 @@ export interface Board {
   /** 50 skill đầu; app hiện 10 skill đầu của All hoặc của ngành đã chọn. */
   skills: BoardSkill[];
   missing: { source: string; error: string }[];
+  /** Lọc an toàn: bao nhiêu skill bị bỏ vì dấu hiệu bơm số, chưa được kiểm, hoặc không qua đủ 3 lần kiểm của skills.sh. */
+  safety?: SafetyStats;
 }
 
 export const boardDate = (now: Date) => now.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number }
+export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number; maxAudits?: number }
 
 export async function buildBoard(fetcher: Fetcher, o: BuildOptions): Promise<Board> {
   return (await buildDay(fetcher, o)).board;
@@ -59,12 +62,17 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
   const prTop = o.prTop ?? 30;
   const size = o.size ?? 50;
   const today = boardDate(o.now);
-  const first = rankSkills(merged, { previous: o.previous, previousDays: o.previousDays, today });
+  // Skill có dấu hiệu bơm số hoặc không có trên skills.sh (không có trang kiểm an toàn) thì không hỏi PR cho tốn lượt.
+  const eligible = (s: { suspect: boolean; skillsShId?: string }) => !s.suspect && !!s.skillsShId;
+  const first = rankSkills(merged, { previous: o.previous, previousDays: o.previousDays, today }).filter(eligible);
   const repos = [...new Set(first.slice(0, prTop).map((s) => s.repo).filter((r): r is string => !!r))];
   const prActivity = prTop > 0 ? await readPrActivity(fetcher, o.githubToken, repos, o.now) : new Map();
   // Skill chỉ có tên trong một danh sách, không có số nào để xếp, thì không lên bảng.
-  const ranked = rankSkills(merged, { previous: o.previous, previousDays: o.previousDays, today, prActivity })
-    .filter((s) => s.score > 0 || s.stars !== undefined || s.installs !== undefined).slice(0, size);
+  const candidates = rankSkills(merged, { previous: o.previous, previousDays: o.previousDays, today, prActivity })
+    .filter((s) => s.score > 0 || s.stars !== undefined || s.installs !== undefined);
+  // Lọc an toàn: chỉ giữ skill qua đủ 3 lần kiểm của skills.sh (safety.ts).
+  const { kept: ranked, stats: safety } = await screen(fetcher, o.vercelOidcToken, candidates, size, o.maxAudits);
+  if (!o.vercelOidcToken) missing.push({ source: 'skills.sh-audit', error: 'missing Vercel OIDC token: no skill can pass the safety check' });
   const snapshot: Previous = {};
   for (const s of merged) {
     if (s.installs === undefined && s.stars === undefined) continue;
@@ -85,6 +93,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       sources: s.sources, score: Math.round(s.score * 1000) / 1000, rankChange: null, isNew: false,
     })),
     missing,
+    safety,
   };
   return { board, snapshot };
 }
