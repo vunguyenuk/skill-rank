@@ -101,3 +101,16 @@ enum SourceInfo {
         sources.sorted { (priority.firstIndex(of: $0) ?? 99) < (priority.firstIndex(of: $1) ?? 99) }
     }
 }
+
+/// history.json của bộ gom: hạng và điểm mỗi ngày (30 ngày) của skill trên bảng hôm nay,
+/// lấy đúng từ các bảng đã lưu. Ngày skill không có trên bảng thì không có số.
+struct BoardHistory: Codable, Equatable {
+    let date: String
+    let days: [String]
+    let skills: [String: [String: HistoryPoint]]
+
+    struct HistoryPoint: Codable, Equatable {
+        let rank: Int
+        let score: Double
+    }
+}

@@ -14,6 +14,8 @@ final class BoardStore {
 
     /// latest.json công khai trên Vercel Blob của dự án skill-rank.
     static let latestURL = URL(string: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json")!
+    /// history.json cùng kho, bộ gom đăng mỗi sáng cùng với bảng.
+    static let historyURL = URL(string: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json")!
 
     private(set) var board: Board?
     private(set) var phase: Phase = .loading
@@ -21,16 +23,23 @@ final class BoardStore {
     private(set) var isOffline = false
     private(set) var savedAt: Date?
 
-    /// Điểm theo ngày của các bảng máy này đã tải, cho biểu đồ ở màn chi tiết.
+    /// Điểm theo ngày của các bảng máy này đã tải. Chỉ dùng khi chưa có history.json của bộ gom.
     let history = ScoreHistory()
+    /// Tệp lịch sử của bộ gom, giữ bản gần nhất trong máy.
+    private(set) var published: BoardHistory?
 
     private let session: URLSession
     private let cacheURL: URL
+    private let historyCacheURL: URL
 
     init(session: URLSession = .shared) {
         self.session = session
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         self.cacheURL = caches.appendingPathComponent("latest-board.json")
+        self.historyCacheURL = caches.appendingPathComponent("history.json")
+        if let data = try? Data(contentsOf: historyCacheURL) {
+            published = try? JSONDecoder().decode(BoardHistory.self, from: data)
+        }
         if let data = try? Data(contentsOf: cacheURL), let saved = try? JSONDecoder().decode(Board.self, from: data) {
             board = saved
             history.record(saved)
@@ -52,6 +61,7 @@ final class BoardStore {
             phase = .loaded
             try? data.write(to: cacheURL, options: .atomic)
             savedAt = Date()
+            await refreshHistory()
         } catch {
             if board != nil {
                 isOffline = true
@@ -59,6 +69,25 @@ final class BoardStore {
             } else {
                 phase = .failedNothingSaved
             }
+        }
+    }
+
+    /// Lịch sử của đúng ngày bảng đang hiện; khác ngày thì không dùng.
+    var historyForBoard: BoardHistory? {
+        guard let board, let published, published.date == board.date else { return nil }
+        return published
+    }
+
+    private func refreshHistory() async {
+        do {
+            var request = URLRequest(url: Self.historyURL)
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            let (data, response) = try await session.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+            published = try JSONDecoder().decode(BoardHistory.self, from: data)
+            try? data.write(to: historyCacheURL, options: .atomic)
+        } catch {
+            // Chưa có tệp hoặc mất mạng: biểu đồ dùng bảng đã tải trong máy.
         }
     }
 }

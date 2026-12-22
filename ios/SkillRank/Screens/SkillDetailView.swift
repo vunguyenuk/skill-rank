@@ -117,8 +117,23 @@ struct SkillDetailView: View {
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
-            DailyChart(series: store.history.series(for: skill.key, endingAt: board.date))
+            DailyChart(series: chart.series, subtitle: chart.subtitle)
         }
+    }
+
+    /// Có history.json của bộ gom thì dùng nó: số ngày skill có trên bảng trong 30 ngày.
+    /// Chưa có thì dùng các bảng máy này đã tải, và nói rõ là "trên máy này".
+    private var chart: (series: [Double?], subtitle: String) {
+        let dates = ScoreHistory.dates(endingAt: board.date)
+        if let history = store.historyForBoard {
+            let points = history.skills[skill.key] ?? [:]
+            let days = points.count
+            let subtitle = days >= ScoreHistory.window ? "Last 30 days" : "On the board for \(days) day\(days == 1 ? "" : "s")"
+            return (dates.map { points[$0]?.score }, subtitle)
+        }
+        let series = store.history.series(for: skill.key, endingAt: board.date)
+        let days = series.compactMap { $0 }.count
+        return (series, "Scores from \(days) day\(days == 1 ? "" : "s") on this phone")
     }
 
     @ViewBuilder

@@ -154,6 +154,7 @@ struct PromptBlock: View {
 struct DailyChart: View {
     /// 30 ô, ô cuối là hôm nay; nil là ngày không có số.
     let series: [Double?]
+    let subtitle: String
 
     private var daysWithData: Int { series.compactMap { $0 }.count }
 
@@ -183,11 +184,6 @@ struct DailyChart: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Hot score per day. \(subtitle).")
-    }
-
-    /// Chỉ đếm ngày có bảng trong máy này, không nói số ngày skill nằm trên bảng.
-    private var subtitle: String {
-        daysWithData >= 30 ? "Last 30 days" : "Scores from \(daysWithData) day\(daysWithData == 1 ? "" : "s") on this phone"
     }
 
     private var bars: some View {
