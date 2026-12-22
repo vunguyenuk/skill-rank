@@ -1,8 +1,10 @@
 // Bước A5 · nơi lưu trên mạng: Vercel Blob (kho công khai, cùng tài khoản Vercel, không cần mã riêng).
 // days/<ngày>.json: bảng + số liệu của ngày (chỉ là số công khai: lượt cài, sao). latest.json: bảng cho app tải.
+// history.json: điểm và hạng mỗi ngày của skill trên bảng hôm nay, 30 ngày, cho biểu đồ của app.
 // Nhận các hàm put/list/del của @vercel/blob từ ngoài vào để kiểm tra được mà không cần mạng.
 import type { Board } from './board.ts';
 import type { BoardStore, DayRecord } from './store.ts';
+import type { History } from './history.ts';
 
 export interface PutOpts { access: 'public'; addRandomSuffix: boolean; allowOverwrite: boolean; contentType: string; cacheControlMaxAge: number }
 
@@ -15,6 +17,7 @@ export interface BlobApi {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DAYS = 'days/';
 const LATEST = 'latest.json';
+const HISTORY = 'history.json';
 
 export function blobStore(api: BlobApi, read: typeof fetch = fetch): BoardStore {
   const all = async (prefix: string) => {
@@ -45,5 +48,7 @@ export function blobStore(api: BlobApi, read: typeof fetch = fetch): BoardStore 
     remove: async (d) => { const hit = await find(`${DAYS}${d}.json`); if (hit) await api.del(hit.url); },
     latest: () => getJson<Board>(LATEST),
     publish: async (b) => { await putJson(LATEST, b, 300); },
+    publishHistory: async (h) => { await putJson(HISTORY, h, 300); },
+    history: () => getJson<History>(HISTORY),
   };
 }

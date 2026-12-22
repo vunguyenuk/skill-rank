@@ -35,7 +35,7 @@ test('Blob: lưu từng ngày vào days/, bảng cho app ở latest.json, công 
   const b = fakeBlob();
   const store = blobStore(b.api, b.read);
   await runDaily(day1(), store, { now: new Date('2026-12-21T00:00:00Z'), vercelOidcToken: 't', prTop: 0 });
-  assert.deepEqual([...b.files.keys()].sort(), ['days/2026-12-21.json', 'latest.json']);
+  assert.deepEqual([...b.files.keys()].sort(), ['days/2026-12-21.json', 'history.json', 'latest.json']);
   const latest = b.files.get('latest.json')!;
   assert.equal(latest.opts.access, 'public');
   assert.equal(latest.opts.addRandomSuffix, false);

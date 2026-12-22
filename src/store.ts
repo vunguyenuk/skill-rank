@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Board } from './board.ts';
 import type { Previous } from './score.ts';
+import type { History } from './history.ts';
 
 export interface DayRecord { board: Board; snapshot: Previous }
 
@@ -16,6 +17,9 @@ export interface BoardStore {
   /** Bảng mới nhất cho app tải (không kèm số liệu nội bộ). */
   latest(): Promise<Board | undefined>;
   publish(board: Board): Promise<void>;
+  /** Tệp lịch sử cho biểu đồ của app (history.json). */
+  publishHistory(history: History): Promise<void>;
+  history(): Promise<History | undefined>;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -23,6 +27,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function memoryStore(): BoardStore {
   const days = new Map<string, DayRecord>();
   let last: Board | undefined;
+  let hist: History | undefined;
   const copy = <T>(v: T): T => structuredClone(v);
   return {
     dates: async () => [...days.keys()].sort(),
@@ -31,6 +36,8 @@ export function memoryStore(): BoardStore {
     remove: async (d) => { days.delete(d); },
     latest: async () => (last ? copy(last) : undefined),
     publish: async (b) => { last = copy(b); },
+    publishHistory: async (h) => { hist = copy(h); },
+    history: async () => (hist ? copy(hist) : undefined),
   };
 }
 
@@ -50,5 +57,7 @@ export function fileStore(dir: string): BoardStore {
     remove: async (d) => { if (DATE.test(d)) await rm(path(d), { force: true }); },
     latest: () => readJson<Board>('latest'),
     publish: (b) => writeJson('latest', b),
+    publishHistory: (h) => writeJson('history', h),
+    history: () => readJson<History>('history'),
   };
 }

@@ -6,6 +6,7 @@ import type { Fetcher } from './types.ts';
 import { boardDate, buildDay, type Board, type BuildOptions } from './board.ts';
 import type { BoardStore } from './store.ts';
 import type { Previous } from './score.ts';
+import { buildHistory } from './history.ts';
 
 const MAX_GAP_DAYS = 7;
 const dayNumber = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
@@ -59,5 +60,17 @@ export async function runDaily(fetcher: Fetcher, store: BoardStore, o: Omit<Buil
   await store.publish(board);
   const keep = o.keepDays ?? 30;
   for (const d of await store.dates()) if (dayNumber(today) - dayNumber(d) >= keep) await store.remove(d);
+  // Tệp lịch sử dựng từ các bảng còn lưu. Lỗi ở bước này không làm hỏng bảng đã đăng.
+  try {
+    const boards = [];
+    for (const d of await store.dates()) {
+      if (d === today) continue;
+      const rec = await store.read(d).catch(() => undefined);
+      if (rec) boards.push(rec.board);
+    }
+    await store.publishHistory(buildHistory(board, boards, keep));
+  } catch (e) {
+    console.error(JSON.stringify({ history: String(e) }));
+  }
   return board;
 }

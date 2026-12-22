@@ -100,7 +100,7 @@ test('lưu ra thư mục: mỗi ngày một file, thêm latest.json cho app tả
   const store = fileStore(dir);
   await runDaily(day1(), store, opts('2026-12-21'));
   await runDaily(day2(), store, opts('2026-12-22'));
-  assert.deepEqual(readdirSync(dir).sort(), ['2026-12-21.json', '2026-12-22.json', 'latest.json']);
+  assert.deepEqual(readdirSync(dir).sort(), ['2026-12-21.json', '2026-12-22.json', 'history.json', 'latest.json']);
   const latest = JSON.parse(readFileSync(join(dir, 'latest.json'), 'utf8')) as Board;
   assert.equal(latest.date, '2026-12-22');
   assert.equal('snapshot' in latest, false, 'file của app chỉ có bảng, không có số liệu nội bộ');
