@@ -1,0 +1,73 @@
+import SwiftUI
+import UIKit
+
+// Màu lấy đúng từ bộ biến Teera (color/*) trong file Figma, hai chế độ Dark và Light.
+// Tên theo bảng ghép tên: color/<nhóm>/<tên> trên Figma thành Color.sr.<nhómTên>.
+
+extension Color {
+    static let sr = SRColors()
+}
+
+struct SRColors {
+    // Nền
+    let bgCanvas = Color(dark: 0x161616, light: 0xFFFFFF)
+    let bgRaised = Color(dark: 0x1E1E1E, light: 0xFFFFFF)
+    let bgSubtle = Color(dark: 0x1E1E1E, light: 0xF7F7F7)
+    let bgMuted = Color(dark: 0x2A2A2A, light: 0xF2F2F2)
+
+    // Chữ
+    let textPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
+    let textSecondary = Color(dark: 0xCFCFCF, light: 0x565656)
+    let textTertiary = Color(dark: 0x7F7F7F, light: 0x767676)
+
+    // Icon
+    let iconPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
+    let iconSecondary = Color(dark: 0x7F7F7F, light: 0x767676)
+
+    // Viền
+    let borderSubtle = Color(dark: 0x232323, light: 0xECECEC)
+    let borderDefault = Color(dark: 0x323232, light: 0xE3E3E3)
+
+    // Nút phụ, ô lọc
+    let actionSecondaryBg = Color(dark: 0x1E1E1E, light: 0xFFFFFF)
+
+    // Điểm nhấn
+    let accentEmber = Color(dark: 0xFA681D, light: 0xFA681D)
+    let accentEmberText = Color(dark: 0xFCA777, light: 0xB8430A)
+
+    // Trạng thái
+    let statusSuccessBg = Color(dark: 0x1F3A2D, light: 0xECFDF3)
+    let statusSuccessBorder = Color(dark: 0x275137, light: 0xD1FADF)
+    let statusSuccessFg = Color(dark: 0x22C55E, light: 0x16A34A)
+    let statusSuccessText = Color(dark: 0xB1EBC5, light: 0x15803D)
+
+    let statusWarningBg = Color(dark: 0x33290F, light: 0xFFFBEB)
+    let statusWarningBorder = Color(dark: 0x4A3A17, light: 0xFEF3C7)
+    let statusWarningFg = Color(dark: 0xFBBF24, light: 0xD97706)
+    let statusWarningText = Color(dark: 0xFCD88A, light: 0xB45309)
+
+    let statusDangerBg = Color(dark: 0x3D1D1D, light: 0xFEF2F2)
+    let statusDangerBorder = Color(dark: 0x5A2626, light: 0xFEE2E2)
+    let statusDangerFg = Color(dark: 0xF97373, light: 0xDC2626)
+    let statusDangerText = Color(dark: 0xFCA5A5, light: 0xB91C1C)
+}
+
+extension Color {
+    /// Màu đổi theo chế độ sáng tối của máy.
+    init(dark: UInt32, light: UInt32) {
+        self.init(uiColor: UIColor { traits in
+            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+        })
+    }
+}
+
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}
