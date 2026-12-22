@@ -1,0 +1,40 @@
+{
+ "data": [
+  {
+   "id": "kit42/react-kit/react-best-practices",
+   "slug": "react-best-practices",
+   "name": "react-best-practices",
+   "source": "kit42/react-kit",
+   "installs": 144,
+   "installsYesterday": 0,
+   "change": 144
+  },
+  {
+   "id": "kit42/react-kit/shadcn-ui",
+   "slug": "shadcn-ui",
+   "name": "shadcn-ui",
+   "source": "kit42/react-kit",
+   "installs": 144,
+   "installsYesterday": 0,
+   "change": 144
+  },
+  {
+   "id": "kit42/react-kit/supabase",
+   "slug": "supabase",
+   "name": "supabase",
+   "source": "kit42/react-kit",
+   "installs": 144,
+   "installsYesterday": 0,
+   "change": 144
+  },
+  {
+   "id": "figma-tools/figma-auto-layout-pro/figma-auto-layout-pro",
+   "slug": "figma-auto-layout-pro",
+   "name": "figma-auto-layout-pro",
+   "source": "figma-tools/figma-auto-layout-pro",
+   "installs": 83,
+   "installsYesterday": 31,
+   "change": 52
+  }
+ ]
+}

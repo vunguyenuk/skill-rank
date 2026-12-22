@@ -16,17 +16,17 @@ test('skills.sh: tổng lượt cài lấy ở All Time, lượt cài trong gi�
   const figma = r.skills.find((s) => s.name === 'figma-auto-layout-pro')!;
   assert.equal(figma.skillsShId, 'figma-tools/figma-auto-layout-pro/figma-auto-layout-pro');
   assert.deepEqual(figma.metrics, { installs: 8420, installsHour: 83, installsHourChange: 52 }, 'installs là tổng, không phải số trong giờ');
-  assert.equal(figma.suspect, undefined);
+  assert.equal(figma.burst, undefined);
   assert.ok(f.calls.every((c) => c.headers.authorization === 'Bearer tok'));
   assert.ok(f.calls.some((c) => /view=hot/.test(c.url)) && f.calls.some((c) => /view=all-time/.test(c.url)));
 });
 
-test('skills.sh: lượt cài trong giờ bằng tổng (hôm qua chưa có lượt nào) thì đánh dấu nghi ngờ', async () => {
+test('skills.sh: lượt cài trong giờ bằng tổng (hôm qua chưa có lượt nào) thì đánh dấu burst', async () => {
   const r = await readSkillsSh(fakeFetch({ 'view=hot': 'skillssh-hot-campaign.json', 'view=all-time': 'skillssh-alltime-campaign.json' }), 'tok');
   const bad = r.skills.find((s) => s.name === 'telegram-bot-automation')!;
   const good = r.skills.find((s) => s.name === 'figma-auto-layout-pro')!;
-  assert.equal(bad.suspect, true);
-  assert.equal(good.suspect, undefined);
+  assert.equal(bad.burst, true);
+  assert.equal(good.burst, undefined);
 });
 
 test('Claude Skills Hub: kho đọc từ trường source.repo của API thật', async () => {

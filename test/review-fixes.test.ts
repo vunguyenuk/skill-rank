@@ -48,7 +48,7 @@ test('R3: kho một skill giữ được hạng hôm qua dù hôm nay skills.sh 
   await store.write('2026-12-21', {
     board: { date: '2026-12-21', generatedAt: '', firstDay: true, comparedTo: null, missing: [], skills: [
       { rank: 1, key: 'figma-tools/figma-auto-layout-pro#figma-auto-layout-pro', aliases: ['figma-tools/figma-auto-layout-pro#*'], name: 'x', url: '', fields: [],
-        gain: 0, gainBasis: 'none', prs7d: 0, prDays7d: 0, discussion: 0, mentions: [], sources: ['github'], score: 0, rankChange: null, isNew: false }] },
+        gain: 0, gainBasis: 'none', prs7d: 0, prDays7d: 0, discussion: 0, mentions: [], sources: ['github'], score: 0, rankChange: null, isNew: false, safety: 'checked' }] },
     snapshot: { 'figma-tools/figma-auto-layout-pro#*': { installs: 7180, installsAt: '2026-12-21' } },
   });
   const b = await runDaily(fakeFetch(ok), store, { now: at('2026-12-22'), vercelOidcToken: 't', prTop: 0 });

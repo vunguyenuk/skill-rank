@@ -23,8 +23,10 @@ export interface MergedSkill {
   repoShared: boolean;
   /** Mã trên skills.sh để hỏi trang kiểm an toàn. */
   skillsShId?: string;
-  /** Có dấu hiệu bơm số ở skills.sh. */
-  suspect: boolean;
+  /** Dấu hiệu bơm số ở skills.sh (xem sources/skillssh.ts). */
+  burst: boolean;
+  cluster: boolean;
+  webSource: boolean;
   mentions: Mention[];
 }
 
@@ -73,7 +75,9 @@ function build(slug: string, repo: string | undefined, entries: RawSkill[], repo
     aliases: repo && !repoShared ? [`${repo}#*`] : [],
     repoShared,
     skillsShId: pick(entries, ['skills.sh', 'anthropic'], (e) => e.skillsShId),
-    suspect: entries.some((e) => e.suspect),
+    burst: entries.some((e) => e.burst),
+    cluster: entries.some((e) => e.cluster),
+    webSource: entries.length > 0 && entries.every((e) => e.webSource),
     mentions: [],
   };
 }

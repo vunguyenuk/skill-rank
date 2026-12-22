@@ -121,8 +121,9 @@ test('bảng: chạy đủ từ đầu tới cuối, có nguồn thiếu, chỉ 
   const board = await buildBoard(f, { now: new Date('2026-12-21T00:00:00Z'), vercelOidcToken: 'tok', githubToken: 'gh', prTop: 3 });
   assert.equal(board.date, '2026-12-21');
   assert.equal(board.firstDay, true);
-  assert.equal(board.skills[0].name, 'figma-auto-layout-pro');
-  assert.deepEqual(board.skills[0].fields, ['Design']);
+  // Ngày đầu chưa ai có mức tăng (không đoán từ số theo giờ), nên thứ tự theo các số khác; chỉ cần skill có mặt và đúng ngành.
+  const figma = board.skills.find((s) => s.name === 'figma-auto-layout-pro')!;
+  assert.deepEqual(figma.fields, ['Design']);
   assert.equal(board.skills[0].rank, 1);
   assert.ok(board.skills.length <= 50);
   assert.ok(board.missing.some((m) => m.source === 'hackernews'));
@@ -152,8 +153,9 @@ test('gộp: tên kiểu "owner/repo" trong danh sách awesome chỉ giữ phầ
   assert.equal(g.name, 'unslop-skill', 'cả kho thì lấy tên của GitHub trước');
 });
 
-test('bảng: skill không có số liệu nào (chỉ có tên trong danh sách) không lên bảng', async () => {
+test('bảng (sửa 22/12): skill mới chưa có số liệu nào vẫn lên bảng, ghi chưa kiểm và chưa đủ số', async () => {
   const f = fakeFetch({ 'raw.githubusercontent.com': 'awesome-readme.md' });
   const board = await buildBoard(f, { now: new Date('2026-12-21T00:00:00Z'), prTop: 0 });
-  assert.equal(board.skills.length, 0);
+  assert.ok(board.skills.length > 0);
+  assert.ok(board.skills.every((s) => s.safety === 'unchecked' && s.gainBasis === 'none'));
 });

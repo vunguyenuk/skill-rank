@@ -22,8 +22,12 @@ export interface RawSkill {
   description?: string;
   /** Mã trên skills.sh "{source}/{slug}", để hỏi trang kiểm an toàn. */
   skillsShId?: string;
-  /** Có dấu hiệu bơm số (xem sources/skillssh.ts). Không lên bảng. */
-  suspect?: boolean;
+  /** skills.sh: lượt cài trong giờ bằng (hoặc hơn) tổng, tức hôm qua chưa có lượt nào. */
+  burst?: boolean;
+  /** skills.sh: từ 3 skill trở lên trong cùng kho có đúng cùng một tổng lượt cài. */
+  cluster?: boolean;
+  /** skills.sh: nguồn là một tên miền web (ví dụ trang surge.sh), không phải kho GitHub. */
+  webSource?: boolean;
   metrics: Metrics;
 }
 

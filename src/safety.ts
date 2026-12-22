@@ -1,9 +1,13 @@
-// Lọc an toàn trước khi lên bảng (Vu duyệt 22/12/2026).
-// Một skill chỉ lên bảng khi:
-// 1) không bị đánh dấu nghi ngờ (lượt cài trong giờ bằng tổng, hoặc không có tổng — xem sources/skillssh.ts), và
-// 2) trang kiểm an toàn của skills.sh có đủ 3 bên Gen Agent Trust Hub, Socket, Snyk và cả 3 đều "pass".
-// API: GET https://skills.sh/api/v1/skills/audit/{source}/{skill}; 404 khi chưa bên nào kiểm (tài liệu skills.sh/docs/api, đọc 22/12/2026).
-// Skill không có trên skills.sh thì không có kết quả kiểm, nên không lên bảng.
+// Lọc an toàn trước khi lên bảng (Vu duyệt 22/12/2026, chỉnh lúc 13:46 cùng ngày:
+// "Cái nào mới chưa có lượt tải hay lượt dùng thì vẫn show lên như thường vì đôi khi nó tiềm năng").
+//
+// Mỗi skill nhận một trong ba kết quả:
+// - checked: trang kiểm của skills.sh có đủ Gen Agent Trust Hub, Socket, Snyk và cả ba "pass". Hiện bình thường.
+// - unchecked: chưa có kết quả kiểm đủ (chưa có trên skills.sh, chưa ai kiểm, hoặc mới vài bên kiểm và đều pass),
+//   và không có dấu hiệu bơm số. Vẫn hiện, app ghi rõ "chưa kiểm an toàn".
+// - bỏ: có bên kiểm ghi "warn" hoặc "fail"; hoặc có dấu hiệu bơm số (sources/skillssh.ts) mà không qua đủ 3 lần kiểm;
+//   hoặc vừa burst vừa cluster (JFrog ghi một số skill độc vẫn qua cả 3 lần kiểm).
+// API: GET https://skills.sh/api/v1/skills/audit/{source}/{skill}; 404 khi chưa bên nào kiểm (skills.sh/docs/api, đọc 22/12/2026).
 import type { Fetcher } from './types.ts';
 import { getJson } from './util.ts';
 import { SKILLS_SH_API } from './sources/skillssh.ts';
@@ -14,7 +18,9 @@ export const REQUIRED_AUDITS: { name: string; match: RegExp }[] = [
   { name: 'Snyk', match: /snyk/i },
 ];
 
-export type AuditVerdict = 'pass' | 'not-pass' | 'not-audited' | 'error';
+/** pass: đủ 3 bên, đều pass. flagged: có bên warn/fail. partial: có bên kiểm, đều pass, nhưng chưa đủ 3. */
+export type AuditVerdict = 'pass' | 'flagged' | 'partial' | 'not-audited' | 'error';
+export type SafetyLabel = 'checked' | 'unchecked';
 
 interface Audit { provider?: string; status?: string }
 
@@ -23,8 +29,10 @@ export async function readAudit(fetcher: Fetcher, oidcToken: string, skillsShId:
   try {
     const body = await getJson<{ audits?: Audit[] }>(fetcher, `${SKILLS_SH_API}/audit/${path}`, { authorization: `Bearer ${oidcToken}` });
     const audits = body.audits ?? [];
-    const ok = REQUIRED_AUDITS.every((r) => audits.some((a) => r.match.test(a.provider ?? '') && String(a.status).toLowerCase() === 'pass'));
-    return ok ? 'pass' : 'not-pass';
+    const status = (a: Audit) => String(a.status ?? '').toLowerCase();
+    if (audits.some((a) => status(a) === 'warn' || status(a) === 'fail')) return 'flagged';
+    const ok = REQUIRED_AUDITS.every((r) => audits.some((a) => r.match.test(a.provider ?? '') && status(a) === 'pass'));
+    return ok ? 'pass' : audits.length ? 'partial' : 'not-audited';
   } catch (e) {
     return /HTTP 404/.test(e instanceof Error ? e.message : String(e)) ? 'not-audited' : 'error';
   }
@@ -33,34 +41,39 @@ export async function readAudit(fetcher: Fetcher, oidcToken: string, skillsShId:
 export interface SafetyStats {
   /** Số skill đã xét theo thứ tự điểm. */
   considered: number;
-  droppedSuspect: number;
-  droppedNotOnSkillsSh: number;
-  droppedNotAudited: number;
-  droppedNotPass: number;
-  droppedAuditError: number;
-  kept: number;
+  keptChecked: number;
+  keptUnchecked: number;
+  /** Có bên kiểm ghi warn hoặc fail. */
+  droppedFlagged: number;
+  /** Có dấu hiệu bơm số mà không qua đủ 3 lần kiểm (hoặc vừa burst vừa cluster). */
+  droppedPattern: number;
+  /** Trang kiểm lỗi (không phải 404) với skill có trên skills.sh: hiện như chưa kiểm. */
+  auditErrors: number;
 }
 
-export interface Screenable { skillsShId?: string; suspect: boolean }
+export interface Screenable { skillsShId?: string; burst: boolean; cluster: boolean; webSource: boolean }
 
-/** Đi theo thứ tự điểm, giữ skill qua lọc cho tới khi đủ size, hỏi tối đa maxAudits trang kiểm. */
+/** Đi theo thứ tự điểm, giữ skill qua lọc cho tới khi đủ size; hỏi tối đa maxAudits trang kiểm. */
 export async function screen<T extends Screenable>(fetcher: Fetcher, oidcToken: string | undefined, ranked: T[], size: number, maxAudits = 150):
-  Promise<{ kept: T[]; stats: SafetyStats }> {
-  const stats: SafetyStats = { considered: 0, droppedSuspect: 0, droppedNotOnSkillsSh: 0, droppedNotAudited: 0, droppedNotPass: 0, droppedAuditError: 0, kept: 0 };
-  const kept: T[] = [];
+  Promise<{ kept: (T & { safety: SafetyLabel })[]; stats: SafetyStats }> {
+  const stats: SafetyStats = { considered: 0, keptChecked: 0, keptUnchecked: 0, droppedFlagged: 0, droppedPattern: 0, auditErrors: 0 };
+  const kept: (T & { safety: SafetyLabel })[] = [];
   let asked = 0;
   for (const s of ranked) {
-    if (kept.length >= size || asked >= maxAudits) break;
+    if (kept.length >= size) break;
     stats.considered++;
-    if (s.suspect) { stats.droppedSuspect++; continue; }
-    if (!s.skillsShId || !oidcToken) { stats.droppedNotOnSkillsSh++; continue; }
-    asked++;
-    const v = await readAudit(fetcher, oidcToken, s.skillsShId);
-    if (v === 'pass') kept.push(s);
-    else if (v === 'not-audited') stats.droppedNotAudited++;
-    else if (v === 'not-pass') stats.droppedNotPass++;
-    else stats.droppedAuditError++;
+    const pattern = s.burst || s.cluster || s.webSource;
+    let v: AuditVerdict = 'not-audited';
+    if (s.skillsShId && oidcToken && asked < maxAudits) { asked++; v = await readAudit(fetcher, oidcToken, s.skillsShId); }
+    else if (s.skillsShId && pattern) { stats.droppedPattern++; continue; } // không hỏi được trang kiểm thì không cho dòng nghi ngờ qua
+    if (v === 'error') stats.auditErrors++;
+    if (v === 'flagged') { stats.droppedFlagged++; continue; }
+    if (v === 'pass') {
+      if (s.burst && s.cluster) { stats.droppedPattern++; continue; }
+      kept.push({ ...s, safety: 'checked' }); stats.keptChecked++; continue;
+    }
+    if (pattern) { stats.droppedPattern++; continue; }
+    kept.push({ ...s, safety: 'unchecked' }); stats.keptUnchecked++;
   }
-  stats.kept = kept.length;
   return { kept, stats };
 }
