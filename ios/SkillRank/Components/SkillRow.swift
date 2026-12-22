@@ -23,8 +23,10 @@ struct SkillRow: View {
 
                 numbers
 
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
+                // Icon chấm của bộ SkillRank (kiểu Bold ở cỡ 16).
+                Image("icon-chevron-right-bold")
+                    .resizable()
+                    .frame(width: 16, height: 16)
                     .foregroundStyle(Color.sr.iconSecondary)
                     .frame(width: SR.Size.disclosure, height: isTop ? 32 : 24)
                     .accessibilityHidden(true)

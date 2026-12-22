@@ -23,13 +23,17 @@ struct SkillRankApp: App {
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(BoardStore.self) private var store
+    @State private var selection: AppTab = .today
+
+    enum AppTab: Hashable { case today, saved }
 
     var body: some View {
-        TabView {
-            Tab("Today", systemImage: "sun.max") {
+        // Icon chấm của bộ SkillRank: tab đang chọn dùng kiểu Bold, như trong Figma.
+        TabView(selection: $selection) {
+            Tab("Today", image: selection == .today ? "icon-sun-bold" : "icon-sun", value: AppTab.today) {
                 TodayView()
             }
-            Tab("Saved", systemImage: "bookmark") {
+            Tab("Saved", image: selection == .saved ? "icon-bookmark-bold" : "icon-bookmark", value: AppTab.saved) {
                 SavedView()
             }
         }

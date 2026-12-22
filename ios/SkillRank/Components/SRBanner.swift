@@ -7,10 +7,18 @@ struct SRBanner: View {
     let message: String
     var tone: Tone = .neutral
 
+    /// Cảnh báo dùng icon chấm alert-circle; mất mạng chưa có icon chấm nên giữ biểu tượng hệ thống.
+    @ViewBuilder private var icon: some View {
+        if tone == .warning {
+            Image("icon-alert-circle-bold").resizable().frame(width: 16, height: 16)
+        } else {
+            Image(systemName: "wifi.slash").font(.system(size: 13, weight: .medium))
+        }
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: SR.Space.s8) {
-            Image(systemName: tone == .warning ? "exclamationmark.triangle" : "wifi.slash")
-                .font(.system(size: 13, weight: .medium))
+            icon
                 .foregroundStyle(tone == .warning ? Color.sr.statusWarningFg : Color.sr.iconSecondary)
                 .frame(width: 16, height: 18)
                 .accessibilityHidden(true)
