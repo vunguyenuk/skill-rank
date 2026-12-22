@@ -1,0 +1,265 @@
+import SwiftUI
+import UIKit
+
+/// Màn chi tiết skill (bước B2), mở dạng sheet từ Today. Theo khung "Skill detail" trên Figma 22/12.
+/// Mọi số lấy thẳng từ latest.json của bộ gom; số nào bộ gom chưa có thì ghi "—".
+struct SkillDetailView: View {
+    let skill: BoardSkill
+    let board: Board
+
+    @Environment(BoardStore.self) private var store
+    @Environment(SavedSkills.self) private var saved
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied: Prompt?
+    @State private var toast: String?
+
+    enum Prompt { case install, remove }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SR.Space.s20) {
+                titleBlock
+                if skill.isUnchecked {
+                    SRBanner(message: "Not safety-checked yet. skills.sh hasn’t run its 3 security checks on this skill.",
+                             tone: .warning)
+                }
+                whyItsHot
+                if let description = skill.description, !description.isEmpty {
+                    VStack(alignment: .leading, spacing: SR.Space.s8) {
+                        SectionTitle(icon: "icon-information-circle-bold", title: "How it works")
+                        Text(description)
+                            .srFont(.bodyLG)
+                            .foregroundStyle(Color.sr.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                DetailPanel {
+                    SectionTitle(icon: "icon-alert-circle-bold", title: "Before you install")
+                    StatGrid(stats: stats)
+                }
+                PromptBlock(title: "Install · Claude or Codex", prompt: installPrompt,
+                            copied: copied == .install) { copy(.install) }
+                PromptBlock(title: "Remove · Claude or Codex", prompt: removePrompt,
+                            copied: copied == .remove) { copy(.remove) }
+                Text("SkillRank never installs anything. You paste the prompt into Claude or Codex.")
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textTertiary)
+            }
+            .padding(.horizontal, SR.Space.s20)
+            .padding(.bottom, SR.Space.s20)
+        }
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .top, spacing: 0) { sheetHeader }
+        .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
+        .overlay(alignment: .bottom) {
+            if let toast {
+                SRToast(message: toast, actionTitle: "Undo") { toggleSave(showToast: false) }
+                    .padding(.horizontal, SR.Space.s20)
+                    .padding(.bottom, 104)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .background(Color.sr.bgRaised)
+    }
+
+    // MARK: - Phần trên cùng
+
+    /// "SkillRank/Sheet Header": thanh kéo 36×5 và nút Done.
+    private var sheetHeader: some View {
+        ZStack(alignment: .top) {
+            Capsule().fill(Color.sr.borderStrong).frame(width: 36, height: 5).padding(.top, 6)
+                .accessibilityHidden(true)
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }
+                    .srFont(.labelMD)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .padding(.horizontal, SR.Space.s20)
+                    .frame(minHeight: SR.Size.controlLg)
+            }
+        }
+        .frame(height: 44)
+        .frame(maxWidth: .infinity)
+        .background(Color.sr.bgRaised)
+    }
+
+    /// "SkillRank/Skill Title": tên 24 SemiBold, dòng người đăng 14.
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: SR.Space.s8) {
+            Text(skill.name)
+                .srFont(.headingH3)
+                .foregroundStyle(Color.sr.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text(publisherLine)
+                .srFont(.bodyMD)
+                .foregroundStyle(Color.sr.textSecondary)
+        }
+    }
+
+    private var whyItsHot: some View {
+        DetailPanel(glow: true) {
+            SectionTitle(icon: "icon-analytics-bold", title: "Why it’s hot", subtitle: "Score from today’s board")
+            VStack(alignment: .leading, spacing: SR.Space.s4) {
+                Text("HOT SCORE · TODAY")
+                    .srFont(.monoLabel)
+                    .foregroundStyle(Color.sr.textSecondary)
+                HStack(spacing: 10) {
+                    Text(ScoreText.number(skill.score, places: 3))
+                        .srFont(.headingH3)
+                        .foregroundStyle(Color.sr.textPrimary)
+                        .monospacedDigit()
+                    growthBadge
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Text(ScoreText.note(for: skill, board: board))
+                .srFont(.bodySM)
+                .foregroundStyle(Color.sr.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+            DailyChart(series: store.history.series(for: skill.key, endingAt: board.date))
+        }
+    }
+
+    @ViewBuilder
+    private var growthBadge: some View {
+        if skill.gainBasis == "none" {
+            SRBadge(label: "Not enough data", tone: .neutral, showsDot: false)
+        } else if skill.gain > 0 {
+            SRBadge(label: "+\(ScoreText.grouped(Int(skill.gain))) since yesterday", tone: .success)
+        } else {
+            SRBadge(label: "No growth since yesterday", tone: .neutral, showsDot: false)
+        }
+    }
+
+    // MARK: - Số và câu lệnh
+
+    private var stats: [(value: String, label: String, isEmpty: Bool)] {
+        [
+            // Bộ gom chưa đo độ dài skill khi nạp, nên để trống, không ước tính.
+            ("—", "Length when loaded", true),
+            (skill.installs.map(ScoreText.grouped) ?? "—", "Total installs", skill.installs == nil),
+            (skill.stars.map(ScoreText.grouped) ?? "—", "GitHub stars", skill.stars == nil),
+            (ScoreText.grouped(skill.prs7d), "Pull requests, last 7 days", false),
+        ]
+    }
+
+    private var bareURL: String {
+        skill.url.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
+    }
+
+    private var publisherLine: String {
+        if let publisher = skill.publisher { return "by \(publisher) · \(bareURL)" }
+        return bareURL
+    }
+
+    private var installPrompt: String { "Install the \(skill.name) skill from \(bareURL)" }
+    private var removePrompt: String { "Remove the \(skill.name) skill and delete its folder" }
+
+    // MARK: - Thanh nút dưới
+
+    /// "SkillRank/Action Bar · Primary and Secondary": đệm 12/20/34/20, viền trên subtle.
+    private var actionBar: some View {
+        HStack(spacing: SR.Space.s8) {
+            SRButton(title: copied == .install ? "Copied · Paste into Claude" : "Copy Install Prompt",
+                     icon: "icon-copy-bold", style: .primary) { copy(.install) }
+            SRButton(title: saved.contains(skill.key) ? "Saved" : "Save",
+                     icon: "icon-bookmark-bold", style: .secondary) { toggleSave(showToast: true) }
+        }
+        .padding(.horizontal, SR.Space.s20)
+        .padding(.top, SR.Space.s12)
+        .padding(.bottom, SR.Space.s12)
+        .background(alignment: .top) {
+            Color.sr.bgRaised
+                .overlay(alignment: .top) { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
+                .ignoresSafeArea(edges: .bottom)
+        }
+    }
+
+    private func copy(_ prompt: Prompt) {
+        UIPasteboard.general.string = prompt == .install ? installPrompt : removePrompt
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(.easeOut(duration: 0.2)) { copied = prompt }
+        UIAccessibility.post(notification: .announcement, argument: "Copied. Paste it into Claude or Codex.")
+        Task {
+            try? await Task.sleep(for: .seconds(SR.Motion.toastDuration))
+            if copied == prompt { withAnimation(.easeOut(duration: 0.2)) { copied = nil } }
+        }
+    }
+
+    private func toggleSave(showToast: Bool) {
+        let wasSaved = saved.contains(skill.key)
+        saved.toggle(skill.key)
+        UISelectionFeedbackGenerator().selectionChanged()
+        guard showToast else { withAnimation { toast = nil }; return }
+        let message = wasSaved ? "Removed \(skill.name)" : "Saved \(skill.name)"
+        withAnimation(.easeOut(duration: 0.2)) { toast = message }
+        Task {
+            try? await Task.sleep(for: .seconds(SR.Motion.toastDuration))
+            if toast == message { withAnimation(.easeOut(duration: 0.2)) { toast = nil } }
+        }
+    }
+}
+
+/// Chữ và số của phần điểm. Điểm theo src/score.ts:
+/// log(1 + mức tăng) + 0.5·log(1 + thảo luận) + số ngày có PR trong 7 ngày / 7 + 0.25·(số nguồn − 1).
+enum ScoreText {
+    static func grouped(_ n: Int) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.locale = Locale(identifier: "en_US")
+        return f.string(from: NSNumber(value: n)) ?? "\(n)"
+    }
+
+    /// Bỏ số 0 thừa sau dấu chấm: 2.000 → 2, 1.250 → 1.25.
+    static func number(_ x: Double, places: Int = 2) -> String {
+        var s = String(format: "%.\(places)f", x)
+        while s.contains(".") && (s.hasSuffix("0") || s.hasSuffix(".")) { s.removeLast() }
+        return s
+    }
+
+    static func note(for skill: BoardSkill, board: Board) -> String {
+        var parts: [String] = []
+        if skill.gainBasis != "none" && skill.gain > 0 {
+            parts.append("\(number(log1p(skill.gain))) for growth of \(grouped(Int(skill.gain))) since yesterday")
+        }
+        if skill.discussion > 0 {
+            parts.append("\(number(0.5 * log1p(skill.discussion))) for discussion online")
+        }
+        if skill.prDays7d > 0 {
+            let days = skill.prDays7d == 7 ? "all of the last 7 days" : "\(skill.prDays7d) of the last 7 days"
+            parts.append("\(number(Double(skill.prDays7d) / 7)) for pull requests on \(days)")
+        }
+        let extra = skill.sources.count - 1
+        if extra > 0 {
+            parts.append("\(number(0.25 * Double(extra))) for being listed on \(extra) more source\(extra == 1 ? "" : "s")")
+        }
+        var text = parts.isEmpty
+            ? "Score today is 0: no growth, discussion or pull requests yet."
+            : "Score today = " + parts.joined(separator: ", plus ") + "."
+        if skill.gainBasis == "none" {
+            if board.firstDay, let next = nextDay(after: board.date) {
+                text += " Install growth is added from \(next), when there is a day to compare."
+            } else {
+                text += " Install growth is added once there is an earlier number to compare."
+            }
+        }
+        return text
+    }
+
+    private static func nextDay(after date: String) -> String? {
+        let parse = DateFormatter()
+        parse.calendar = Calendar(identifier: .gregorian)
+        parse.locale = Locale(identifier: "en_US_POSIX")
+        parse.timeZone = TimeZone(identifier: "UTC")
+        parse.dateFormat = "yyyy-MM-dd"
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        guard let d = parse.date(from: date), let next = cal.date(byAdding: .day, value: 1, to: d) else { return nil }
+        let out = DateFormatter()
+        out.locale = Locale(identifier: "en_US")
+        out.timeZone = TimeZone(identifier: "UTC")
+        out.dateFormat = "MMM d"
+        return out.string(from: next)
+    }
+}

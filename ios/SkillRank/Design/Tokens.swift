@@ -13,7 +13,10 @@ enum SR {
     }
 
     enum Radius {
+        static let sm: CGFloat = 8
+        static let lg: CGFloat = 12
         static let xl: CGFloat = 16
+        static let sheet: CGFloat = 20
         static let full: CGFloat = 999
     }
 

@@ -21,6 +21,9 @@ final class BoardStore {
     private(set) var isOffline = false
     private(set) var savedAt: Date?
 
+    /// Điểm theo ngày của các bảng máy này đã tải, cho biểu đồ ở màn chi tiết.
+    let history = ScoreHistory()
+
     private let session: URLSession
     private let cacheURL: URL
 
@@ -30,6 +33,7 @@ final class BoardStore {
         self.cacheURL = caches.appendingPathComponent("latest-board.json")
         if let data = try? Data(contentsOf: cacheURL), let saved = try? JSONDecoder().decode(Board.self, from: data) {
             board = saved
+            history.record(saved)
             savedAt = (try? FileManager.default.attributesOfItem(atPath: cacheURL.path)[.modificationDate]) as? Date
         }
     }
@@ -43,6 +47,7 @@ final class BoardStore {
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let fresh = try JSONDecoder().decode(Board.self, from: data)
             board = fresh
+            history.record(fresh)
             isOffline = false
             phase = .loaded
             try? data.write(to: cacheURL, options: .atomic)

@@ -1,0 +1,269 @@
+import SwiftUI
+
+/// Icon chấm của bộ SkillRank, tô theo màu chữ hoặc màu truyền vào.
+struct PixelIcon: View {
+    let name: String
+    var size: CGFloat = 16
+
+    var body: some View {
+        Image(name)
+            .resizable()
+            .interpolation(.none)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// "SkillRank/Section Title": ô icon 32 (nền muted, bo 8) + tiêu đề 16 và dòng phụ 13, cách 12.
+struct SectionTitle: View {
+    let icon: String
+    let title: String
+    var subtitle: String?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: SR.Space.s12) {
+            PixelIcon(name: icon)
+                .foregroundStyle(Color.sr.iconPrimary)
+                .frame(width: 32, height: 32)
+                .background(Color.sr.bgMuted, in: RoundedRectangle(cornerRadius: SR.Radius.sm, style: .continuous))
+            VStack(alignment: .leading, spacing: SR.Space.s4) {
+                Text(title)
+                    .srFont(.titleMD)
+                    .foregroundStyle(Color.sr.textPrimary)
+                if let subtitle {
+                    Text(subtitle)
+                        .srFont(.bodySM)
+                        .foregroundStyle(Color.sr.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Khối nền subtle, viền subtle, bo 16, đệm 16 (Why it’s hot, Before you install).
+/// glow: quầng sáng ember sau tiêu đề, như "Glow" (300×120, mờ 80, cao hơn khối 78) trong Figma.
+struct DetailPanel<Content: View>: View {
+    var glow = false
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SR.Space.s12) { content }
+            .padding(SR.Space.s16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack(alignment: .top) {
+                    Color.sr.bgSubtle
+                    if glow {
+                        Ellipse()
+                            .fill(Color.sr.accentEmber.opacity(0.22))
+                            .frame(width: 300, height: 120)
+                            .blur(radius: 40)
+                            .offset(y: -78)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous))
+                .accessibilityHidden(true)
+            }
+            .overlay(RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous)
+                .strokeBorder(Color.sr.borderSubtle, lineWidth: 1))
+    }
+}
+
+/// "SkillRank/Stat": số 20 Medium trên, nhãn 13 dưới, cách 4.
+struct StatCell: View {
+    let value: String
+    let label: String
+    var isEmpty = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SR.Space.s4) {
+            Text(value)
+                .srFont(.statValue)
+                .foregroundStyle(Color.sr.textPrimary)
+                .monospacedDigit()
+            Text(label)
+                .srFont(.bodySM)
+                .foregroundStyle(Color.sr.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isEmpty ? "\(label): no number" : "\(label): \(value)")
+    }
+}
+
+/// "SkillRank/Stat Grid": 2 cột, cách 8 ngang và 12 dọc.
+struct StatGrid: View {
+    let stats: [(value: String, label: String, isEmpty: Bool)]
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: SR.Space.s8, verticalSpacing: SR.Space.s12) {
+            ForEach(Array(stride(from: 0, to: stats.count, by: 2)), id: \.self) { i in
+                GridRow {
+                    StatCell(value: stats[i].value, label: stats[i].label, isEmpty: stats[i].isEmpty)
+                    if i + 1 < stats.count {
+                        StatCell(value: stats[i + 1].value, label: stats[i + 1].label, isEmpty: stats[i + 1].isEmpty)
+                    } else {
+                        Color.clear.frame(height: 0)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// "SkillRank/Prompt Block": tiêu đề mono 11 + nút Copy 48×44, câu lệnh mono 12. Nền subtle, bo 12.
+struct PromptBlock: View {
+    let title: String
+    let prompt: String
+    var copied = false
+    let onCopy: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SR.Space.s8) {
+            HStack(spacing: SR.Space.s8) {
+                Text(title)
+                    .srFont(.monoLabel)
+                    .foregroundStyle(Color.sr.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(copied ? "Copied" : "Copy", action: onCopy)
+                    .srFont(.bodySMMedium)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .padding(.horizontal, SR.Space.s8)
+                    .frame(minWidth: 48, minHeight: SR.Size.controlLg)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Copy \(title) prompt")
+            }
+            Text(prompt)
+                .srFont(.monoBody)
+                .foregroundStyle(Color.sr.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled)
+        }
+        .padding(.horizontal, SR.Space.s12)
+        .padding(.bottom, SR.Space.s12)
+        .background(Color.sr.bgSubtle, in: RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous)
+            .strokeBorder(Color.sr.borderSubtle, lineWidth: 1))
+    }
+}
+
+/// "SkillRank/Daily Chart": 30 cột cao tối đa 64, cách 3, hôm nay màu ember, ngày không có số cao 1.
+struct DailyChart: View {
+    /// 30 ô, ô cuối là hôm nay; nil là ngày không có số.
+    let series: [Double?]
+
+    private var daysWithData: Int { series.compactMap { $0 }.count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SR.Space.s12) {
+            VStack(alignment: .leading, spacing: SR.Space.s4) {
+                Text("Hot score per day")
+                    .srFont(.labelMD)
+                    .foregroundStyle(Color.sr.textPrimary)
+                Text(subtitle)
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
+            }
+            bars
+            if daysWithData < 7 {
+                Text("Not enough history yet. The chart fills in after 7 days.")
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
+            }
+            HStack {
+                Text("30d ago")
+                Spacer()
+                Text("Today")
+            }
+            .srFont(.captionRegular)
+            .foregroundStyle(Color.sr.textTertiary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Hot score per day. \(subtitle).")
+    }
+
+    /// Chỉ đếm ngày có bảng trong máy này, không nói số ngày skill nằm trên bảng.
+    private var subtitle: String {
+        daysWithData >= 30 ? "Last 30 days" : "Scores from \(daysWithData) day\(daysWithData == 1 ? "" : "s") on this phone"
+    }
+
+    private var bars: some View {
+        let top = max(series.compactMap { $0 }.max() ?? 0, 0.0001)
+        return HStack(alignment: .bottom, spacing: 3) {
+            ForEach(Array(series.enumerated()), id: \.offset) { index, value in
+                let isToday = index == series.count - 1
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(isToday ? Color.sr.accentEmber : Color.sr.chartSeries1)
+                    .frame(height: value.map { max(1, 64 * $0 / top) } ?? 1)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(height: 64, alignment: .bottom)
+    }
+}
+
+/// Nút của Teera cỡ LG: cao 44, viên thuốc, đệm ngang 20, icon 16 cách chữ 8.
+struct SRButton: View {
+    enum Style { case primary, secondary }
+
+    let title: String
+    let icon: String
+    var style: Style = .primary
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: SR.Space.s8) {
+                PixelIcon(name: icon)
+                Text(title).srFont(.labelMD).lineLimit(1)
+            }
+            .foregroundStyle(style == .primary ? Color.sr.actionPrimaryFg : Color.sr.textPrimary)
+            .padding(.horizontal, SR.Space.s20)
+            .frame(maxWidth: style == .primary ? .infinity : nil, minHeight: SR.Size.controlLg)
+            .background(style == .primary ? Color.sr.actionPrimaryBg : Color.sr.actionSecondaryBg, in: Capsule())
+            .overlay {
+                if style == .secondary {
+                    Capsule().strokeBorder(Color.sr.actionSecondaryBorder, lineWidth: 1)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
+
+/// Bấm thì mờ đi một chút, như trạng thái Pressed của Teera.
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// "Toast" trong Figma: rộng hết, cao 56, bo 12, nền đảo màu, chữ 14 và nút hành động 16 Medium.
+struct SRToast: View {
+    let message: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(message)
+                .srFont(.bodyMD)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .srFont(.titleMD)
+                    .padding(.horizontal, SR.Space.s12)
+                    .frame(minHeight: SR.Size.controlLg)
+            }
+        }
+        .foregroundStyle(Color.sr.actionPrimaryFg)
+        .padding(.leading, SR.Space.s16)
+        .padding(.trailing, SR.Space.s4)
+        .frame(minHeight: 56)
+        .background(Color.sr.actionPrimaryBg, in: RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous))
+    }
+}

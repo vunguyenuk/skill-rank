@@ -39,6 +39,11 @@ jobs:
           sleep 15
           mkdir -p shots
           xcrun simctl io "$DEVICE" screenshot shots/today-dark.png
+          # Mở lại app với skill đầu đã mở sẵn để chụp màn chi tiết.
+          xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
+          xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-open-first-skill
+          sleep 15
+          xcrun simctl io "$DEVICE" screenshot shots/skill-detail-dark.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

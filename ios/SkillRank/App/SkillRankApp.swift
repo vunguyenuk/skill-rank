@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct SkillRankApp: App {
     @State private var store = BoardStore()
+    @State private var saved = SavedSkills()
 
     init() {
         FontRegistrar.registerBundledFonts()
@@ -12,6 +13,7 @@ struct SkillRankApp: App {
         WindowGroup {
             RootView()
                 .environment(store)
+                .environment(saved)
                 // Teera tối là mặc định (Vu chốt 21/12). Chế độ sáng đã có đủ màu, bật ở bước Settings.
                 .preferredColorScheme(.dark)
                 .task { await store.refresh() }

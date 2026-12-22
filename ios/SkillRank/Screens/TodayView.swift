@@ -5,6 +5,7 @@ struct TodayView: View {
     @Environment(BoardStore.self) private var store
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     @State private var filter: Filter = .forYou
+    @State private var openSkill: BoardSkill?
 
     enum Filter: Hashable { case forYou, all }
 
@@ -43,6 +44,21 @@ struct TodayView: View {
         }
         .background(Color.sr.bgCanvas)
         .refreshable { await store.refresh() }
+        // Chỉ cho bản dựng thử trên máy Mac của GitHub: mở sẵn skill đầu để chụp màn chi tiết.
+        .onChange(of: store.board?.date, initial: true) { _, _ in
+            if ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill"), openSkill == nil {
+                openSkill = store.board?.skills.first
+            }
+        }
+        .sheet(item: $openSkill) { skill in
+            if let board = store.board {
+                SkillDetailView(skill: skill, board: board)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.hidden)
+                    .presentationCornerRadius(SR.Radius.sheet)
+                    .presentationBackground(Color.sr.bgRaised)
+            }
+        }
         .overlay {
             if store.phase == .failedNothingSaved {
                 EmptyState(systemImage: "wifi.slash",
@@ -68,10 +84,15 @@ struct TodayView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, skill in
-                        SkillRow(skill: skill,
-                                 position: index + 1,
-                                 isTop: skill.rank == 1,
-                                 showsDivider: index < visibleRows.count - 1)
+                        Button { openSkill = skill } label: {
+                            SkillRow(skill: skill,
+                                     position: index + 1,
+                                     isTop: skill.rank == 1,
+                                     showsDivider: index < visibleRows.count - 1)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityHint("Opens the skill’s details")
                     }
                 }
                 .padding(.horizontal, SR.Space.s16)

@@ -27,9 +27,16 @@ struct SRColors {
     // Viền
     let borderSubtle = Color(dark: 0x232323, light: 0xECECEC)
     let borderDefault = Color(dark: 0x323232, light: 0xE3E3E3)
+    let borderStrong = Color(dark: 0x3A3A3A, light: 0xCFCFCF)
 
     // Nút phụ, ô lọc
     let actionSecondaryBg = Color(dark: 0x1E1E1E, light: 0xFFFFFF)
+    let actionSecondaryBorder = Color(dark: 0x323232, light: 0xE3E3E3)
+    let actionPrimaryBg = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
+    let actionPrimaryFg = Color(dark: 0x0A0A0A, light: 0xF9FBFF)
+
+    // Biểu đồ
+    let chartSeries1 = Color(dark: 0xF2F2F2, light: 0x0A0A0A)
 
     // Điểm nhấn
     let accentEmber = Color(dark: 0xFA681D, light: 0xFA681D)

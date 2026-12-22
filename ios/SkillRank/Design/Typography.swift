@@ -7,6 +7,10 @@ enum SRFont {
     case headingH2      // Geist SemiBold 32/40, -0.6
     case headingH3      // Geist SemiBold 24/32, -0.2
     case titleMD        // Geist Medium 16/24, -0.2
+    case bodyLG         // Geist Regular 16/24
+    case statValue      // Geist Medium 20/28
+    case labelMD        // Geist Medium 14/20
+    case captionRegular // Geist Regular 12/16
     case bodyMD         // Geist Regular 14/20
     case bodySM         // Geist Regular 13/18
     case bodySMMedium   // Geist Medium 13/18
@@ -19,6 +23,10 @@ enum SRFont {
         case .headingH2: return ("Geist-SemiBold", 32, 40, -0.6, .largeTitle)
         case .headingH3: return ("Geist-SemiBold", 24, 32, -0.2, .title2)
         case .titleMD: return ("Geist-Medium", 16, 24, -0.2, .headline)
+        case .bodyLG: return ("Geist-Regular", 16, 24, 0, .body)
+        case .statValue: return ("Geist-Medium", 20, 28, 0, .title3)
+        case .labelMD: return ("Geist-Medium", 14, 20, 0, .subheadline)
+        case .captionRegular: return ("Geist-Regular", 12, 16, 0, .caption)
         case .bodyMD: return ("Geist-Regular", 14, 20, 0, .subheadline)
         case .bodySM: return ("Geist-Regular", 13, 18, 0, .footnote)
         case .bodySMMedium: return ("Geist-Medium", 13, 18, 0, .footnote)
