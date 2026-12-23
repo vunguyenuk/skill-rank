@@ -65,7 +65,7 @@ jobs:
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank
           sleep 10
-          echo "::notice title=Requests on second launch::$(tr '\n' ';' < "$LOG" 2>/dev/null)"
+          echo "::notice title=Requests on second launch::none so far;$(tr '\n' ';' < "$LOG" 2>/dev/null)"
           : > "$LOG" || true
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-skip-onboarding
@@ -76,7 +76,7 @@ jobs:
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-open-first-skill
           sleep 15
           xcrun simctl io "$DEVICE" screenshot shots/skill-detail-dark.png
-          echo "::notice title=Requests on launch into a skill page::$(tr '\n' ';' < "$LOG" 2>/dev/null)"
+          echo "::notice title=Requests on launch into a skill page::none so far;$(tr '\n' ';' < "$LOG" 2>/dev/null)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

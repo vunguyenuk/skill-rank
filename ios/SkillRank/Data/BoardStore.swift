@@ -166,6 +166,17 @@ final class BoardStore {
         }
     }
 
+    #if DEBUG
+    /// Chỉ bản dựng thử: ghi mỗi lần app hỏi máy chủ, để máy Mac của GitHub đếm số lần tải mỗi lần mở app.
+    static func logRequest(_ name: String, _ response: URLResponse?, _ bytes: Int) {
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let line = "\(name) \(code) \(bytes)B\n"
+        let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("request-log.txt")
+        if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
+        else { try? Data(line.utf8).write(to: url) }
+    }
+    #endif
+
     private func saveMeta() {
         if let data = try? JSONEncoder().encode(meta) { try? data.write(to: metaURL, options: .atomic) }
     }
