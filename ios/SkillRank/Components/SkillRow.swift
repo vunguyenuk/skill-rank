@@ -44,30 +44,21 @@ struct SkillRow: View {
 
     private var skillBlock: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
-            if isTop {
-                SRBadge(label: "Top today", tone: .success)
-            }
             Text(skill.name)
                 .srFont(.titleMD)
                 .foregroundStyle(Color.sr.textPrimary)
                 .lineLimit(1)
-            if let first = skill.fields.first, let f = SkillField(rawValue: first) {
-                HStack(spacing: SR.Space.s6) {
-                    Circle().fill(f.color).frame(width: 8, height: 8)
-                    Text(f.rawValue)
-                        .srFont(.captionRegular)
-                        .foregroundStyle(Color.sr.textSecondary)
-                }
-            }
             if let description = skill.description, !description.isEmpty {
                 Text(description)
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             } else if let publisher = skill.publisher {
                 Text("by \(publisher)")
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
+                    .lineLimit(1)
             }
             sources
             if skill.isUnchecked {
@@ -78,19 +69,38 @@ struct SkillRow: View {
         .padding(.top, isTop ? 5 : SR.Space.s4)
     }
 
+    /// Dòng cuối: ngành (chấm màu + tên), dấu ·, rồi logo và tên nguồn.
     @ViewBuilder
     private var sources: some View {
         let ordered = SourceInfo.ordered(skill.sources)
         let names = ordered.prefix(2).compactMap { SourceInfo.displayName[$0] }
-        if !names.isEmpty {
+        let field = skill.fields.first.flatMap(SkillField.init(rawValue:))
+        if !names.isEmpty || field != nil {
             HStack(spacing: SR.Space.s4) {
+                if let field {
+                    HStack(spacing: SR.Space.s6) {
+                        Circle().fill(field.color).frame(width: 8, height: 8)
+                        Text(field.rawValue)
+                            .srFont(.captionRegular)
+                            .foregroundStyle(Color.sr.textSecondary)
+                    }
+                    .fixedSize()
+                    if !names.isEmpty {
+                        Text("·")
+                            .srFont(.bodySM)
+                            .foregroundStyle(Color.sr.textSecondary)
+                            .accessibilityHidden(true)
+                    }
+                }
                 if let logo = ordered.lazy.compactMap({ SourceInfo.logoAsset[$0] }).first {
                     SourceLogo(asset: logo)
                 }
-                Text(names.joined(separator: " · "))
-                    .srFont(.bodySM)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .lineLimit(1)
+                if !names.isEmpty {
+                    Text(names.joined(separator: " · "))
+                        .srFont(.bodySM)
+                        .foregroundStyle(Color.sr.textSecondary)
+                        .lineLimit(1)
+                }
             }
         }
     }
@@ -110,9 +120,8 @@ struct SkillRow: View {
     @ViewBuilder
     private var change: some View {
         if firstDay {
-            Text("First day")
-                .srFont(.bodySMMedium)
-                .foregroundStyle(Color.sr.textTertiary)
+            // Dòng trên đầu màn đã ghi "First board today", nên ở đây không nhắc lại.
+            EmptyView()
         } else if skill.isNew || skill.rankChange == nil {
             Text("New")
                 .srFont(.bodySMMedium)
