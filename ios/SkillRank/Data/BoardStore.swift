@@ -31,51 +31,91 @@ final class BoardStore {
     private let session: URLSession
     private let cacheURL: URL
     private let historyCacheURL: URL
+    private let metaURL: URL
+    /// Dấu phiên bản máy chủ gửi kèm mỗi tệp, để lần sau chỉ hỏi "có bản mới chưa".
+    private var meta = FetchMeta()
+    private var historyTask: Task<Void, Never>?
+
+    struct FetchMeta: Codable {
+        var boardETag: String?
+        var boardLastModified: String?
+        var boardCheckedAt: Date?
+        var historyETag: String?
+        var historyLastModified: String?
+    }
 
     init(session: URLSession = .shared) {
         self.session = session
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         self.cacheURL = caches.appendingPathComponent("latest-board.json")
         self.historyCacheURL = caches.appendingPathComponent("history.json")
+        self.metaURL = caches.appendingPathComponent("fetch-meta.json")
+        if let data = try? Data(contentsOf: metaURL), let m = try? JSONDecoder().decode(FetchMeta.self, from: data) {
+            meta = m
+        }
         if let data = try? Data(contentsOf: historyCacheURL) {
             published = try? JSONDecoder().decode(BoardHistory.self, from: data)
         }
         if let data = try? Data(contentsOf: cacheURL), let saved = try? JSONDecoder().decode(Board.self, from: data) {
             board = saved
             history.record(saved)
-            savedAt = (try? FileManager.default.attributesOfItem(atPath: cacheURL.path)[.modificationDate]) as? Date
+            savedAt = meta.boardCheckedAt
+            phase = .loaded
         }
     }
 
-    #if DEBUG
-    /// Chỉ bản dựng thử: ghi mỗi lần app hỏi máy chủ, để máy Mac của GitHub đếm số lần tải mỗi lần mở app.
-    static func logRequest(_ name: String, _ response: URLResponse?, _ bytes: Int) {
-        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-        let line = "\(name) \(code) \(bytes)B\n"
-        let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("request-log.txt")
-        if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
-        else { try? Data(line.utf8).write(to: url) }
+    /// Bộ gom chạy 7:00 giờ Việt Nam (0:00 UTC). Bảng đang có ra hôm nào thì bảng kế tiếp
+    /// sớm nhất là 0:15 UTC hôm sau (chừa 15 phút cho bộ gom chạy). Trước giờ đó khỏi hỏi máy chủ.
+    static func nextBoardExpected(after generatedAt: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let made = f.date(from: generatedAt) ?? ISO8601DateFormatter().date(from: generatedAt)
+        guard let made else { return nil }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let day = utc.startOfDay(for: made)
+        return utc.date(byAdding: .minute, value: 24 * 60 + 15, to: day)
     }
-    #endif
 
-    func refresh() async {
+    /// Mở app hoặc quay lại app: hiện ngay bảng trong máy, chỉ hỏi máy chủ khi có thể đã có bảng mới.
+    /// Kéo xuống để tải lại (force) thì luôn hỏi, nhưng vẫn là câu hỏi "có bản mới chưa".
+    func refresh(force: Bool = false) async {
+        if !force, let board, !isOffline, let next = Self.nextBoardExpected(after: board.generatedAt), Date() < next {
+            return
+        }
         if board == nil { phase = .loading }
         do {
             var request = URLRequest(url: Self.latestURL)
             request.cachePolicy = .reloadIgnoringLocalCacheData
+            if board != nil {
+                if let etag = meta.boardETag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+                if let lm = meta.boardLastModified { request.setValue(lm, forHTTPHeaderField: "If-Modified-Since") }
+            }
             let (data, response) = try await session.data(for: request)
             #if DEBUG
             Self.logRequest("latest", response, data.count)
             #endif
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            let fresh = try JSONDecoder().decode(Board.self, from: data)
-            board = fresh
-            history.record(fresh)
+            let http = response as? HTTPURLResponse
+            if http?.statusCode == 304, board != nil {
+                // Máy chủ báo bảng chưa đổi: không tải lại gì.
+                meta.boardCheckedAt = Date()
+            } else {
+                guard http?.statusCode == 200 else { throw URLError(.badServerResponse) }
+                let fresh = try JSONDecoder().decode(Board.self, from: data)
+                let changedDay = fresh.date != board?.date
+                board = fresh
+                history.record(fresh)
+                try? data.write(to: cacheURL, options: .atomic)
+                meta.boardETag = http?.value(forHTTPHeaderField: "ETag")
+                meta.boardLastModified = http?.value(forHTTPHeaderField: "Last-Modified")
+                meta.boardCheckedAt = Date()
+                // Bảng ngày mới thì lịch sử cũ hết dùng; tải lại khi có người mở trang chi tiết.
+                if changedDay { historyTask = nil }
+            }
+            savedAt = meta.boardCheckedAt
+            saveMeta()
             isOffline = false
             phase = .loaded
-            try? data.write(to: cacheURL, options: .atomic)
-            savedAt = Date()
-            await refreshHistory()
         } catch {
             if board != nil {
                 isOffline = true
@@ -92,19 +132,41 @@ final class BoardStore {
         return published
     }
 
-    private func refreshHistory() async {
+    /// Trang chi tiết gọi khi cần biểu đồ. Đã có lịch sử của ngày bảng đang hiện thì không tải nữa.
+    func loadHistoryIfNeeded() async {
+        guard board != nil, historyForBoard == nil else { return }
+        if let historyTask { return await historyTask.value }
+        let task = Task { await fetchHistory() }
+        historyTask = task
+        await task.value
+    }
+
+    private func fetchHistory() async {
         do {
             var request = URLRequest(url: Self.historyURL)
             request.cachePolicy = .reloadIgnoringLocalCacheData
+            if published != nil {
+                if let etag = meta.historyETag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+                if let lm = meta.historyLastModified { request.setValue(lm, forHTTPHeaderField: "If-Modified-Since") }
+            }
             let (data, response) = try await session.data(for: request)
             #if DEBUG
             Self.logRequest("history", response, data.count)
             #endif
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+            let http = response as? HTTPURLResponse
+            guard http?.statusCode == 200 else { return }
             published = try JSONDecoder().decode(BoardHistory.self, from: data)
             try? data.write(to: historyCacheURL, options: .atomic)
+            meta.historyETag = http?.value(forHTTPHeaderField: "ETag")
+            meta.historyLastModified = http?.value(forHTTPHeaderField: "Last-Modified")
+            saveMeta()
         } catch {
-            // Chưa có tệp hoặc mất mạng: biểu đồ dùng bảng đã tải trong máy.
+            // Chưa có tệp hoặc mất mạng: biểu đồ dùng bảng đã tải trong máy. Lần mở sau thử lại.
+            historyTask = nil
         }
+    }
+
+    private func saveMeta() {
+        if let data = try? JSONEncoder().encode(meta) { try? data.write(to: metaURL, options: .atomic) }
     }
 }

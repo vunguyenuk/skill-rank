@@ -60,6 +60,8 @@ struct SkillDetailView: View {
             }
         }
         .background(Color.sr.bgRaised)
+        // Lịch sử 30 ngày chỉ tải khi có người mở trang chi tiết, mỗi ngày một lần.
+        .task { await store.loadHistoryIfNeeded() }
     }
 
     // MARK: - Phần trên cùng

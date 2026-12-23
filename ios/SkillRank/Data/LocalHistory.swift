@@ -63,12 +63,17 @@ struct SavedSkill: Codable, Equatable, Identifiable {
 }
 
 /// Skill đã lưu, giữ trong máy theo khóa skill của bộ gom. Mới lưu đứng đầu.
+/// Bản trong máy (UserDefaults) là chính; có iCloud thì đồng bộ thêm giữa các máy của cùng người.
 @MainActor
 @Observable
 final class SavedSkills {
     private(set) var items: [SavedSkill] = []
+    /// Skill đã bỏ lưu và lúc bỏ, để máy khác không thêm lại khi gộp. Giữ 90 ngày.
+    private var removed: [String: Date] = [:]
     private let storeKey = "savedSkills.v2"
+    private let removedKey = "savedSkills.removed"
     private let legacyKey = "savedSkillKeys"
+    private let cloud = NSUbiquitousKeyValueStore.default
 
     init() {
         if let data = UserDefaults.standard.data(forKey: storeKey),
@@ -79,6 +84,55 @@ final class SavedSkills {
             items = keys.map { SavedSkill(key: $0, name: $0, publisher: nil, summary: nil, savedAt: Date(), fields: nil) }
             persist()
         }
+        if let data = UserDefaults.standard.data(forKey: removedKey),
+           let r = try? JSONDecoder().decode([String: Date].self, from: data) {
+            removed = r
+        }
+        NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+                                               object: cloud, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.mergeFromCloud() }
+        }
+        cloud.synchronize()
+        mergeFromCloud()
+    }
+
+    /// Gộp với bản trên iCloud: hợp hai danh sách, trừ skill đã bỏ lưu sau lần lưu.
+    func mergeFromCloud() {
+        let cloudItems = cloud.data(forKey: storeKey).flatMap { try? JSONDecoder().decode([SavedSkill].self, from: $0) } ?? []
+        let cloudRemoved = cloud.data(forKey: removedKey).flatMap { try? JSONDecoder().decode([String: Date].self, from: $0) } ?? [:]
+        guard !cloudItems.isEmpty || !cloudRemoved.isEmpty else {
+            if !items.isEmpty || !removed.isEmpty { pushToCloud() }
+            return
+        }
+        let merged = Self.merge(local: items, localRemoved: removed, cloud: cloudItems, cloudRemoved: cloudRemoved)
+        let changedLocal = merged.items != items || merged.removed != removed
+        let changedCloud = merged.items != cloudItems || merged.removed != cloudRemoved
+        items = merged.items
+        removed = merged.removed
+        if changedLocal { saveLocal() }
+        if changedCloud { pushToCloud() }
+    }
+
+    static func merge(local: [SavedSkill], localRemoved: [String: Date], cloud: [SavedSkill], cloudRemoved: [String: Date])
+        -> (items: [SavedSkill], removed: [String: Date]) {
+        let cutoff = Date().addingTimeInterval(-90 * 24 * 3600)
+        var removed = localRemoved.merging(cloudRemoved) { max($0, $1) }.filter { $0.value > cutoff }
+        var byKey: [String: SavedSkill] = [:]
+        for item in cloud + local {
+            // Cùng skill ở hai máy: giữ bản lưu sớm hơn (thứ tự gốc), chữ theo bản đang có trong máy.
+            if let existing = byKey[item.key], existing.savedAt < item.savedAt {
+                byKey[item.key] = SavedSkill(key: item.key, name: item.name, publisher: item.publisher,
+                                             summary: item.summary, savedAt: existing.savedAt, fields: item.fields)
+            } else {
+                byKey[item.key] = item
+            }
+        }
+        let items = byKey.values
+            .filter { item in (removed[item.key].map { $0 < item.savedAt }) ?? true }
+            .sorted { $0.savedAt > $1.savedAt }
+        // Skill đang được lưu lại thì không cần dấu bỏ lưu nữa.
+        for item in items { removed[item.key] = nil }
+        return (items, removed)
     }
 
     var keys: [String] { items.map(\.key) }
@@ -93,6 +147,7 @@ final class SavedSkills {
         guard !contains(skill.key) else { return }
         items.insert(SavedSkill(key: skill.key, name: skill.name, publisher: skill.publisher,
                                 summary: skill.description, savedAt: Date(), fields: skill.fields), at: 0)
+        removed[skill.key] = nil
         persist()
     }
 
@@ -101,13 +156,18 @@ final class SavedSkills {
     func remove(_ key: String) -> (item: SavedSkill, index: Int)? {
         guard let i = items.firstIndex(where: { $0.key == key }) else { return nil }
         let item = items.remove(at: i)
+        removed[key] = Date()
         persist()
         return (item, i)
     }
 
     func restore(_ item: SavedSkill, at index: Int) {
         guard !contains(item.key) else { return }
-        items.insert(item, at: min(index, items.count))
+        // Bấm Undo: lưu lại với giờ mới để máy khác không coi là đã bỏ.
+        let back = SavedSkill(key: item.key, name: item.name, publisher: item.publisher,
+                              summary: item.summary, savedAt: Date(), fields: item.fields)
+        items.insert(back, at: min(index, items.count))
+        removed[item.key] = nil
         persist()
     }
 
@@ -125,6 +185,18 @@ final class SavedSkills {
     }
 
     private func persist() {
+        saveLocal()
+        pushToCloud()
+    }
+
+    private func saveLocal() {
         if let data = try? JSONEncoder().encode(items) { UserDefaults.standard.set(data, forKey: storeKey) }
+        if let data = try? JSONEncoder().encode(removed) { UserDefaults.standard.set(data, forKey: removedKey) }
+    }
+
+    /// Không có iCloud (chưa đăng nhập, hoặc bản dựng chưa bật iCloud) thì lệnh này không làm gì.
+    private func pushToCloud() {
+        if let data = try? JSONEncoder().encode(items) { cloud.set(data, forKey: storeKey) }
+        if let data = try? JSONEncoder().encode(removed) { cloud.set(data, forKey: removedKey) }
     }
 }

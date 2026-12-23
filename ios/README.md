@@ -18,3 +18,16 @@ Bước B1 (22/12/2026): khung app và màn Today, theo các màn SkillRank tron
 ## Chưa có ở B1
 
 Trang chi tiết skill, lưu skill, chọn lĩnh vực lần đầu, Settings, thông báo 8:00. Lĩnh vực mặc định là Design và Engineering cho tới khi có màn chọn.
+
+## iCloud sync (needs an Apple Developer account)
+
+Saved skills, chosen fields, the daily board time and dismissed tips sync through iCloud's
+key-value store. The code always keeps the copy in UserDefaults, so the app works the same
+without iCloud. To turn syncing on: in Xcode, set the team under Signing & Capabilities, add the
+iCloud capability with "Key-value storage", or set `CODE_SIGN_ENTITLEMENTS = SkillRank.entitlements`
+(the file is in this folder, outside the synced app folder so it isn't copied into the app).
+
+## Privacy manifest
+
+`SkillRank/Resources/PrivacyInfo.xcprivacy`: no tracking, no collected data, UserDefaults with
+reason CA92.1 (the app's own settings). The app no longer reads file dates, so no file-timestamp reason.

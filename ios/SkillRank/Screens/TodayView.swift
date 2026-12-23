@@ -90,7 +90,7 @@ struct TodayView: View {
                 if !tipsSeen && openSkill == nil { showScoreTip = true }
             }
         }
-        .refreshable { await store.refresh() }
+        .refreshable { await store.refresh(force: true) }
         // Chỉ cho bản dựng thử trên máy Mac của GitHub: mở sẵn skill đầu để chụp màn chi tiết.
         .onChange(of: store.board?.date, initial: true) { _, _ in
             if ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill"), openSkill == nil {
@@ -120,7 +120,7 @@ struct TodayView: View {
                            title: "Can’t load today’s board",
                            message: "Connect to the internet and try again. Your saved skills are still on the Saved tab.",
                            actionTitle: "Try Again") {
-                    Task { await store.refresh() }
+                    Task { await store.refresh(force: true) }
                 }
                 .background(Color.sr.bgCanvas)
             }

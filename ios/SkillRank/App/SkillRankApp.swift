@@ -7,6 +7,7 @@ struct SkillRankApp: App {
 
     init() {
         FontRegistrar.registerBundledFonts()
+        SettingsSync.shared.start()
     }
 
     var body: some Scene {
