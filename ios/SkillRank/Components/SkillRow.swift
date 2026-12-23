@@ -10,6 +10,13 @@ struct SkillRow: View {
     var showsDivider = true
     /// Bảng đầu tiên: chưa có hôm qua để so hạng.
     var firstDay = false
+    /// Thẻ gợi ý lần đầu gắn vào điểm (dòng đầu) và nhãn chưa kiểm an toàn (dòng chưa kiểm đầu tiên).
+    var scoreTip: Binding<Bool>?
+    var badgeTip: Binding<Bool>?
+    var onScoreTip: () -> Void = {}
+    var onBadgeTip: () -> Void = {}
+    var onScoreTipDismiss: () -> Void = {}
+    var onBadgeTipDismiss: () -> Void = {}
 
     /// Cao của dòng tên (Title/LG 20/28): hạng, điểm và mũi tên canh giữa theo dòng này.
     private let nameLine: CGFloat = 28
@@ -78,7 +85,16 @@ struct SkillRow: View {
     @ViewBuilder
     private var safetyBadge: some View {
         if skill.isUnchecked {
-            SRBadge(label: "Not safety-checked", tone: .warning).fixedSize()
+            if let badgeTip {
+                SRBadge(label: "Not safety-checked", tone: .warning).fixedSize()
+                    .firstVisitTip(isPresented: badgeTip, onDismiss: onBadgeTipDismiss) {
+                        FirstVisitTip(title: "Not safety-checked",
+                                      message: "skills.sh hasn’t run its security checks on this skill yet. Read what it does before you install it.",
+                                      step: "2 OF 2", action: "Got it", onAction: onBadgeTip)
+                    }
+            } else {
+                SRBadge(label: "Not safety-checked", tone: .warning).fixedSize()
+            }
         }
     }
 
@@ -106,6 +122,11 @@ struct SkillRow: View {
                 .foregroundStyle(Color.sr.textPrimary)
                 .frame(height: nameLine)
                 .accessibilityLabel("Hot score \(ScoreText.number(skill.score, places: 3))")
+                .modifier(OptionalTip(isPresented: scoreTip, onDismiss: onScoreTipDismiss) {
+                    FirstVisitTip(title: "Hot score",
+                                  message: "How much attention a skill got in the last day. Tap the i next to \u{201C}Ranked by hot score\u{201D} to see how it adds up.",
+                                  step: "1 OF 2", action: "Next", onAction: onScoreTip)
+                })
             change
         }
         .fixedSize()
@@ -176,5 +197,20 @@ struct SkillRowPlaceholder: View {
         }
         .padding(.vertical, SR.Space.s16)
         .accessibilityHidden(true)
+    }
+}
+
+/// Chỉ gắn thẻ gợi ý khi có binding (dòng đầu tiên), để các dòng khác không mang popover.
+private struct OptionalTip: ViewModifier {
+    let isPresented: Binding<Bool>?
+    let onDismiss: () -> Void
+    let tip: () -> FirstVisitTip
+
+    func body(content: Content) -> some View {
+        if let isPresented {
+            content.firstVisitTip(isPresented: isPresented, onDismiss: onDismiss, content: tip)
+        } else {
+            content
+        }
     }
 }

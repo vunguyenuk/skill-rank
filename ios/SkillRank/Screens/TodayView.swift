@@ -9,6 +9,20 @@ struct TodayView: View {
     @State private var openSkill: BoardSkill?
     @State private var showsSettings = false
     @State private var showsScoreHelp = false
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(DailyNotification.minutesKey) private var dailyBoardMinutes = 8 * 60
+    @AppStorage("todayTipsSeen") private var tipsSeen = false
+    @AppStorage("notificationsOffNoteHidden") private var offNoteHidden = false
+    @State private var notificationsOn = true
+    @State private var showScoreTip = false
+    @State private var showBadgeTip = false
+    @State private var advancingTip = false
+
+    /// Bản dựng thử trên máy Mac của GitHub không hiện gợi ý, để ảnh chụp giữ đúng màn.
+    private var isCIRun: Bool {
+        let a = ProcessInfo.processInfo.arguments
+        return a.contains("-ci-open-first-skill") || a.contains("-ci-skip-onboarding")
+    }
 
     enum Filter: Hashable { case forYou, all, field(SkillField) }
 
@@ -36,6 +50,12 @@ struct TodayView: View {
                              summaryAction: store.board == nil ? nil : { showsScoreHelp = true },
                              summaryHint: "Explains how the hot score works")
 
+                if store.board != nil, !notificationsOn, !offNoteHidden {
+                    NotificationsOffCard(minutes: dailyBoardMinutes, onTurnOn: turnOnNotifications) {
+                        withAnimation(.easeOut(duration: 0.2)) { offNoteHidden = true }
+                    }
+                }
+
                 if store.board != nil {
                     SearchField(text: $query, placeholder: "Search skills")
                     ChipRow {
@@ -59,6 +79,17 @@ struct TodayView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.sr.bgCanvas)
+        .task { notificationsOn = await DailyNotification.isOn() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { notificationsOn = await DailyNotification.isOn() } }
+        }
+        .onChange(of: store.board?.date, initial: true) { _, date in
+            guard date != nil, !tipsSeen, !isCIRun, !showScoreTip else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                if !tipsSeen && openSkill == nil { showScoreTip = true }
+            }
+        }
         .refreshable { await store.refresh() }
         // Chỉ cho bản dựng thử trên máy Mac của GitHub: mở sẵn skill đầu để chụp màn chi tiết.
         .onChange(of: store.board?.date, initial: true) { _, _ in
@@ -115,13 +146,20 @@ struct TodayView: View {
                 }
             } else {
                 VStack(spacing: 0) {
+                    let firstUnchecked = visibleRows.firstIndex(where: \.isUnchecked)
                     ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, skill in
                         Button { openSkill = skill } label: {
                             SkillRow(skill: skill,
                                      position: index + 1,
                                      isTop: skill.rank == 1,
                                      showsDivider: index < visibleRows.count - 1,
-                                     firstDay: board.firstDay)
+                                     firstDay: board.firstDay,
+                                     scoreTip: index == 0 ? $showScoreTip : nil,
+                                     badgeTip: index == firstUnchecked ? $showBadgeTip : nil,
+                                     onScoreTip: { advancingTip = firstUnchecked != nil; showScoreTip = false },
+                                     onBadgeTip: { showBadgeTip = false },
+                                     onScoreTipDismiss: scoreTipClosed,
+                                     onBadgeTipDismiss: { tipsSeen = true })
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle())
@@ -139,6 +177,32 @@ struct TodayView: View {
             .padding(.horizontal, SR.Space.s16)
             .srCard()
             .accessibilityLabel("Loading today’s board")
+        }
+    }
+
+    /// Thẻ 1 đóng: bấm Next thì sang thẻ 2 (nếu có dòng chưa kiểm an toàn), còn lại coi như đã xem.
+    private func scoreTipClosed() {
+        if advancingTip {
+            advancingTip = false
+            Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                showBadgeTip = true
+            }
+        } else {
+            tipsSeen = true
+        }
+    }
+
+    /// Chưa hỏi thì hỏi quyền; đã bị từ chối thì mở phần thông báo trong Settings của iPhone.
+    private func turnOnNotifications() {
+        Task {
+            if await DailyNotification.isDenied() {
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                    await UIApplication.shared.open(url)
+                }
+            } else {
+                notificationsOn = await DailyNotification.requestAndSchedule()
+            }
         }
     }
 

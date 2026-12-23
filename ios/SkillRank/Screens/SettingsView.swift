@@ -182,6 +182,11 @@ struct TimePickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var date = Date()
 
+    /// Sớm nhất 8:00, vì bảng ra lúc đó (giống bước thông báo lúc mở đầu).
+    private var earliestToday: Date {
+        Calendar.current.date(bySettingHour: DailyNotification.earliest / 60, minute: 0, second: 0, of: Date()) ?? Date()
+    }
+
     var body: some View {
         VStack(spacing: SR.Space.s12) {
             HStack {
@@ -196,7 +201,7 @@ struct TimePickerSheet: View {
                 .foregroundStyle(Color.sr.accentEmberText)
                 .frame(minHeight: SR.Size.controlLg)
             }
-            DatePicker("Time", selection: $date, displayedComponents: .hourAndMinute)
+            DatePicker("Time", selection: $date, in: earliestToday..., displayedComponents: .hourAndMinute)
                 .datePickerStyle(.wheel)
                 .labelsHidden()
         }

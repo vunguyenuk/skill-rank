@@ -6,6 +6,8 @@ struct OnboardingView: View {
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     @AppStorage("onboarded") private var onboarded = false
     @State private var step = 0
+    @AppStorage(DailyNotification.minutesKey) private var dailyBoardMinutes = 8 * 60
+    @State private var pickingTime = false
 
     var body: some View {
         Group {
@@ -48,7 +50,6 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             if let board = store.board {
                 let top = Array(board.skills.prefix(3))
-                BoardColumnLabel()
                 ForEach(Array(top.enumerated()), id: \.element.id) { i, skill in
                     SkillRow(skill: skill, position: i + 1, isTop: skill.rank == 1, showsDivider: i < top.count - 1, firstDay: board.firstDay)
                 }
@@ -110,9 +111,13 @@ struct OnboardingView: View {
     private var notifications: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
-                stepHeader("STEP 2 OF 2", title: "Get the board at 8:00",
+                stepHeader("STEP 2 OF 2", title: "Get the board at \(DailyNotification.label(dailyBoardMinutes))",
                            body: "One notification a day when the new board is ready. Nothing else.")
-                NotificationPreview()
+                NotificationPreview(minutes: dailyBoardMinutes)
+                SettingsRow(label: "Notify me at", value: DailyNotification.label(dailyBoardMinutes), showsDivider: false) {
+                    pickingTime = true
+                }
+                .srCard()
             }
             Spacer(minLength: SR.Space.s20)
             if UIImage(named: "Illustration-Smartwatch-Dark") != nil {
@@ -134,6 +139,13 @@ struct OnboardingView: View {
             .padding(.bottom, SR.Space.s20)
         }
         .padding(.horizontal, SR.Space.s20)
+        .sheet(isPresented: $pickingTime) {
+            NotifyTimeSheet(minutes: $dailyBoardMinutes)
+                .presentationDetents([.height(400)])
+                .presentationDragIndicator(.hidden)
+                .presentationCornerRadius(SR.Radius.sheet)
+                .presentationBackground(Color.sr.bgRaised)
+        }
     }
 
     private func stepHeader(_ step: String, title: String, body: String) -> some View {
@@ -147,6 +159,16 @@ struct OnboardingView: View {
 
 /// Bản xem trước của thông báo lúc 8:00, kiểu thông báo của iPhone.
 struct NotificationPreview: View {
+    var minutes: Int = 8 * 60
+
+    private var timeText: String {
+        let d = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US")
+        f.dateFormat = "h:mm a"
+        return f.string(from: d)
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: SR.Space.s12) {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -158,7 +180,7 @@ struct NotificationPreview: View {
                     Text("Today’s SkillRank board is ready")
                         .srFont(.labelMD).foregroundStyle(Color.sr.textPrimary).lineLimit(1)
                     Spacer(minLength: SR.Space.s8)
-                    Text("8:00 AM").srFont(.bodySM).foregroundStyle(Color.sr.textTertiary)
+                    Text(timeText).srFont(.bodySM).foregroundStyle(Color.sr.textTertiary)
                 }
                 Text("See which agent skills are hot in your fields today.")
                     .srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
@@ -169,5 +191,70 @@ struct NotificationPreview: View {
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.sr.borderDefault, lineWidth: 1))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Example notification: Today’s SkillRank board is ready")
+    }
+}
+
+/// "Notify me at" (Figma 292:5803): 4 giờ chọn sẵn, giờ đang chọn có dấu tick, Done ở góc phải.
+struct NotifyTimeSheet: View {
+    @Binding var minutes: Int
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SR.Space.s12) {
+            ZStack(alignment: .top) {
+                Capsule().fill(Color.sr.borderStrong).frame(width: 36, height: 5).padding(.top, 6)
+                    .accessibilityHidden(true)
+                HStack {
+                    Spacer()
+                    Button("Done") { dismiss() }
+                        .srFont(.labelMD)
+                        .foregroundStyle(Color.sr.textPrimary)
+                        .frame(minHeight: SR.Size.controlLg)
+                }
+            }
+            Text("Notify me at")
+                .srFont(.titleLG)
+                .foregroundStyle(Color.sr.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(Array(DailyNotification.presets.enumerated()), id: \.element) { i, m in
+                    Button {
+                        UISelectionFeedbackGenerator().selectionChanged()
+                        minutes = m
+                    } label: {
+                        HStack(spacing: SR.Space.s8) {
+                            Text(DailyNotification.label(m))
+                                .srFont(.bodyLG)
+                                .foregroundStyle(Color.sr.textPrimary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if m == DailyNotification.earliest {
+                                Text("When the board comes out")
+                                    .srFont(.bodyMD)
+                                    .foregroundStyle(Color.sr.textSecondary)
+                            }
+                            SRIcon(name: "teera-tick-02", size: 16)
+                                .foregroundStyle(Color.sr.textSecondary)
+                                .opacity(minutes == m ? 1 : 0)
+                        }
+                        .padding(.horizontal, SR.Space.s16)
+                        .frame(minHeight: 52)
+                        .overlay(alignment: .bottom) {
+                            if i < DailyNotification.presets.count - 1 {
+                                Rectangle().fill(Color.sr.borderSubtle).frame(height: 1).padding(.leading, SR.Space.s16)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityAddTraits(minutes == m ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+            .srCard()
+            Text("You can change this later in Settings.")
+                .srFont(.bodySM)
+                .foregroundStyle(Color.sr.textSecondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, SR.Space.s20)
     }
 }

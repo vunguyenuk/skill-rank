@@ -7,6 +7,23 @@ enum DailyNotification {
     static let identifier = "skillrank.daily-board"
     static let minutesKey = "dailyBoardMinutes"
 
+    /// Giờ chọn sẵn ở bước thông báo. Sớm nhất 8:00 vì bảng ra lúc đó.
+    static let presets = [8 * 60, 9 * 60, 12 * 60, 18 * 60]
+    static let earliest = 8 * 60
+
+    static func label(_ minutes: Int) -> String { String(format: "%d:%02d", minutes / 60, minutes % 60) }
+
+    /// Đã có quyền gửi thông báo chưa.
+    static func isOn() async -> Bool {
+        let s = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        return s == .authorized || s == .provisional || s == .ephemeral
+    }
+
+    /// Người dùng đã từ chối trong hộp hỏi của iPhone (chỉ còn cách mở Settings).
+    static func isDenied() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+
     static var minutes: Int {
         let v = UserDefaults.standard.object(forKey: minutesKey) as? Int
         return v ?? 8 * 60

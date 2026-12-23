@@ -49,6 +49,7 @@ struct SRColors {
     let spaceMint = Color(dark: 0x6EE7B7, light: 0x6EE7B7)
     let spaceRose = Color(dark: 0xF97373, light: 0xF97373)
     let textInverse = Color(dark: 0x0A0A0A, light: 0xF9FBFF)
+    let bgInverse = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
 
     // Trạng thái
     let statusSuccessBg = Color(dark: 0x1F3A2D, light: 0xECFDF3)
