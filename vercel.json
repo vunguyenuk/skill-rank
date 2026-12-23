@@ -3,7 +3,11 @@
   "functions": {
     "api/daily.ts": {
       "maxDuration": 300,
-      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
     }
   },
   "schedules": {
@@ -12,5 +16,6 @@
       "timezone": "Asia/Ho_Chi_Minh",
       "function": "api/daily"
     }
-  }
+  },
+  "cleanUrls": true
 }

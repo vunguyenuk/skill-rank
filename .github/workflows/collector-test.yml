@@ -3,8 +3,11 @@ name: Collector test
 # Chạy test của phần lấy dữ liệu, rồi đo thử độ dài SKILL.md trên bảng mới nhất (chỉ đọc, không ghi gì).
 on:
   push:
-    branches: ["collector-*"]
-    paths: ["src/**", "test/**", "scripts/**", ".github/workflows/collector-test.yml"]
+    branches: ["collector-*", "main"]
+    paths: ["api/**", "src/**", "test/**", "scripts/**", "package.json", "package-lock.json", ".github/workflows/collector-test.yml"]
+  pull_request:
+    branches: ["main"]
+    paths: ["api/**", "src/**", "test/**", "scripts/**", "package.json", "package-lock.json", ".github/workflows/collector-test.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
       - name: Measure skill sizes on the latest board

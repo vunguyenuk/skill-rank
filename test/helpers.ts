@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type { Fetcher } from '../src/types.ts';
+import { net } from '../src/util.ts';
+
+// Test không chờ 3 giây trước khi thử lại.
+net.retryDelayMs = 0;
 
 export const fixture = (f: string) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), 'utf8');
 

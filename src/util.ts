@@ -23,14 +23,40 @@ export function reposInText(text: string): string[] {
   return [...out];
 }
 
+/** Giới hạn khi gọi nguồn: mỗi lần chờ tối đa 15 giây, lỗi tạm thời thì thử lại 1 lần sau 3 giây.
+ *  Đổi được trong test (đặt retryDelayMs = 0 cho nhanh). */
+export const net = { timeoutMs: 15_000, retryDelayMs: 3_000 };
+
+const transient = (status: number) => status === 429 || status >= 500;
+
+/** Gọi một địa chỉ: hết giờ, mất kết nối, 429 hoặc lỗi 5xx thì thử lại đúng 1 lần. Lỗi khác (404, 403…) báo luôn. */
+export async function request(fetcher: Fetcher, url: string, init: RequestInit = {}): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    let res: Response | undefined;
+    let error: unknown;
+    try {
+      res = await fetcher(url, { ...init, signal: AbortSignal.timeout(net.timeoutMs) });
+    } catch (e) {
+      error = e;
+    }
+    const retry = attempt === 0 && (error !== undefined || (res !== undefined && transient(res.status)));
+    if (!retry) {
+      if (error !== undefined) throw error instanceof Error && error.name === 'TimeoutError' ? new Error(`timeout after ${net.timeoutMs} ms for ${url}`) : error;
+      return res!;
+    }
+    await res?.body?.cancel().catch(() => {});
+    await new Promise((r) => setTimeout(r, net.retryDelayMs));
+  }
+}
+
 export async function getJson<T>(fetcher: Fetcher, url: string, headers: Record<string, string> = {}): Promise<T> {
-  const res = await fetcher(url, { headers: { accept: 'application/json', 'user-agent': 'skillrank-collector', ...headers } });
+  const res = await request(fetcher, url, { headers: { accept: 'application/json', 'user-agent': 'skillrank-collector', ...headers } });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return (await res.json()) as T;
 }
 
 export async function getText(fetcher: Fetcher, url: string): Promise<string> {
-  const res = await fetcher(url, { headers: { 'user-agent': 'skillrank-collector' } });
+  const res = await request(fetcher, url, { headers: { 'user-agent': 'skillrank-collector' } });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.text();
 }

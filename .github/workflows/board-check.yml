@@ -1,0 +1,35 @@
+name: Board check
+
+# Mỗi sáng 7:30 giờ Việt Nam (00:30 UTC): đọc latest.json công khai, báo lỗi nếu bảng không phải của hôm nay.
+# Khi bước này hỏng, GitHub tự gửi mail báo lỗi cho người sửa dòng lịch (cron) gần nhất. Không dùng mã bí mật nào.
+# Lịch của GitHub chỉ chạy từ nhánh mặc định (main), nên bước này chạy thật sau khi gộp vào main.
+on:
+  schedule:
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Today's board is published
+        run: |
+          curl -sSf --retry 2 --retry-delay 10 -o latest.json "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json?check=$(date +%s)"
+          GEN=$(jq -r '.generatedAt // empty' latest.json)
+          DATE=$(jq -r '.date // empty' latest.json)
+          SKILLS=$(jq '.skills | length' latest.json)
+          TODAY=$(TZ=Asia/Ho_Chi_Minh date +%F)
+          GEN_DAY=$(TZ=Asia/Ho_Chi_Minh date -d "$GEN" +%F 2>/dev/null || echo none)
+          echo "today (Vietnam) $TODAY, board date $DATE, generatedAt $GEN ($GEN_DAY Vietnam), skills $SKILLS"
+          if [ "$GEN_DAY" != "$TODAY" ]; then
+            echo "::error title=Board not updated::latest.json was generated on $GEN_DAY (Vietnam time), today is $TODAY. The 7:00 run failed or did not publish."
+            exit 1
+          fi
+          if [ "$SKILLS" -eq 0 ]; then
+            echo "::warning title=Empty board::Today's board has no skills."
+          fi
+          echo "::notice title=Board OK::$DATE, $SKILLS skills, generated $GEN"
