@@ -23,6 +23,10 @@ struct SkillDetailView: View {
                     SRBanner(message: "Not safety-checked yet. skills.sh hasn’t run its 3 security checks on this skill.",
                              tone: .warning)
                 }
+                DetailPanel {
+                    SectionTitle(icon: "teera-alert-circle", title: "Before you install")
+                    StatGrid(stats: stats)
+                }
                 whyItsHot
                 if let description = skill.description, !description.isEmpty {
                     VStack(alignment: .leading, spacing: SR.Space.s8) {
@@ -32,10 +36,6 @@ struct SkillDetailView: View {
                             .foregroundStyle(Color.sr.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                }
-                DetailPanel {
-                    SectionTitle(icon: "teera-alert-circle", title: "Before you install")
-                    StatGrid(stats: stats)
                 }
                 PromptBlock(title: "Install · Claude or Codex", prompt: installPrompt,
                             copied: copied == .install) { copy(.install) }
