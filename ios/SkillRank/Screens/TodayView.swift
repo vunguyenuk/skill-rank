@@ -5,10 +5,11 @@ struct TodayView: View {
     @Environment(BoardStore.self) private var store
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     @State private var filter: Filter = .forYou
+    @State private var query = ""
     @State private var openSkill: BoardSkill?
     @State private var showsSettings = false
 
-    enum Filter: Hashable { case forYou, all }
+    enum Filter: Hashable { case forYou, all, field(SkillField) }
 
     /// App hiện 10 skill đầu của All hoặc của lĩnh vực đã chọn (src/board.ts).
     private let visibleCount = 10
@@ -32,12 +33,12 @@ struct TodayView: View {
                              trailingIcon: "teera-settings-02", trailingLabel: "Settings") { showsSettings = true }
 
                 if store.board != nil {
-                    SRFilter(options: [Filter.forYou, .all], selection: $filter) { option in
-                        switch option {
-                        case .forYou:
-                            let n = selectedFields.count
-                            return n == 0 ? "For you" : "For you · \(n) field\(n == 1 ? "" : "s")"
-                        case .all: return "All"
+                    SearchField(text: $query, placeholder: "Search skills")
+                    ChipRow {
+                        FilterChip(label: forYouLabel, dot: nil, isOn: filter == .forYou) { filter = .forYou }
+                        FilterChip(label: "All", dot: nil, isOn: filter == .all) { filter = .all }
+                        ForEach(SkillField.allCases) { f in
+                            FilterChip(label: f.rawValue, dot: f.color, isOn: filter == .field(f)) { filter = .field(f) }
                         }
                     }
                 }
@@ -52,6 +53,7 @@ struct TodayView: View {
             .padding(.top, SR.Space.s8)
             .padding(.bottom, SR.Space.s20)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(Color.sr.bgCanvas)
         .refreshable { await store.refresh() }
         // Chỉ cho bản dựng thử trên máy Mac của GitHub: mở sẵn skill đầu để chụp màn chi tiết.
@@ -88,10 +90,18 @@ struct TodayView: View {
         if let board = store.board {
             let visibleRows = rows(from: board)
             if visibleRows.isEmpty {
-                EmptyState(icon: "teera-information-circle",
-                           title: "Nothing in your fields today",
-                           message: "Switch to All to see the whole board.")
-                    .frame(minHeight: 320)
+                if !trimmedQuery.isEmpty {
+                    Text("No skills on today’s board match.")
+                        .srFont(.bodyMD)
+                        .foregroundStyle(Color.sr.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, SR.Space.s20)
+                } else {
+                    EmptyState(icon: "teera-information-circle",
+                               title: "Nothing in this field today",
+                               message: "Switch to All to see the whole board.")
+                        .frame(minHeight: 320)
+                }
             } else {
                 VStack(spacing: 0) {
                     BoardColumnLabel()
@@ -122,14 +132,27 @@ struct TodayView: View {
         }
     }
 
+    private var forYouLabel: String {
+        let n = selectedFields.count
+        return n == 0 ? "For you" : "For you · \(n) field\(n == 1 ? "" : "s")"
+    }
+
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
+
+    /// Lọc theo chip rồi theo chữ gõ (tên và mô tả). Không gõ gì: 10 skill đầu; có gõ: mọi skill khớp trên bảng.
     private func rows(from board: Board) -> [BoardSkill] {
+        let byChip: [BoardSkill]
         switch filter {
         case .all:
-            return Array(board.skills.prefix(visibleCount))
+            byChip = board.skills
         case .forYou:
-            guard !selectedFields.isEmpty else { return Array(board.skills.prefix(visibleCount)) }
-            return Array(board.skills.filter { !selectedFields.isDisjoint(with: $0.fields) }.prefix(visibleCount))
+            byChip = selectedFields.isEmpty ? board.skills : board.skills.filter { !selectedFields.isDisjoint(with: $0.fields) }
+        case .field(let f):
+            byChip = board.skills.filter { $0.fields.contains(f.rawValue) }
         }
+        let q = trimmedQuery
+        guard !q.isEmpty else { return Array(byChip.prefix(visibleCount)) }
+        return byChip.filter { $0.name.localizedCaseInsensitiveContains(q) || ($0.description ?? "").localizedCaseInsensitiveContains(q) }
     }
 
     // MARK: - Chữ trên đầu màn

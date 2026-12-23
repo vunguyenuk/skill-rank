@@ -51,6 +51,14 @@ struct SkillRow: View {
                 .srFont(.titleMD)
                 .foregroundStyle(Color.sr.textPrimary)
                 .lineLimit(1)
+            if let first = skill.fields.first, let f = SkillField(rawValue: first) {
+                HStack(spacing: SR.Space.s6) {
+                    Circle().fill(f.color).frame(width: 8, height: 8)
+                    Text(f.rawValue)
+                        .srFont(.captionRegular)
+                        .foregroundStyle(Color.sr.textSecondary)
+                }
+            }
             if let description = skill.description, !description.isEmpty {
                 Text(description)
                     .srFont(.bodySM)

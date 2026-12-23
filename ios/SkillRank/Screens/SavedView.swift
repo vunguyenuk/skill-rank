@@ -195,36 +195,54 @@ struct FieldChips: View {
     @Binding var selected: SkillField?
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: SR.Space.s8) {
-                chip(nil)
-                ForEach(SkillField.allCases) { chip($0) }
+        ChipRow {
+            FilterChip(label: "All", dot: nil, isOn: selected == nil) { selected = nil }
+            ForEach(SkillField.allCases) { f in
+                FilterChip(label: f.rawValue, dot: f.color, isOn: selected == f) { selected = f }
             }
-            .padding(.horizontal, SR.Space.s20)
+        }
+    }
+}
+
+/// Hàng chip cuộn ngang, tràn ra sát mép màn.
+struct ChipRow<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: SR.Space.s8) { content }
+                .padding(.horizontal, SR.Space.s20)
         }
         .padding(.horizontal, -SR.Space.s20)
     }
+}
 
-    private func chip(_ field: SkillField?) -> some View {
-        let on = selected == field
-        return Button {
+/// "SkillRank/Filter Chip": cao 36, bo tròn, đệm 12/14, chấm 8 tùy chọn, chữ Body/SM.
+struct FilterChip: View {
+    let label: String
+    let dot: Color?
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
             UISelectionFeedbackGenerator().selectionChanged()
-            selected = field
+            action()
         } label: {
             HStack(spacing: SR.Space.s8) {
-                if let field { Circle().fill(field.color).frame(width: 8, height: 8) }
-                Text(field?.rawValue ?? "All")
-                    .srFont(on ? .bodySMMedium : .bodySM)
-                    .foregroundStyle(on ? Color.sr.textPrimary : Color.sr.textSecondary)
+                if let dot { Circle().fill(dot).frame(width: 8, height: 8) }
+                Text(label)
+                    .srFont(isOn ? .bodySMMedium : .bodySM)
+                    .foregroundStyle(isOn ? Color.sr.textPrimary : Color.sr.textSecondary)
             }
             .padding(.leading, 12)
             .padding(.trailing, 14)
             .frame(height: 36)
-            .background(on ? Color.sr.bgSubtle : Color.sr.bgCanvas, in: Capsule())
-            .overlay(Capsule().strokeBorder(on ? Color.sr.borderDefault : Color.sr.borderSubtle, lineWidth: 1))
+            .background(isOn ? Color.sr.bgSubtle : Color.sr.bgCanvas, in: Capsule())
+            .overlay(Capsule().strokeBorder(isOn ? Color.sr.borderDefault : Color.sr.borderSubtle, lineWidth: 1))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
