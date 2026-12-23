@@ -8,6 +8,8 @@ struct SkillRow: View {
     let position: Int
     var isTop = false
     var showsDivider = true
+    /// Bảng đầu tiên: chưa có hôm qua để so hạng.
+    var firstDay = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -85,13 +87,13 @@ struct SkillRow: View {
         }
     }
 
-    /// Cột phải: tổng lượt cài (skills.sh) và mức đổi hạng. Không có số thì ghi rõ, không đoán.
+    /// Cột phải: điểm nóng (số bảng xếp theo, đúng giá trị trong latest.json) và mức đổi hạng.
     private var numbers: some View {
         VStack(alignment: .trailing, spacing: SR.Space.s4) {
-            Text(skill.installs.map(Self.compact) ?? "—")
+            Text(ScoreText.number(skill.score, places: 3))
                 .srFont(isTop ? .headingH3 : .titleMD)
-                .foregroundStyle(skill.installs == nil ? Color.sr.textTertiary : Color.sr.textPrimary)
-                .accessibilityLabel(skill.installs.map { "\($0) installs" } ?? "No install count")
+                .foregroundStyle(Color.sr.textPrimary)
+                .accessibilityLabel("Hot score \(ScoreText.number(skill.score, places: 3))")
             change
         }
         .fixedSize()
@@ -99,10 +101,15 @@ struct SkillRow: View {
 
     @ViewBuilder
     private var change: some View {
-        if skill.hasNoGrowthYet {
-            Text("No data yet")
+        if firstDay {
+            Text("First day")
                 .srFont(.bodySMMedium)
                 .foregroundStyle(Color.sr.textTertiary)
+        } else if skill.isNew || skill.rankChange == nil {
+            Text("New")
+                .srFont(.bodySMMedium)
+                .foregroundStyle(Color.sr.accentEmberText)
+                .accessibilityLabel("New on the board today")
         } else if let delta = skill.rankChange, delta > 0 {
             Text("▲ \(delta)")
                 .srFont(.bodySMMedium)
@@ -127,6 +134,19 @@ struct SkillRow: View {
         if d >= 1_000_000 { return String(format: "%.1fM", d / 1_000_000) }
         if d >= 1_000 { return String(format: "%.1fK", d / 1_000) }
         return "\(n)"
+    }
+}
+
+/// Nhãn cột "HOT SCORE" ở đầu thẻ bảng, canh với cột số (chừa mũi tên 16 + khoảng 12).
+struct BoardColumnLabel: View {
+    var body: some View {
+        Text("HOT SCORE")
+            .srFont(.monoLabel)
+            .foregroundStyle(Color.sr.textTertiary)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.trailing, SR.Size.disclosure + SR.Space.s12)
+            .padding(.top, SR.Space.s12)
+            .accessibilityHidden(true)
     }
 }
 

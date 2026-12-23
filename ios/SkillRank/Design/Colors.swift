@@ -18,7 +18,7 @@ struct SRColors {
     // Chữ
     let textPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
     let textSecondary = Color(dark: 0xCFCFCF, light: 0x565656)
-    let textTertiary = Color(dark: 0x7F7F7F, light: 0x767676)
+    let textTertiary = Color(dark: 0x8C8C8C, light: 0x767676)  // neutral/500 trên nền tối để đủ tương phản 4.5:1
 
     // Icon
     let iconPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)

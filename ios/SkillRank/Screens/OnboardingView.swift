@@ -29,7 +29,7 @@ struct OnboardingView: View {
                         .srFont(.headingH2)
                         .foregroundStyle(Color.sr.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Every morning at 8:00, the few agent skills worth trying for your field. See why each one is hot, what it costs to load, and copy a prompt to install it in Claude or Codex.")
+                    Text("Every morning at 8:00, the few agent skills worth trying for your field. See why each one is popular, how much room it takes up in Claude, and copy a prompt to install it in Claude or Codex.")
                         .srFont(.bodyLG)
                         .foregroundStyle(Color.sr.textSecondary)
                     preview
@@ -48,8 +48,9 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             if let board = store.board {
                 let top = Array(board.skills.prefix(3))
+                BoardColumnLabel()
                 ForEach(Array(top.enumerated()), id: \.element.id) { i, skill in
-                    SkillRow(skill: skill, position: i + 1, isTop: skill.rank == 1, showsDivider: i < top.count - 1)
+                    SkillRow(skill: skill, position: i + 1, isTop: skill.rank == 1, showsDivider: i < top.count - 1, firstDay: board.firstDay)
                 }
             } else {
                 ForEach(0..<3, id: \.self) { _ in SkillRowPlaceholder() }

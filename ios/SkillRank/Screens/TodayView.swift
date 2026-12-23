@@ -94,12 +94,14 @@ struct TodayView: View {
                     .frame(minHeight: 320)
             } else {
                 VStack(spacing: 0) {
+                    BoardColumnLabel()
                     ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, skill in
                         Button { openSkill = skill } label: {
                             SkillRow(skill: skill,
                                      position: index + 1,
                                      isTop: skill.rank == 1,
-                                     showsDivider: index < visibleRows.count - 1)
+                                     showsDivider: index < visibleRows.count - 1,
+                                     firstDay: board.firstDay)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle())
