@@ -6,6 +6,7 @@ import { rankSkills, type GainBasis, type Previous } from './score.ts';
 import { readPrActivity } from './sources/prs.ts';
 import type { Field } from './fields.ts';
 import { screen, type SafetyLabel, type SafetyStats } from './safety.ts';
+import { readSkillSizes, type SkillSize } from './sources/skillsize.ts';
 
 export interface BoardSkill {
   rank: number;
@@ -32,6 +33,8 @@ export interface BoardSkill {
   safety: SafetyLabel;
   /** Hôm qua chưa có trên bảng (không tính ngày đầu). */
   isNew: boolean;
+  /** SKILL.md thật trong kho: số chữ và số byte. Không có khi không tìm ra file. */
+  size?: SkillSize;
 }
 
 export interface Board {
@@ -51,7 +54,7 @@ export interface Board {
 
 export const boardDate = (now: Date) => now.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number; maxAudits?: number }
+export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number; maxAudits?: number; measureSize?: boolean }
 
 export async function buildBoard(fetcher: Fetcher, o: BuildOptions): Promise<Board> {
   return (await buildDay(fetcher, o)).board;
@@ -74,6 +77,9 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
   // Lọc an toàn (safety.ts).
   const { kept: ranked, stats: safety } = await screen(fetcher, o.vercelOidcToken, candidates, size, o.maxAudits);
   if (!o.vercelOidcToken) missing.push({ source: 'skills.sh-audit', error: 'missing Vercel OIDC token: no skill could be checked' });
+  // Độ dài SKILL.md cho các skill lên bảng (sources/skillsize.ts).
+  const sizes = o.measureSize === false ? new Map<string, SkillSize>()
+    : await readSkillSizes(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, slug: s.slug })));
   const snapshot: Previous = {};
   for (const s of merged) {
     if (s.installs === undefined && s.stars === undefined) continue;
@@ -92,6 +98,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       gain: s.gain, gainBasis: s.gainBasis, installs: s.installs, stars: s.stars, prs7d: s.prs7d, prDays7d: s.prDays7d,
       discussion: s.discussion, mentions: s.mentions.slice(0, 3).map(({ source, url, title }) => ({ source, url, title })),
       sources: s.sources, score: Math.round(s.score * 1000) / 1000, rankChange: null, isNew: false, safety: s.safety,
+      ...(sizes.has(s.key) ? { size: sizes.get(s.key) } : {}),
     })),
     missing,
     safety,
