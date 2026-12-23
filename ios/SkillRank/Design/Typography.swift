@@ -4,6 +4,7 @@ import CoreText
 // Kiểu chữ của Teera dùng trên màn Today, ghép với cỡ chữ động của iPhone (relativeTo)
 // để chữ to nhỏ theo cài đặt Cỡ chữ trong máy.
 enum SRFont {
+    case numberHero     // Geist SemiBold 40/48, -1.2
     case headingH2      // Geist SemiBold 32/40, -0.6
     case headingH3      // Geist SemiBold 24/32, -0.2
     case titleMD        // Geist Medium 16/24, -0.2
@@ -20,6 +21,7 @@ enum SRFont {
 
     var spec: (name: String, size: CGFloat, lineHeight: CGFloat, tracking: CGFloat, relativeTo: Font.TextStyle) {
         switch self {
+        case .numberHero: return ("Geist-SemiBold", 40, 48, -1.2, .largeTitle)
         case .headingH2: return ("Geist-SemiBold", 32, 40, -0.6, .largeTitle)
         case .headingH3: return ("Geist-SemiBold", 24, 32, -0.2, .title2)
         case .titleMD: return ("Geist-Medium", 16, 24, -0.2, .headline)

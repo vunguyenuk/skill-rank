@@ -105,7 +105,7 @@ struct SkillDetailView: View {
                     .foregroundStyle(Color.sr.textSecondary)
                 HStack(spacing: 10) {
                     Text(ScoreText.number(skill.score, places: 3))
-                        .srFont(.headingH3)
+                        .srFont(.numberHero)
                         .foregroundStyle(Color.sr.textPrimary)
                         .monospacedDigit()
                     growthBadge

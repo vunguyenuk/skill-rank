@@ -48,17 +48,17 @@ struct SkillRow: View {
                 SRBadge(label: "Top today", tone: .success)
             }
             Text(skill.name)
-                .srFont(.monoBody)
+                .srFont(.titleMD)
                 .foregroundStyle(Color.sr.textPrimary)
                 .lineLimit(1)
             if let description = skill.description, !description.isEmpty {
                 Text(description)
-                    .srFont(.bodyMD)
+                    .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
                     .lineLimit(2)
             } else if let publisher = skill.publisher {
                 Text("by \(publisher)")
-                    .srFont(.bodyMD)
+                    .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
             }
             sources
