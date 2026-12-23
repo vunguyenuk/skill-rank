@@ -1,0 +1,157 @@
+import XCTest
+@testable import SkillRankCore
+
+@MainActor
+final class BoardDecodingTests: XCTestCase {
+    func testUnknownAndMissingFieldsDoNotBreakTheBoard() throws {
+        let json = """
+        {"date":"2026-12-23","newFieldFromCollector":{"a":1},
+         "skills":[
+           {"key":"a/b/one","name":"one","rank":1,"score":2.5,"safety":"checked","extra":true},
+           {"key":"a/b/two","name":"two"},
+           {"name":"broken, no key"},
+           {"key":"a/b/three","name":"three","score":"not a number","fields":"Design"}
+         ],
+         "missing":[{"source":"github"}, 42]}
+        """
+        let board = try JSONDecoder().decode(Board.self, from: Data(json.utf8))
+        XCTAssertEqual(board.skills.map(\.key), ["a/b/one", "a/b/two", "a/b/three"])
+        XCTAssertEqual(board.skills[0].score, 2.5)
+        XCTAssertFalse(board.skills[0].isUnchecked)
+        // Không rõ đã kiểm an toàn thì coi là chưa kiểm.
+        XCTAssertTrue(board.skills[1].isUnchecked)
+        XCTAssertEqual(board.skills[2].score, 0)
+        XCTAssertEqual(board.skills[2].fields, [])
+        XCTAssertEqual(board.generatedAt, "")
+        XCTAssertEqual(board.missing.map(\.source), ["github"])
+    }
+
+    func testBoardWithoutDateIsRejected() {
+        XCTAssertThrowsError(try JSONDecoder().decode(Board.self, from: Data(#"{"skills":[]}"#.utf8)))
+    }
+
+    func testHistoryKeepsGoodPointsWhenOneIsBroken() throws {
+        let json = #"{"date":"2026-12-23","days":["2026-12-22","2026-12-23"],"skills":{"a/b/one":{"2026-12-22":{"rank":3,"score":1.2},"2026-12-23":{"rank":"x"}}}}"#
+        let h = try JSONDecoder().decode(BoardHistory.self, from: Data(json.utf8))
+        XCTAssertEqual(h.skills["a/b/one"]?.count, 1)
+        XCTAssertEqual(h.skills["a/b/one"]?["2026-12-22"]?.rank, 3)
+    }
+
+    /// Tệp thật của bộ gom hôm nay. CI tải về trước khi chạy và đặt FIXTURE_DIR.
+    func testTodaysRealFilesDecode() throws {
+        guard let dir = ProcessInfo.processInfo.environment["FIXTURE_DIR"] else {
+            throw XCTSkip("FIXTURE_DIR not set; CI downloads latest.json and history.json")
+        }
+        let latest = try Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent("latest.json"))
+        let board = try JSONDecoder().decode(Board.self, from: latest)
+        XCTAssertFalse(board.skills.isEmpty)
+        XCTAssertFalse(board.generatedAt.isEmpty)
+        XCTAssertNotNil(BoardStore.nextBoardExpected(after: board.generatedAt))
+        // Không skill nào bị bỏ vì đọc lỗi: số skill đọc được bằng số phần tử trong tệp.
+        let raw = try JSONSerialization.jsonObject(with: latest) as? [String: Any]
+        XCTAssertEqual(board.skills.count, (raw?["skills"] as? [Any])?.count)
+        let history = try Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent("history.json"))
+        let h = try JSONDecoder().decode(BoardHistory.self, from: history)
+        XCTAssertFalse(h.date.isEmpty)
+    }
+}
+
+@MainActor
+final class FetchDecisionTests: XCTestCase {
+    private func utc(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
+
+    func testNextBoardIsQuarterPastMidnightUTCTheNextDay() {
+        XCTAssertEqual(BoardStore.nextBoardExpected(after: "2026-12-23T00:02:11.123Z"), utc("2026-12-24T00:15:00Z"))
+        XCTAssertEqual(BoardStore.nextBoardExpected(after: "2026-12-23T02:17:49Z"), utc("2026-12-24T00:15:00Z"))
+        XCTAssertNil(BoardStore.nextBoardExpected(after: "not a date"))
+    }
+
+    func testAsksOnlyWhenANewBoardCanExist() {
+        let made = "2026-12-23T00:02:11.123Z"
+        XCTAssertFalse(BoardStore.shouldAsk(force: false, generatedAt: made, isOffline: false, now: utc("2026-12-23T12:00:00Z")))
+        XCTAssertFalse(BoardStore.shouldAsk(force: false, generatedAt: made, isOffline: false, now: utc("2026-12-24T00:14:59Z")))
+        XCTAssertTrue(BoardStore.shouldAsk(force: false, generatedAt: made, isOffline: false, now: utc("2026-12-24T00:15:00Z")))
+    }
+
+    func testAlwaysAsksWhenForcedOfflineOrWithoutABoard() {
+        let now = utc("2026-12-23T12:00:00Z")
+        XCTAssertTrue(BoardStore.shouldAsk(force: true, generatedAt: "2026-12-23T00:02:11Z", isOffline: false, now: now))
+        XCTAssertTrue(BoardStore.shouldAsk(force: false, generatedAt: "2026-12-23T00:02:11Z", isOffline: true, now: now))
+        XCTAssertTrue(BoardStore.shouldAsk(force: false, generatedAt: nil, isOffline: false, now: now))
+        XCTAssertTrue(BoardStore.shouldAsk(force: false, generatedAt: "", isOffline: false, now: now))
+    }
+}
+
+@MainActor
+final class SavedMergeTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    private func at(_ minutes: Double) -> Date { t0.addingTimeInterval(minutes * 60) }
+    private func item(_ key: String, _ m: Double, name: String? = nil) -> SavedSkill {
+        SavedSkill(key: key, name: name ?? key, publisher: nil, summary: "s", savedAt: at(m), fields: ["Design"])
+    }
+
+    func testUnionOfBothDevicesNewestFirst() {
+        let r = SavedSkills.merge(local: [item("a/x/one", 1)], localRemoved: [:],
+                                  cloud: [.init(key: "a/x/two", savedAt: at(5))], cloudRemoved: [:], now: at(10))
+        XCTAssertEqual(r.items.map(\.key), ["a/x/two", "a/x/one"])
+        // Skill chỉ có trên iCloud: tạm hiện phần cuối của khóa làm tên.
+        XCTAssertEqual(r.items[0].name, "two")
+    }
+
+    func testRemovalOnOtherDeviceSticks() {
+        let r = SavedSkills.merge(local: [item("a/x/one", 1)], localRemoved: [:],
+                                  cloud: [], cloudRemoved: ["a/x/one": at(3)], now: at(10))
+        XCTAssertTrue(r.items.isEmpty)
+        XCTAssertEqual(r.removed["a/x/one"], at(3))
+    }
+
+    func testSavingAgainAfterRemovalWins() {
+        let r = SavedSkills.merge(local: [item("a/x/one", 8)], localRemoved: [:],
+                                  cloud: [], cloudRemoved: ["a/x/one": at(3)], now: at(10))
+        XCTAssertEqual(r.items.map(\.key), ["a/x/one"])
+        XCTAssertNil(r.removed["a/x/one"])
+    }
+
+    func testSameSkillKeepsEarliestSaveAndLocalText() {
+        let r = SavedSkills.merge(local: [item("a/x/one", 6, name: "One")], localRemoved: [:],
+                                  cloud: [.init(key: "a/x/one", savedAt: at(2))], cloudRemoved: [:], now: at(10))
+        XCTAssertEqual(r.items.count, 1)
+        XCTAssertEqual(r.items[0].savedAt, at(2))
+        XCTAssertEqual(r.items[0].name, "One")
+    }
+
+    func testOldRemoveMarkersExpireAfter90Days() {
+        let r = SavedSkills.merge(local: [], localRemoved: ["a/x/old": at(0)], cloud: [], cloudRemoved: [:],
+                                  now: at(91 * 24 * 60))
+        XCTAssertTrue(r.removed.isEmpty)
+    }
+}
+
+final class NotificationTimeTests: XCTestCase {
+    private let day = ISO8601DateFormatter().date(from: "2026-12-23T12:00:00Z")!
+    private func tz(_ id: String) -> TimeZone { TimeZone(identifier: id)! }
+
+    func testVietnamStartsAt715AndKeepsFigmaPresets() {
+        let vn = tz("Asia/Ho_Chi_Minh")
+        XCTAssertEqual(DailyNotification.earliestAllowed(in: vn, on: day), 7 * 60 + 15)
+        XCTAssertEqual(DailyNotification.presets(in: vn, on: day), [480, 540, 720, 1080])
+        XCTAssertEqual(DailyNotification.boardOutPreset(in: vn, on: day), 480)
+        XCTAssertFalse(DailyNotification.isAllowed(7 * 60, in: vn, on: day))
+    }
+
+    func testJapanStartsAt915() {
+        let jp = tz("Asia/Tokyo")
+        XCTAssertEqual(DailyNotification.earliestAllowed(in: jp, on: day), 9 * 60 + 15)
+        XCTAssertEqual(DailyNotification.presets(in: jp, on: day), [555, 720, 1080])
+        XCTAssertEqual(DailyNotification.boardOutPreset(in: jp, on: day), 555)
+        XCTAssertEqual(DailyNotification.clamped(480, in: jp, on: day), 555)
+    }
+
+    func testAmericasCanPickAnyTime() {
+        let la = tz("America/Los_Angeles")
+        XCTAssertEqual(DailyNotification.earliestAllowed(in: la, on: day), 0)
+        XCTAssertEqual(DailyNotification.presets(in: la, on: day), [480, 540, 720, 1080])
+        XCTAssertNil(DailyNotification.boardOutPreset(in: la, on: day))
+        XCTAssertEqual(DailyNotification.clamped(480, in: la, on: day), 480)
+    }
+}

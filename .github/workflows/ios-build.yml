@@ -27,14 +27,29 @@ jobs:
             echo "::notice title=$f::raw=${raw}B compressed=${gz}B encoding=${enc:-none} etag=${etag:-none} last-modified=${lm:-none} cache-control=${cc:-none} if-none-match=>${c1} if-modified-since=>${c2} local-gzip=$(gzip -9 -c raw.bin | wc -c)B"
           done
   build:
-    runs-on: macos-15-intel
-    timeout-minutes: 30
+    # Apple chỉ nhận bản dựng bằng Xcode 26 (iOS 26 SDK) từ 28/4/2026.
+    runs-on: macos-15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          [ -n "$X" ] || X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
           xcodebuild -version
+          echo "::notice title=Xcode::$(xcodebuild -version | tr '\n' ' ') SDK $(xcrun --sdk iphonesimulator --show-sdk-version)"
+      - name: Unit tests (board reading, saved-list merge, fetch decision, notification times)
+        working-directory: ios
+        run: |
+          mkdir -p fixtures
+          curl -sSf -o fixtures/latest.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json
+          curl -sSf -o fixtures/history.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json
+          set -o pipefail
+          FIXTURE_DIR="$PWD/fixtures" swift test 2>&1 | tee test.log | tail -40
+          echo "::notice title=Unit tests::$(grep -E 'Executed [0-9]+ tests' test.log | tail -1)"
+          ! grep -q "skipped" test.log || grep "skipped" test.log
       - name: Build for simulator
         working-directory: ios
         run: |
@@ -44,10 +59,12 @@ jobs:
             -configuration Debug -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD" || true
           grep -q "BUILD SUCCEEDED" build.log
+          APP=$(find build/Build/Products -name "SkillRank.app" -maxdepth 3 | head -1)
+          echo "::notice title=Built app::encryption key=$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$APP/Info.plist" 2>&1) icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$APP/Info.plist" 2>&1) sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist" 2>&1)"
       - name: Run on iPhone simulator and screenshot
         working-directory: ios
         run: |
-          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 16 Pro \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ Pro \(" | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           xcrun simctl boot "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
           APP=$(find build/Build/Products -name "SkillRank.app" -maxdepth 3 | head -1)

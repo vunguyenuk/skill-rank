@@ -182,9 +182,10 @@ struct TimePickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var date = Date()
 
-    /// Sớm nhất 8:00, vì bảng ra lúc đó (giống bước thông báo lúc mở đầu).
+    /// Sớm nhất là lúc bảng hôm nay đã ra, tính theo múi giờ của máy (Việt Nam 7:15, Nhật 9:15).
     private var earliestToday: Date {
-        Calendar.current.date(bySettingHour: DailyNotification.earliest / 60, minute: 0, second: 0, of: Date()) ?? Date()
+        let m = DailyNotification.earliestAllowed()
+        return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
     }
 
     var body: some View {

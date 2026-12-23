@@ -3,6 +3,11 @@ import Foundation
 // Hình dạng latest.json mà bộ gom (src/board.ts) lưu lên Vercel Blob mỗi sáng.
 // Mọi số trên màn lấy thẳng từ đây, không ước tính hay tự đặt.
 
+// Đọc "dễ tính": trường lạ thì bỏ qua, trường thiếu hoặc sai kiểu thì lấy giá trị mặc định,
+// một skill hỏng thì bỏ riêng skill đó. Nhờ vậy bộ gom thêm hoặc đổi một trường không làm
+// mọi app đã cài đứng ở bảng cũ. Chỉ ngày và danh sách skill là bắt buộc.
+// Mặc định luôn nghiêng về phía an toàn: không rõ đã kiểm an toàn thì coi là chưa kiểm.
+
 struct Board: Codable, Equatable {
     let date: String
     let generatedAt: String
@@ -11,11 +16,57 @@ struct Board: Codable, Equatable {
     let skills: [BoardSkill]
     let missing: [MissingSource]
     let safety: SafetyStats?
+
+    init(date: String, generatedAt: String, firstDay: Bool, comparedTo: String?, skills: [BoardSkill],
+         missing: [MissingSource], safety: SafetyStats?) {
+        self.date = date; self.generatedAt = generatedAt; self.firstDay = firstDay; self.comparedTo = comparedTo
+        self.skills = skills; self.missing = missing; self.safety = safety
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        date = try c.decode(String.self, forKey: .date)
+        skills = try c.decode(Lossy<BoardSkill>.self, forKey: .skills).items
+        generatedAt = c.value(.generatedAt, default: "")
+        firstDay = c.value(.firstDay, default: false)
+        comparedTo = c.value(.comparedTo, default: nil)
+        missing = (try? c.decode(Lossy<MissingSource>.self, forKey: .missing).items) ?? []
+        safety = c.value(.safety, default: nil)
+    }
 }
 
 struct MissingSource: Codable, Equatable {
     let source: String
     let error: String
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        source = try c.decode(String.self, forKey: .source)
+        error = c.value(.error, default: "")
+    }
+}
+
+/// Mảng đọc từng phần tử; phần tử hỏng thì bỏ, không làm hỏng cả mảng.
+struct Lossy<Element: Decodable>: Decodable {
+    let items: [Element]
+
+    init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        var out: [Element] = []
+        while !c.isAtEnd {
+            if let v = try? c.decode(Element.self) { out.append(v) } else { _ = try? c.decode(Skip.self) }
+        }
+        items = out
+    }
+
+    private struct Skip: Decodable {}
+}
+
+extension KeyedDecodingContainer {
+    /// Thiếu trường hoặc sai kiểu thì lấy giá trị mặc định.
+    func value<T: Decodable>(_ key: Key, default fallback: T) -> T {
+        ((try? decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
+    }
 }
 
 struct SafetyStats: Codable, Equatable {
@@ -54,6 +105,32 @@ struct BoardSkill: Codable, Equatable, Identifiable {
     let size: SkillSize?
 
     var id: String { key }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        key = try c.decode(String.self, forKey: .key)
+        name = try c.decode(String.self, forKey: .name)
+        rank = c.value(.rank, default: 0)
+        repo = c.value(.repo, default: nil)
+        url = c.value(.url, default: "")
+        description = c.value(.description, default: nil)
+        fields = c.value(.fields, default: [])
+        gain = c.value(.gain, default: 0)
+        gainBasis = c.value(.gainBasis, default: "none")
+        installs = c.value(.installs, default: nil)
+        stars = c.value(.stars, default: nil)
+        prs7d = c.value(.prs7d, default: 0)
+        prDays7d = c.value(.prDays7d, default: 0)
+        discussion = c.value(.discussion, default: 0)
+        sources = c.value(.sources, default: [])
+        score = c.value(.score, default: 0)
+        rankChange = c.value(.rankChange, default: nil)
+        safety = c.value(.safety, default: "unchecked")
+        isNew = c.value(.isNew, default: false)
+        mentions = (try? c.decodeIfPresent(Lossy<BoardMention>.self, forKey: .mentions))?.map(\.items)
+        mentionCount = c.value(.mentionCount, default: nil)
+        size = c.value(.size, default: nil)
+    }
 
     var isUnchecked: Bool { safety != "checked" }
 
@@ -125,6 +202,24 @@ struct BoardHistory: Codable, Equatable {
     let date: String
     let days: [String]
     let skills: [String: [String: HistoryPoint]]
+
+    init(date: String, days: [String], skills: [String: [String: HistoryPoint]]) {
+        self.date = date; self.days = days; self.skills = skills
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        date = try c.decode(String.self, forKey: .date)
+        days = c.value(.days, default: [])
+        // Từng skill, từng ngày đọc riêng: một điểm hỏng không làm mất cả biểu đồ.
+        let raw = (try? c.decode([String: [String: LossyPoint]].self, forKey: .skills)) ?? [:]
+        skills = raw.mapValues { $0.compactMapValues(\.point) }
+    }
+
+    private struct LossyPoint: Decodable {
+        let point: HistoryPoint?
+        init(from decoder: Decoder) throws { point = try? HistoryPoint(from: decoder) }
+    }
 
     struct HistoryPoint: Codable, Equatable {
         let rank: Int

@@ -270,7 +270,7 @@ enum ScoreText {
         parse.timeZone = TimeZone(identifier: "UTC")
         parse.dateFormat = "yyyy-MM-dd"
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "UTC")!
+        cal.timeZone = .gmt
         guard let d = parse.date(from: date), let next = cal.date(byAdding: .day, value: 1, to: d) else { return nil }
         let out = DateFormatter()
         out.locale = Locale(identifier: "en_US")

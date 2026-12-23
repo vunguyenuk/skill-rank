@@ -114,6 +114,7 @@ struct OnboardingView: View {
                 stepHeader("STEP 2 OF 2", title: "Get the board at \(DailyNotification.label(dailyBoardMinutes))",
                            body: "One notification a day when the new board is ready. Nothing else.")
                 NotificationPreview(minutes: dailyBoardMinutes)
+                    .onAppear { dailyBoardMinutes = DailyNotification.clamped(dailyBoardMinutes) }
                 SettingsRow(label: "Notify me at", value: DailyNotification.label(dailyBoardMinutes), showsDivider: false) {
                     pickingTime = true
                 }
@@ -198,6 +199,8 @@ struct NotificationPreview: View {
 struct NotifyTimeSheet: View {
     @Binding var minutes: Int
     @Environment(\.dismiss) private var dismiss
+    /// Giờ được chọn theo múi giờ của máy (chỉ từ lúc bảng hôm nay đã ra).
+    private let options = DailyNotification.presets()
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
@@ -217,7 +220,7 @@ struct NotifyTimeSheet: View {
                 .foregroundStyle(Color.sr.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
-                ForEach(Array(DailyNotification.presets.enumerated()), id: \.element) { i, m in
+                ForEach(Array(options.enumerated()), id: \.element) { i, m in
                     Button {
                         UISelectionFeedbackGenerator().selectionChanged()
                         minutes = m
@@ -227,7 +230,7 @@ struct NotifyTimeSheet: View {
                                 .srFont(.bodyLG)
                                 .foregroundStyle(Color.sr.textPrimary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            if m == DailyNotification.earliest {
+                            if m == DailyNotification.boardOutPreset() {
                                 Text("When the board comes out")
                                     .srFont(.bodyMD)
                                     .foregroundStyle(Color.sr.textSecondary)
@@ -239,7 +242,7 @@ struct NotifyTimeSheet: View {
                         .padding(.horizontal, SR.Space.s16)
                         .frame(minHeight: 52)
                         .overlay(alignment: .bottom) {
-                            if i < DailyNotification.presets.count - 1 {
+                            if i < options.count - 1 {
                                 Rectangle().fill(Color.sr.borderSubtle).frame(height: 1).padding(.leading, SR.Space.s16)
                             }
                         }

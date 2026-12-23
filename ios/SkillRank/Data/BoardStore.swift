@@ -72,21 +72,31 @@ final class BoardStore {
         let made = f.date(from: generatedAt) ?? ISO8601DateFormatter().date(from: generatedAt)
         guard let made else { return nil }
         var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
+        utc.timeZone = .gmt
         let day = utc.startOfDay(for: made)
         return utc.date(byAdding: .minute, value: 24 * 60 + 15, to: day)
     }
 
+    /// Có nên hỏi máy chủ không. Chưa có bảng, vừa mất mạng, hay người dùng kéo để tải lại thì hỏi;
+    /// còn lại chỉ hỏi khi đã tới giờ bảng mới có thể ra.
+    static func shouldAsk(force: Bool, generatedAt: String?, isOffline: Bool, now: Date) -> Bool {
+        if force || isOffline { return true }
+        guard let generatedAt, let next = nextBoardExpected(after: generatedAt) else { return true }
+        return now >= next
+    }
+
+    /// Chờ máy chủ tối đa 15 giây; quá thì coi như mất mạng và hiện bảng trong máy.
+    static let requestTimeout: TimeInterval = 15
+
     /// Mở app hoặc quay lại app: hiện ngay bảng trong máy, chỉ hỏi máy chủ khi có thể đã có bảng mới.
     /// Kéo xuống để tải lại (force) thì luôn hỏi, nhưng vẫn là câu hỏi "có bản mới chưa".
     func refresh(force: Bool = false) async {
-        if !force, let board, !isOffline, let next = Self.nextBoardExpected(after: board.generatedAt), Date() < next {
-            return
-        }
+        guard Self.shouldAsk(force: force, generatedAt: board?.generatedAt, isOffline: isOffline, now: Date()) else { return }
         if board == nil { phase = .loading }
         do {
             var request = URLRequest(url: Self.latestURL)
             request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.timeoutInterval = Self.requestTimeout
             if board != nil {
                 if let etag = meta.boardETag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
                 if let lm = meta.boardLastModified { request.setValue(lm, forHTTPHeaderField: "If-Modified-Since") }
@@ -145,6 +155,7 @@ final class BoardStore {
         do {
             var request = URLRequest(url: Self.historyURL)
             request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.timeoutInterval = Self.requestTimeout
             if published != nil {
                 if let etag = meta.historyETag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
                 if let lm = meta.historyLastModified { request.setValue(lm, forHTTPHeaderField: "If-Modified-Since") }
