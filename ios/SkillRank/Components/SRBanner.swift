@@ -10,7 +10,7 @@ struct SRBanner: View {
     /// Cảnh báo dùng icon chấm alert-circle; mất mạng chưa có icon chấm nên giữ biểu tượng hệ thống.
     @ViewBuilder private var icon: some View {
         if tone == .warning {
-            Image("icon-alert-circle-bold").resizable().frame(width: 16, height: 16)
+            Image("teera-alert-circle").resizable().frame(width: 16, height: 16)
         } else {
             Image(systemName: "wifi.slash").font(.system(size: 13, weight: .medium))
         }

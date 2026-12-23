@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// Icon chấm của bộ SkillRank, tô theo màu chữ hoặc màu truyền vào.
-struct PixelIcon: View {
+/// Icon của Teera (Hugeicons Stroke Rounded), tô theo màu chữ hoặc màu truyền vào.
+struct SRIcon: View {
     let name: String
     var size: CGFloat = 16
 
     var body: some View {
         Image(name)
             .resizable()
-            .interpolation(.none)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
@@ -22,7 +21,7 @@ struct SectionTitle: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: SR.Space.s12) {
-            PixelIcon(name: icon)
+            SRIcon(name: icon)
                 .foregroundStyle(Color.sr.iconPrimary)
                 .frame(width: 32, height: 32)
                 .background(Color.sr.bgMuted, in: RoundedRectangle(cornerRadius: SR.Radius.sm, style: .continuous))
@@ -213,7 +212,7 @@ struct SRButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: SR.Space.s8) {
-                PixelIcon(name: icon)
+                SRIcon(name: icon)
                 Text(title).srFont(.labelMD).lineLimit(1)
             }
             .foregroundStyle(style == .primary ? Color.sr.actionPrimaryFg : Color.sr.textPrimary)

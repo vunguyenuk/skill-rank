@@ -32,10 +32,10 @@ struct RootView: View {
     var body: some View {
         // Icon chấm của bộ SkillRank: tab đang chọn dùng kiểu Bold, như trong Figma.
         TabView(selection: $selection) {
-            Tab("Today", image: selection == .today ? "icon-sun-bold" : "icon-sun", value: AppTab.today) {
+            Tab("Today", image: selection == .today ? "teera-sun-03-solid" : "teera-sun-03", value: AppTab.today) {
                 TodayView()
             }
-            Tab("Saved", image: selection == .saved ? "icon-bookmark-bold" : "icon-bookmark", value: AppTab.saved) {
+            Tab("Saved", image: selection == .saved ? "teera-library-solid" : "teera-library", value: AppTab.saved) {
                 SavedView()
             }
         }

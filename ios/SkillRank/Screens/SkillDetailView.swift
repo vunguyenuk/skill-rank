@@ -26,7 +26,7 @@ struct SkillDetailView: View {
                 whyItsHot
                 if let description = skill.description, !description.isEmpty {
                     VStack(alignment: .leading, spacing: SR.Space.s8) {
-                        SectionTitle(icon: "icon-information-circle-bold", title: "How it works")
+                        SectionTitle(icon: "teera-information-circle", title: "How it works")
                         Text(description)
                             .srFont(.bodyLG)
                             .foregroundStyle(Color.sr.textSecondary)
@@ -34,7 +34,7 @@ struct SkillDetailView: View {
                     }
                 }
                 DetailPanel {
-                    SectionTitle(icon: "icon-alert-circle-bold", title: "Before you install")
+                    SectionTitle(icon: "teera-alert-circle", title: "Before you install")
                     StatGrid(stats: stats)
                 }
                 PromptBlock(title: "Install · Claude or Codex", prompt: installPrompt,
@@ -98,7 +98,7 @@ struct SkillDetailView: View {
 
     private var whyItsHot: some View {
         DetailPanel(glow: true) {
-            SectionTitle(icon: "icon-analytics-bold", title: "Why it’s hot", subtitle: "Score from today’s board")
+            SectionTitle(icon: "teera-analytics-01", title: "Why it’s hot", subtitle: "Score from today’s board")
             VStack(alignment: .leading, spacing: SR.Space.s4) {
                 Text("HOT SCORE · TODAY")
                     .srFont(.monoLabel)
@@ -177,9 +177,9 @@ struct SkillDetailView: View {
     private var actionBar: some View {
         HStack(spacing: SR.Space.s8) {
             SRButton(title: copied == .install ? "Copied · Paste into Claude" : "Copy Install Prompt",
-                     icon: "icon-copy-bold", style: .primary) { copy(.install) }
+                     icon: "teera-copy-01", style: .primary) { copy(.install) }
             SRButton(title: saved.contains(skill.key) ? "Saved" : "Save",
-                     icon: "icon-bookmark-bold", style: .secondary) { toggleSave(showToast: true) }
+                     icon: "teera-library", style: .secondary) { toggleSave(showToast: true) }
         }
         .padding(.horizontal, SR.Space.s20)
         .padding(.top, SR.Space.s12)
