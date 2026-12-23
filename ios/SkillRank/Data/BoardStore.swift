@@ -47,12 +47,26 @@ final class BoardStore {
         }
     }
 
+    #if DEBUG
+    /// Chỉ bản dựng thử: ghi mỗi lần app hỏi máy chủ, để máy Mac của GitHub đếm số lần tải mỗi lần mở app.
+    static func logRequest(_ name: String, _ response: URLResponse?, _ bytes: Int) {
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let line = "\(name) \(code) \(bytes)B\n"
+        let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("request-log.txt")
+        if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
+        else { try? Data(line.utf8).write(to: url) }
+    }
+    #endif
+
     func refresh() async {
         if board == nil { phase = .loading }
         do {
             var request = URLRequest(url: Self.latestURL)
             request.cachePolicy = .reloadIgnoringLocalCacheData
             let (data, response) = try await session.data(for: request)
+            #if DEBUG
+            Self.logRequest("latest", response, data.count)
+            #endif
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             let fresh = try JSONDecoder().decode(Board.self, from: data)
             board = fresh
@@ -83,6 +97,9 @@ final class BoardStore {
             var request = URLRequest(url: Self.historyURL)
             request.cachePolicy = .reloadIgnoringLocalCacheData
             let (data, response) = try await session.data(for: request)
+            #if DEBUG
+            Self.logRequest("history", response, data.count)
+            #endif
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { return }
             published = try JSONDecoder().decode(BoardHistory.self, from: data)
             try? data.write(to: historyCacheURL, options: .atomic)

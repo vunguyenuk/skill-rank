@@ -8,6 +8,24 @@ on:
   workflow_dispatch:
 
 jobs:
+  measure:
+    # Đo cỡ tệp bảng và lịch sử như máy chủ trả về, và thử hỏi lại có điều kiện (304).
+    runs-on: ubuntu-latest
+    steps:
+      - name: Measure downloads
+        run: |
+          B=https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com
+          for f in latest.json history.json; do
+            raw=$(curl -sS -o raw.bin -H 'Accept-Encoding: identity' -w '%{size_download}' "$B/$f")
+            gz=$(curl -sS -D h.txt -o gz.bin -H 'Accept-Encoding: gzip, deflate, br' -w '%{size_download}' "$B/$f")
+            enc=$(grep -i '^content-encoding:' h.txt | tr -d '\r' | cut -d' ' -f2-)
+            etag=$(grep -i '^etag:' h.txt | tr -d '\r' | cut -d' ' -f2-)
+            lm=$(grep -i '^last-modified:' h.txt | tr -d '\r' | cut -d' ' -f2-)
+            cc=$(grep -i '^cache-control:' h.txt | tr -d '\r' | cut -d' ' -f2-)
+            c1=$(curl -sS -o /dev/null -w '%{http_code} %{size_download}' -H "If-None-Match: $etag" -H 'Accept-Encoding: gzip, br' "$B/$f")
+            c2=$(curl -sS -o /dev/null -w '%{http_code} %{size_download}' -H "If-Modified-Since: $lm" -H 'Accept-Encoding: gzip, br' "$B/$f")
+            echo "::notice title=$f::raw=${raw}B compressed=${gz}B encoding=${enc:-none} etag=${etag:-none} last-modified=${lm:-none} cache-control=${cc:-none} if-none-match=>${c1} if-modified-since=>${c2} local-gzip=$(gzip -9 -c raw.bin | wc -c)B"
+          done
   build:
     runs-on: macos-15-intel
     timeout-minutes: 30
@@ -40,6 +58,15 @@ jobs:
           mkdir -p shots
           # Lần mở đầu hiện màn giới thiệu.
           xcrun simctl io "$DEVICE" screenshot shots/welcome-dark.png
+          LOG="$(xcrun simctl get_app_container "$DEVICE" com.vunguyenuk.skillrank data)/Library/Caches/request-log.txt"
+          echo "::notice title=Requests on first launch::$(tr '\n' ';' < "$LOG" 2>/dev/null)"
+          : > "$LOG" || true
+          # Mở lại ngay: đếm số lần hỏi máy chủ khi đã có bảng trong máy.
+          xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
+          xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank
+          sleep 10
+          echo "::notice title=Requests on second launch::$(tr '\n' ';' < "$LOG" 2>/dev/null)"
+          : > "$LOG" || true
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-skip-onboarding
           sleep 10
@@ -49,6 +76,7 @@ jobs:
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-open-first-skill
           sleep 15
           xcrun simctl io "$DEVICE" screenshot shots/skill-detail-dark.png
+          echo "::notice title=Requests on launch into a skill page::$(tr '\n' ';' < "$LOG" 2>/dev/null)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
