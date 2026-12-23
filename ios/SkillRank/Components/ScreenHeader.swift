@@ -41,12 +41,18 @@ struct ScreenHeader: View {
             if let summary {
                 if let summaryAction {
                     Button(action: summaryAction) {
-                        Text(summary)
-                            .srFont(.bodyMD)
-                            .foregroundStyle(Color.sr.textSecondary)
-                            .multilineTextAlignment(.leading)
-                            .frame(minHeight: SR.Size.controlLg, alignment: .leading)
-                            .contentShape(Rectangle())
+                        HStack(spacing: SR.Space.s6) {
+                            Text(summary)
+                                .srFont(.bodyMD)
+                                .foregroundStyle(Color.sr.textSecondary)
+                                .multilineTextAlignment(.leading)
+                            // Icon information-circle của Teera, cho biết bấm được để xem giải thích.
+                            SRIcon(name: "teera-information-circle", size: 16)
+                                .foregroundStyle(Color.sr.iconSecondary)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: SR.Size.controlLg, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
                     .padding(.vertical, -12)

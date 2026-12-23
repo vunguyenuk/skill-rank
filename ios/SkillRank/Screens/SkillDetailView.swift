@@ -98,18 +98,15 @@ struct SkillDetailView: View {
 
     private var whyItsHot: some View {
         DetailPanel(glow: true) {
-            SectionTitle(icon: "teera-analytics-01", title: "Why it’s hot", subtitle: "Score from today’s board")
+            SectionTitle(icon: "teera-analytics-01", title: "Why it’s hot")
             VStack(alignment: .leading, spacing: SR.Space.s4) {
                 Text("HOT SCORE · TODAY")
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
-                HStack(spacing: 10) {
-                    Text(ScoreText.number(skill.score, places: 3))
-                        .srFont(.numberHero)
-                        .foregroundStyle(Color.sr.textPrimary)
-                        .monospacedDigit()
-                    growthBadge
-                }
+                Text(ScoreText.number(skill.score, places: 3))
+                    .srFont(.numberHero)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .monospacedDigit()
             }
             .accessibilityElement(children: .combine)
             ScoreBreakdown(skill: skill, board: board)

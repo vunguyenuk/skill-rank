@@ -18,12 +18,11 @@ enum ScoreParts {
         let kept = Double(min(7, max(0, skill.prDays7d))) / 7
         let listed = 0.25 * Double(max(0, skill.sources.count - 1))
         return [
-            ScorePart(id: "growth", label: "Install growth", detail: growthDetail(skill, board), points: growth),
+            ScorePart(id: "growth", label: "Install growth", detail: growthDetail(skill), points: growth),
             ScorePart(id: "talk", label: "Talked about", detail: talkDetail(skill), points: talk),
-            ScorePart(id: "kept", label: "Kept up to date",
-                      detail: "Code changes on \(skill.prDays7d) of the last 7 days", points: kept),
+            ScorePart(id: "kept", label: "Kept up to date", detail: "\(min(7, skill.prDays7d)) of 7 days", points: kept),
             ScorePart(id: "listed", label: "Listed in many places",
-                      detail: "On \(skill.sources.count) of \(sourceCount) skill lists, 0.25 for each after the first", points: listed),
+                      detail: "\(skill.sources.count) of \(sourceCount) lists", points: listed),
         ]
     }
 
@@ -38,22 +37,19 @@ enum ScoreParts {
         return values
     }
 
-    private static func growthDetail(_ skill: BoardSkill, _ board: Board) -> String {
-        guard skill.gainBasis != "none" else { return "No earlier board to compare with yet" }
-        let unit = skill.installs == nil ? "GitHub stars" : "installs"
-        let since = board.comparedTo.flatMap(shortDate).map { " since \($0)" } ?? " since the last board"
-        return "\(ScoreText.grouped(Int(skill.gain))) more \(unit)\(since)"
+    private static func growthDetail(_ skill: BoardSkill) -> String {
+        guard skill.gainBasis != "none" else { return "No data yet" }
+        let unit = skill.installs == nil ? "new stars" : "new installs"
+        return "\(ScoreText.grouped(Int(skill.gain))) \(unit)"
     }
 
     private static func talkDetail(_ skill: BoardSkill) -> String {
-        if let n = skill.mentionCount {
-            return "\(n) post\(n == 1 ? "" : "s") on Hacker News or Stack Overflow today"
-        }
+        if let n = skill.mentionCount { return "\(n) post\(n == 1 ? "" : "s") today" }
         let n = skill.mentions?.count ?? 0
         // Bảng cũ chỉ giữ 3 bài đầu: có đủ 3 thì chỉ biết là từ 3 bài trở lên.
-        if n >= 3 { return "3 or more posts on Hacker News or Stack Overflow today" }
-        if n == 0 && skill.discussion > 0 { return "Posts on Hacker News or Stack Overflow today" }
-        return "\(n) post\(n == 1 ? "" : "s") on Hacker News or Stack Overflow today"
+        if n >= 3 { return "3+ posts today" }
+        if n == 0 && skill.discussion > 0 { return "Posts today" }
+        return "\(n) post\(n == 1 ? "" : "s") today"
     }
 
     private static func shortDate(_ date: String) -> String? {
@@ -70,7 +66,8 @@ enum ScoreParts {
     }
 }
 
-/// "HOW THE SCORE ADDS UP": 4 dòng nhãn + chi tiết + điểm, vạch ngăn, rồi "Hot score today".
+/// "HOW THE SCORE ADDS UP": mỗi phần một dòng: nhãn (Body/SM phụ), số ngắn (Body/SM mờ), điểm bên phải (Number/SM).
+/// Không có dòng tổng: số to ở trên đã là tổng.
 struct ScoreBreakdown: View {
     let skill: BoardSkill
     let board: Board
@@ -78,42 +75,30 @@ struct ScoreBreakdown: View {
     var body: some View {
         let parts = ScoreParts.parts(for: skill, board: board)
         let values = ScoreParts.rounded(parts, total: skill.score)
-        VStack(alignment: .leading, spacing: SR.Space.s12) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("HOW THE SCORE ADDS UP")
                 .srFont(.monoLabel)
                 .foregroundStyle(Color.sr.textSecondary)
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(parts.enumerated()), id: \.element.id) { i, part in
-                HStack(alignment: .top, spacing: SR.Space.s12) {
-                    VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .center, spacing: SR.Space.s12) {
+                    HStack(alignment: .firstTextBaseline, spacing: SR.Space.s8) {
                         Text(part.label)
-                            .srFont(.labelMD)
-                            .foregroundStyle(Color.sr.textPrimary)
-                        Text(part.detail)
                             .srFont(.bodySM)
                             .foregroundStyle(Color.sr.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        Text(part.detail)
+                            .srFont(.bodySM)
+                            .foregroundStyle(Color.sr.textTertiary)
                     }
+                    .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Text("+" + ScoreText.number(values[i], places: 3))
                         .srFont(.labelMD)
-                        .foregroundStyle(values[i] > 0 ? Color.sr.textPrimary : Color.sr.textTertiary)
+                        .foregroundStyle(Color.sr.textPrimary)
                         .monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
             }
-            Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
-            HStack {
-                Text("Hot score today")
-                    .srFont(.labelMD)
-                    .foregroundStyle(Color.sr.textPrimary)
-                Spacer()
-                Text(ScoreText.number(skill.score, places: 3))
-                    .srFont(.labelMD)
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .monospacedDigit()
-            }
-            .accessibilityElement(children: .combine)
         }
     }
 }
