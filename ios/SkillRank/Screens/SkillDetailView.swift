@@ -112,10 +112,7 @@ struct SkillDetailView: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            Text(ScoreText.note(for: skill, board: board))
-                .srFont(.bodySM)
-                .foregroundStyle(Color.sr.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            ScoreBreakdown(skill: skill, board: board)
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
             DailyChart(series: chart.series, subtitle: chart.subtitle)
         }

@@ -9,6 +9,9 @@ struct ScreenHeader: View {
     var trailingIcon: String?
     var trailingLabel: String = ""
     var trailingAction: (() -> Void)?
+    /// Bấm dòng tóm tắt (Today: mở màn giải thích điểm nóng).
+    var summaryAction: (() -> Void)?
+    var summaryHint: String = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s8) {
@@ -36,9 +39,23 @@ struct ScreenHeader: View {
                 }
             }
             if let summary {
-                Text(summary)
-                    .srFont(.bodyMD)
-                    .foregroundStyle(Color.sr.textSecondary)
+                if let summaryAction {
+                    Button(action: summaryAction) {
+                        Text(summary)
+                            .srFont(.bodyMD)
+                            .foregroundStyle(Color.sr.textSecondary)
+                            .multilineTextAlignment(.leading)
+                            .frame(minHeight: SR.Size.controlLg, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .padding(.vertical, -12)
+                    .accessibilityHint(summaryHint)
+                } else {
+                    Text(summary)
+                        .srFont(.bodyMD)
+                        .foregroundStyle(Color.sr.textSecondary)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

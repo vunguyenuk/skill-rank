@@ -47,6 +47,9 @@ struct BoardSkill: Codable, Equatable, Identifiable {
     let rankChange: Int?
     let safety: String
     let isNew: Bool
+    /// Tối đa 3 bài thảo luận đầu (bộ gom cắt bớt); mentionCount là tổng số bài khi bộ gom có ghi.
+    let mentions: [BoardMention]?
+    let mentionCount: Int?
     /// SKILL.md thật trong kho (bộ gom đếm). Không có khi bộ gom chưa đo hoặc không tìm ra file.
     let size: SkillSize?
 
@@ -58,6 +61,12 @@ struct BoardSkill: Codable, Equatable, Identifiable {
     var hasNoGrowthYet: Bool { gainBasis == "none" || rankChange == nil }
 
     var publisher: String? { repo?.split(separator: "/").first.map(String.init) }
+}
+
+struct BoardMention: Codable, Equatable {
+    let source: String
+    let url: String
+    let title: String
 }
 
 struct SkillSize: Codable, Equatable {

@@ -8,6 +8,7 @@ struct TodayView: View {
     @State private var query = ""
     @State private var openSkill: BoardSkill?
     @State private var showsSettings = false
+    @State private var showsScoreHelp = false
 
     enum Filter: Hashable { case forYou, all, field(SkillField) }
 
@@ -30,7 +31,10 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
                 ScreenHeader(date: dateLine, title: "Today", summary: summaryLine,
-                             trailingIcon: "teera-settings-02", trailingLabel: "Settings") { showsSettings = true }
+                             trailingIcon: "teera-settings-02", trailingLabel: "Settings",
+                             trailingAction: { showsSettings = true },
+                             summaryAction: store.board == nil ? nil : { showsScoreHelp = true },
+                             summaryHint: "Explains how the hot score works")
 
                 if store.board != nil {
                     SearchField(text: $query, placeholder: "Search skills")
@@ -61,6 +65,13 @@ struct TodayView: View {
             if ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill"), openSkill == nil {
                 openSkill = store.board?.skills.first
             }
+        }
+        .sheet(isPresented: $showsScoreHelp) {
+            HotScoreExplainer()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.hidden)
+                .presentationCornerRadius(SR.Radius.sheet)
+                .presentationBackground(Color.sr.bgRaised)
         }
         .sheet(item: $openSkill) { skill in
             if let board = store.board {
