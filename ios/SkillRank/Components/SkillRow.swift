@@ -23,7 +23,7 @@ struct SkillRow: View {
 
                 numbers
 
-                // Icon chấm của bộ SkillRank (kiểu Bold ở cỡ 16).
+                // Icon arrow-right-01 của Teera, cỡ 16.
                 Image("teera-arrow-right-01")
                     .resizable()
                     .frame(width: 16, height: 16)

@@ -57,6 +57,7 @@ struct SettingsView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await readNotificationStatus() } }
         }
+        .onChange(of: dailyBoardMinutes) { _, _ in Task { await DailyNotification.schedule() } }
         .sheet(isPresented: $pickingTime) {
             TimePickerSheet(minutes: $dailyBoardMinutes)
                 .presentationDetents([.height(320)])

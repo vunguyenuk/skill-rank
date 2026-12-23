@@ -201,24 +201,32 @@ struct DailyChart: View {
 }
 
 /// Nút của Teera cỡ LG: cao 44, viên thuốc, đệm ngang 20, icon 16 cách chữ 8.
+/// Primary nền sáng rộng hết, Secondary viền, Ghost chỉ có chữ.
 struct SRButton: View {
-    enum Style { case primary, secondary }
+    enum Style { case primary, secondary, ghost }
 
     let title: String
-    let icon: String
+    var icon: String?
     var style: Style = .primary
+    var fullWidth: Bool?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: SR.Space.s8) {
-                SRIcon(name: icon)
+                if let icon { SRIcon(name: icon) }
                 Text(title).srFont(.labelMD).lineLimit(1)
             }
             .foregroundStyle(style == .primary ? Color.sr.actionPrimaryFg : Color.sr.textPrimary)
             .padding(.horizontal, SR.Space.s20)
-            .frame(maxWidth: style == .primary ? .infinity : nil, minHeight: SR.Size.controlLg)
-            .background(style == .primary ? Color.sr.actionPrimaryBg : Color.sr.actionSecondaryBg, in: Capsule())
+            .frame(maxWidth: (fullWidth ?? (style != .secondary)) ? .infinity : nil, minHeight: SR.Size.controlLg)
+            .background {
+                switch style {
+                case .primary: Capsule().fill(Color.sr.actionPrimaryBg)
+                case .secondary: Capsule().fill(Color.sr.actionSecondaryBg)
+                case .ghost: Color.clear
+                }
+            }
             .overlay {
                 if style == .secondary {
                     Capsule().strokeBorder(Color.sr.actionSecondaryBorder, lineWidth: 1)

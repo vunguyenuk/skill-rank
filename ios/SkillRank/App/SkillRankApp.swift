@@ -26,11 +26,26 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(BoardStore.self) private var store
     @State private var selection: AppTab = .today
+    @AppStorage("onboarded") private var onboarded = false
 
     enum AppTab: Hashable { case today, saved }
 
+    /// Bản dựng thử trên máy Mac của GitHub mở thẳng vào app để chụp màn Today và chi tiết.
+    private var skipsOnboarding: Bool {
+        ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill")
+            || ProcessInfo.processInfo.arguments.contains("-ci-skip-onboarding")
+    }
+
     var body: some View {
-        // Icon chấm của bộ SkillRank: tab đang chọn dùng kiểu Bold, như trong Figma.
+        if onboarded || skipsOnboarding {
+            tabs
+        } else {
+            OnboardingView()
+        }
+    }
+
+    private var tabs: some View {
+        // Icon của Teera: tab đang chọn dùng bản tô đặc, như trong Figma.
         TabView(selection: $selection) {
             Tab("Today", image: selection == .today ? "teera-sun-03-solid" : "teera-sun-03", value: AppTab.today) {
                 TodayView()
