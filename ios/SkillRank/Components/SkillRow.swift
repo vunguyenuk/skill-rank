@@ -11,14 +11,16 @@ struct SkillRow: View {
     /// Bảng đầu tiên: chưa có hôm qua để so hạng.
     var firstDay = false
 
+    /// Cao của dòng tên (Title/LG 20/28): hạng, điểm và mũi tên canh giữa theo dòng này.
+    private let nameLine: CGFloat = 28
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: SR.Space.s12) {
                 Text(String(format: "%02d", position))
                     .srFont(.monoBody)
                     .foregroundStyle(Color.sr.textSecondary)
-                    .frame(width: SR.Size.rankColumn, alignment: .leading)
-                    .frame(minHeight: isTop ? 32 : 24)
+                    .frame(height: nameLine)
 
                 skillBlock
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -30,7 +32,7 @@ struct SkillRow: View {
                     .resizable()
                     .frame(width: 16, height: 16)
                     .foregroundStyle(Color.sr.iconSecondary)
-                    .frame(width: SR.Size.disclosure, height: isTop ? 32 : 24)
+                    .frame(width: SR.Size.disclosure, height: nameLine)
                     .accessibilityHidden(true)
             }
             .padding(.vertical, SR.Space.s16)
@@ -44,10 +46,11 @@ struct SkillRow: View {
 
     private var skillBlock: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
-            Text(skill.name)
-                .srFont(.titleMD)
-                .foregroundStyle(Color.sr.textPrimary)
-                .lineLimit(1)
+            // Nhãn "Not safety-checked" đứng ngay sau tên; tên dài thì xuống dòng dưới tên.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: SR.Space.s8) { name; safetyBadge }
+                VStack(alignment: .leading, spacing: SR.Space.s4) { name; safetyBadge }
+            }
             if let description = skill.description, !description.isEmpty {
                 Text(description)
                     .srFont(.bodySM)
@@ -60,47 +63,37 @@ struct SkillRow: View {
                     .foregroundStyle(Color.sr.textSecondary)
                     .lineLimit(1)
             }
-            sources
-            if skill.isUnchecked {
-                SRBadge(label: "Not safety-checked", tone: .warning)
-                    .padding(.top, SR.Space.s4)
-            }
+            meta
         }
-        .padding(.top, isTop ? 5 : SR.Space.s4)
     }
 
-    /// Dòng cuối: ngành (chấm màu + tên), dấu ·, rồi logo và tên nguồn.
+    private var name: some View {
+        Text(skill.name)
+            .srFont(.titleLG)
+            .foregroundStyle(Color.sr.textPrimary)
+            .lineLimit(1)
+            .frame(minHeight: nameLine)
+    }
+
     @ViewBuilder
-    private var sources: some View {
-        let ordered = SourceInfo.ordered(skill.sources)
-        let names = ordered.prefix(2).compactMap { SourceInfo.displayName[$0] }
+    private var safetyBadge: some View {
+        if skill.isUnchecked {
+            SRBadge(label: "Not safety-checked", tone: .warning).fixedSize()
+        }
+    }
+
+    /// Dòng cuối, một kiểu chữ Body/SM: chấm màu + ngành · tên nguồn. Không có logo.
+    @ViewBuilder
+    private var meta: some View {
+        let names = SourceInfo.ordered(skill.sources).prefix(2).compactMap { SourceInfo.displayName[$0] }
         let field = skill.fields.first.flatMap(SkillField.init(rawValue:))
         if !names.isEmpty || field != nil {
-            HStack(spacing: SR.Space.s4) {
-                if let field {
-                    HStack(spacing: SR.Space.s6) {
-                        Circle().fill(field.color).frame(width: 8, height: 8)
-                        Text(field.rawValue)
-                            .srFont(.captionRegular)
-                            .foregroundStyle(Color.sr.textSecondary)
-                    }
-                    .fixedSize()
-                    if !names.isEmpty {
-                        Text("·")
-                            .srFont(.bodySM)
-                            .foregroundStyle(Color.sr.textSecondary)
-                            .accessibilityHidden(true)
-                    }
-                }
-                if let logo = ordered.lazy.compactMap({ SourceInfo.logoAsset[$0] }).first {
-                    SourceLogo(asset: logo)
-                }
-                if !names.isEmpty {
-                    Text(names.joined(separator: " · "))
-                        .srFont(.bodySM)
-                        .foregroundStyle(Color.sr.textSecondary)
-                        .lineLimit(1)
-                }
+            HStack(spacing: SR.Space.s6) {
+                if let field { Circle().fill(field.color).frame(width: 8, height: 8) }
+                Text(([field?.rawValue].compactMap { $0 } + names).joined(separator: " · "))
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
+                    .lineLimit(1)
             }
         }
     }
@@ -111,6 +104,7 @@ struct SkillRow: View {
             Text(ScoreText.number(skill.score, places: 3))
                 .srFont(isTop ? .headingH3 : .titleMD)
                 .foregroundStyle(Color.sr.textPrimary)
+                .frame(height: nameLine)
                 .accessibilityLabel("Hot score \(ScoreText.number(skill.score, places: 3))")
             change
         }
