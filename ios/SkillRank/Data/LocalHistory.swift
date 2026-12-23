@@ -56,6 +56,8 @@ struct SavedSkill: Codable, Equatable, Identifiable {
     var publisher: String?
     var summary: String?
     let savedAt: Date
+    /// Ngành của skill theo bảng (Design, Engineering…). Bản lưu cũ chưa có thì điền khi bảng tải xong.
+    var fields: [String]?
 
     var id: String { key }
 }
@@ -74,7 +76,7 @@ final class SavedSkills {
             items = saved
         } else if let keys = UserDefaults.standard.stringArray(forKey: legacyKey) {
             // Bản trước chỉ lưu khóa; tên và mô tả điền lại khi bảng tải xong.
-            items = keys.map { SavedSkill(key: $0, name: $0, publisher: nil, summary: nil, savedAt: Date()) }
+            items = keys.map { SavedSkill(key: $0, name: $0, publisher: nil, summary: nil, savedAt: Date(), fields: nil) }
             persist()
         }
     }
@@ -90,7 +92,7 @@ final class SavedSkills {
     func add(_ skill: BoardSkill) {
         guard !contains(skill.key) else { return }
         items.insert(SavedSkill(key: skill.key, name: skill.name, publisher: skill.publisher,
-                                summary: skill.description, savedAt: Date()), at: 0)
+                                summary: skill.description, savedAt: Date(), fields: skill.fields), at: 0)
         persist()
     }
 
@@ -109,13 +111,13 @@ final class SavedSkills {
         persist()
     }
 
-    /// Cập nhật tên và mô tả theo bảng mới nhất (chỉ chữ, không đổi thứ tự).
+    /// Cập nhật tên, mô tả và ngành theo bảng mới nhất (chỉ chữ, không đổi thứ tự).
     func refresh(from board: Board) {
         var changed = false
         for i in items.indices {
             guard let s = board.skills.first(where: { $0.key == items[i].key }) else { continue }
-            if items[i].name != s.name || items[i].summary != s.description || items[i].publisher != s.publisher {
-                items[i].name = s.name; items[i].summary = s.description; items[i].publisher = s.publisher
+            if items[i].name != s.name || items[i].summary != s.description || items[i].publisher != s.publisher || items[i].fields != s.fields {
+                items[i].name = s.name; items[i].summary = s.description; items[i].publisher = s.publisher; items[i].fields = s.fields
                 changed = true
             }
         }

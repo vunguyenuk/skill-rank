@@ -6,17 +6,38 @@ struct SavedView: View {
     @Environment(SavedSkills.self) private var saved
     @State private var openSkill: BoardSkill?
     @State private var undo: (item: SavedSkill, index: Int)?
+    @State private var query = ""
+    @State private var field: SkillField?
+
+    /// Lọc theo chữ gõ (tên và mô tả) và theo ngành đã chọn.
+    private var shown: [SavedSkill] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return saved.items.filter { item in
+            (field == nil || (item.fields ?? []).contains(field!.rawValue))
+                && (q.isEmpty || item.name.localizedCaseInsensitiveContains(q)
+                    || (item.summary ?? "").localizedCaseInsensitiveContains(q))
+        }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
                 ScreenHeader(title: "Saved", summary: summary)
                 if !saved.items.isEmpty {
+                    SearchField(text: $query, placeholder: "Search saved skills")
+                    FieldChips(selected: $field)
+                    if shown.isEmpty {
+                        Text("No saved skills match.")
+                            .srFont(.bodyMD)
+                            .foregroundStyle(Color.sr.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, SR.Space.s20)
+                    } else {
                     VStack(spacing: 0) {
-                        ForEach(Array(saved.items.enumerated()), id: \.element.id) { index, item in
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
                             let onBoard = store.board?.skills.first { $0.key == item.key }
                             Button { openSkill = onBoard } label: {
-                                SavedRow(item: item, opens: onBoard != nil, showsDivider: index < saved.items.count - 1)
+                                SavedRow(item: item, opens: onBoard != nil, showsDivider: index < shown.count - 1)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(PressableStyle())
@@ -33,6 +54,7 @@ struct SavedView: View {
                     .padding(.horizontal, SR.Space.s16)
                     .padding(.vertical, SR.Space.s4)
                     .srCard()
+                    }
                 }
             }
             .padding(.horizontal, SR.Space.s20)
@@ -58,6 +80,7 @@ struct SavedView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(Color.sr.bgCanvas)
         .onChange(of: store.board?.date, initial: true) { _, _ in
             if let board = store.board { saved.refresh(from: board) }
@@ -113,15 +136,95 @@ struct SavedRow: View {
     private var text: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
             Text(item.name)
-                .srFont(.monoBody)
+                .srFont(.titleMD)
                 .foregroundStyle(Color.sr.textPrimary)
+            if let first = item.fields?.first, let f = SkillField(rawValue: first) {
+                HStack(spacing: SR.Space.s6) {
+                    Circle().fill(f.color).frame(width: 8, height: 8)
+                    Text(f.rawValue)
+                        .srFont(.captionRegular)
+                        .foregroundStyle(Color.sr.textSecondary)
+                }
+            }
             if let summary = item.summary, !summary.isEmpty {
                 Text(summary)
-                    .srFont(.bodyMD)
+                    .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
                     .multilineTextAlignment(.leading)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Ô tìm trong Saved: cao 44, bo 12, nền subtle, viền default, icon search-01 của Teera.
+struct SearchField: View {
+    @Binding var text: String
+    let placeholder: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            SRIcon(name: "teera-search-01", size: 16)
+                .foregroundStyle(Color.sr.textTertiary)
+                .accessibilityHidden(true)
+            TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color.sr.textTertiary))
+                .srFont(.bodyMD)
+                .foregroundStyle(Color.sr.textPrimary)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color.sr.textTertiary)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Clear search")
+                .padding(.trailing, -14)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: SR.Size.controlLg)
+        .background(Color.sr.bgSubtle, in: RoundedRectangle(cornerRadius: SR.Radius.lg))
+        .overlay(RoundedRectangle(cornerRadius: SR.Radius.lg).stroke(Color.sr.borderDefault, lineWidth: 1))
+    }
+}
+
+/// Hàng chip ngành, cuộn ngang: All rồi 5 ngành, mỗi ngành có chấm màu như ở Settings.
+struct FieldChips: View {
+    @Binding var selected: SkillField?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: SR.Space.s8) {
+                chip(nil)
+                ForEach(SkillField.allCases) { chip($0) }
+            }
+            .padding(.horizontal, SR.Space.s20)
+        }
+        .padding(.horizontal, -SR.Space.s20)
+    }
+
+    private func chip(_ field: SkillField?) -> some View {
+        let on = selected == field
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            selected = field
+        } label: {
+            HStack(spacing: SR.Space.s8) {
+                if let field { Circle().fill(field.color).frame(width: 8, height: 8) }
+                Text(field?.rawValue ?? "All")
+                    .srFont(on ? .bodySMMedium : .bodySM)
+                    .foregroundStyle(on ? Color.sr.textPrimary : Color.sr.textSecondary)
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 14)
+            .frame(height: 36)
+            .background(on ? Color.sr.bgSubtle : Color.sr.bgCanvas, in: Capsule())
+            .overlay(Capsule().strokeBorder(on ? Color.sr.borderDefault : Color.sr.borderSubtle, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
