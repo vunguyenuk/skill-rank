@@ -104,7 +104,6 @@ struct TodayView: View {
                 }
             } else {
                 VStack(spacing: 0) {
-                    BoardColumnLabel()
                     ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, skill in
                         Button { openSkill = skill } label: {
                             SkillRow(skill: skill,
@@ -175,9 +174,15 @@ struct TodayView: View {
             return store.phase == .loading ? "Loading today’s board…" : "No board on this phone yet."
         }
         let total = board.skills.count
-        if board.firstDay { return "First board today · \(total) skills" }
-        let newCount = board.skills.filter(\.isNew).count
-        return newCount > 0 ? "\(newCount) new on your board · \(total) skills" : "\(total) skills on today’s board"
+        let base: String
+        if board.firstDay {
+            base = "First board today · \(total) skills"
+        } else {
+            let newCount = board.skills.filter(\.isNew).count
+            base = newCount > 0 ? "\(newCount) new on your board · \(total) skills" : "\(total) skills on today’s board"
+        }
+        // Nhãn cột HOT SCORE trong thẻ đã bỏ (Vu, 23/12): nói cách xếp hạng ở dòng này.
+        return base + " · Ranked by hot score"
     }
 
     private var banners: [(message: String, tone: SRBanner.Tone)] {
