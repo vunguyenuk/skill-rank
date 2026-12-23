@@ -19,5 +19,5 @@ export const POST = handleSchedule(async (meta) => {
     prTop: githubToken ? 20 : 5,
   });
   console.log(JSON.stringify({ run: meta.executionId, date: board.date, skills: board.skills.length,
-    comparedTo: board.comparedTo, safety: board.safety, kitRepos: board.skills.filter((x) => /-kit$/.test(x.repo ?? '')).length, unchecked: board.skills.filter((x) => x.safety === 'unchecked').length, missing: board.missing.map((m) => `${m.source}: ${m.error}`) }));
+    comparedTo: board.comparedTo, safety: board.safety, kitRepos: board.skills.filter((x) => /-kit$/.test(x.repo ?? '')).length, unchecked: board.skills.filter((x) => x.safety === 'unchecked').length, sized: board.skills.filter((x) => x.size).length, missing: board.missing.map((m) => `${m.source}: ${m.error}`) }));
 });
