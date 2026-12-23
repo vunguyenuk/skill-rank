@@ -152,7 +152,7 @@ struct SkillDetailView: View {
     private var stats: [(value: String, label: String, isEmpty: Bool)] {
         [
             // Bộ gom chưa đo độ dài skill khi nạp, nên để trống, không ước tính.
-            ("—", "Length when loaded", true),
+            (skill.size.map { "\(ScoreText.grouped($0.words)) words" } ?? "—", "Length when loaded", skill.size == nil),
             (skill.installs.map(ScoreText.grouped) ?? "—", "Total installs", skill.installs == nil),
             (skill.stars.map(ScoreText.grouped) ?? "—", "GitHub stars", skill.stars == nil),
             (ScoreText.grouped(skill.prs7d), "Pull requests, last 7 days", false),
@@ -233,30 +233,35 @@ enum ScoreText {
         return s
     }
 
+    /// Lý do điểm cao, bằng chữ thường cho người mới: chỉ các số đếm được, không đưa công thức ra.
     static func note(for skill: BoardSkill, board: Board) -> String {
         var parts: [String] = []
-        if skill.gainBasis != "none" && skill.gain > 0 {
-            parts.append("\(number(log1p(skill.gain))) for growth of \(grouped(Int(skill.gain))) since yesterday")
+        if skill.sources.count > 1 {
+            parts.append("Listed on \(skill.sources.count) sources")
         }
-        if skill.discussion > 0 {
-            parts.append("\(number(0.5 * log1p(skill.discussion))) for discussion online")
+        if skill.gainBasis != "none" && skill.gain > 0 {
+            parts.append("\(grouped(Int(skill.gain))) new installs since yesterday")
         }
         if skill.prDays7d > 0 {
             let days = skill.prDays7d == 7 ? "all of the last 7 days" : "\(skill.prDays7d) of the last 7 days"
-            parts.append("\(number(Double(skill.prDays7d) / 7)) for pull requests on \(days)")
+            parts.append("pull requests on \(days)")
         }
-        let extra = skill.sources.count - 1
-        if extra > 0 {
-            parts.append("\(number(0.25 * Double(extra))) for being listed on \(extra) more source\(extra == 1 ? "" : "s")")
+        if skill.discussion > 0 {
+            parts.append("talked about online")
         }
-        var text = parts.isEmpty
-            ? "Score today is 0: no growth, discussion or pull requests yet."
-            : "Score today = " + parts.joined(separator: ", plus ") + "."
+        var text: String
+        switch parts.count {
+        case 0: text = "No growth, discussion or pull requests yet."
+        case 1: text = parts[0].prefix(1).uppercased() + parts[0].dropFirst() + "."
+        default:
+            let head = parts.dropLast().joined(separator: ", ")
+            text = head.prefix(1).uppercased() + head.dropFirst() + ", with " + parts.last! + "."
+        }
         if skill.gainBasis == "none" {
             if board.firstDay, let next = nextDay(after: board.date) {
-                text += " Install growth is added from \(next), when there is a day to compare."
+                text += " Install growth counts from \(next)."
             } else {
-                text += " Install growth is added once there is an earlier number to compare."
+                text += " Install growth counts once there is an earlier day to compare."
             }
         }
         return text
