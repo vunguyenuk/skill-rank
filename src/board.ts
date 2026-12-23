@@ -25,6 +25,8 @@ export interface BoardSkill {
   prDays7d: number;
   discussion: number;
   mentions: Pick<Mention, 'source' | 'url' | 'title'>[];
+  /** Tổng số bài thảo luận đếm được (mentions chỉ giữ 3 bài đầu). App ghi "N posts" từ số này. */
+  mentionCount?: number;
   sources: SourceId[];
   score: number;
   /** Hạng hôm qua trừ hạng hôm nay: dương là lên. null khi không có hạng hôm qua để so. */
@@ -97,6 +99,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       rank: i + 1, key: s.key, aliases: s.aliases, name: s.name, repo: s.repo, url: s.url, description: s.description, fields: s.fields,
       gain: s.gain, gainBasis: s.gainBasis, installs: s.installs, stars: s.stars, prs7d: s.prs7d, prDays7d: s.prDays7d,
       discussion: s.discussion, mentions: s.mentions.slice(0, 3).map(({ source, url, title }) => ({ source, url, title })),
+      mentionCount: s.mentions.length,
       sources: s.sources, score: Math.round(s.score * 1000) / 1000, rankChange: null, isNew: false, safety: s.safety,
       ...(sizes.has(s.key) ? { size: sizes.get(s.key) } : {}),
     })),

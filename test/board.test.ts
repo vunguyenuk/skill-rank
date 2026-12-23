@@ -129,6 +129,7 @@ test('bảng: chạy đủ từ đầu tới cuối, có nguồn thiếu, chỉ 
   assert.ok(board.missing.some((m) => m.source === 'hackernews'));
   assert.ok(f.calls.filter((c) => c.url.includes('search/issues')).length <= 3);
   assert.equal(new Set(board.skills.map((s) => s.key)).size, board.skills.length, 'không có dòng trùng');
+  assert.ok(board.skills.every((s) => (s.mentionCount ?? 0) >= s.mentions.length && s.mentions.length <= 3), 'mentionCount là tổng, mentions giữ tối đa 3');
 });
 
 test('bảng: ngày sau dùng số của bảng hôm qua để tính mức tăng 24 giờ', async () => {
