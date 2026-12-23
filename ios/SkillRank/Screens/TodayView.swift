@@ -6,6 +6,7 @@ struct TodayView: View {
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     @State private var filter: Filter = .forYou
     @State private var openSkill: BoardSkill?
+    @State private var showsSettings = false
 
     enum Filter: Hashable { case forYou, all }
 
@@ -17,9 +18,18 @@ struct TodayView: View {
     }
 
     var body: some View {
+        NavigationStack {
+            board
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: $showsSettings) { SettingsView() }
+        }
+    }
+
+    private var board: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
-                ScreenHeader(date: dateLine, title: "Today", summary: summaryLine)
+                ScreenHeader(date: dateLine, title: "Today", summary: summaryLine,
+                             trailingIcon: "teera-settings-02", trailingLabel: "Settings") { showsSettings = true }
 
                 if store.board != nil {
                     SRFilter(options: [Filter.forYou, .all], selection: $filter) { option in
@@ -61,9 +71,10 @@ struct TodayView: View {
         }
         .overlay {
             if store.phase == .failedNothingSaved {
-                EmptyState(systemImage: "wifi.slash",
+                EmptyState(illustration: "Illustration-ConnectivityHub-Dark",
+                           icon: "teera-alert-circle",
                            title: "Can’t load today’s board",
-                           message: "Connect to the internet and try again. Your saved skills are still here.",
+                           message: "Connect to the internet and try again. Your saved skills are still on the Saved tab.",
                            actionTitle: "Try Again") {
                     Task { await store.refresh() }
                 }
@@ -77,7 +88,7 @@ struct TodayView: View {
         if let board = store.board {
             let visibleRows = rows(from: board)
             if visibleRows.isEmpty {
-                EmptyState(systemImage: "line.3.horizontal.decrease",
+                EmptyState(icon: "teera-information-circle",
                            title: "Nothing in your fields today",
                            message: "Switch to All to see the whole board.")
                     .frame(minHeight: 320)

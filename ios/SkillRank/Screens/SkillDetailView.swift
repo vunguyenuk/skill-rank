@@ -204,7 +204,7 @@ struct SkillDetailView: View {
 
     private func toggleSave(showToast: Bool) {
         let wasSaved = saved.contains(skill.key)
-        saved.toggle(skill.key)
+        saved.toggle(skill)
         UISelectionFeedbackGenerator().selectionChanged()
         guard showToast else { withAnimation { toast = nil }; return }
         let message = wasSaved ? "Removed \(skill.name)" : "Saved \(skill.name)"

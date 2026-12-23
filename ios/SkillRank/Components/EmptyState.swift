@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// Màn trống giữa màn hình: ô icon, tiêu đề, lời nhắn, nút tùy chọn.
+/// Màn trống giữa màn hình: hình minh họa (hoặc ô icon khi chưa có hình), tiêu đề, lời nhắn, nút tùy chọn.
 struct EmptyState: View {
-    let systemImage: String
+    /// Tên hình minh họa trong Assets (bộ Illustration của Figma). Không có thì dùng ô icon.
+    var illustration: String?
+    var icon: String = "teera-information-circle"
     let title: String
     let message: String
     var actionTitle: String?
@@ -10,16 +12,25 @@ struct EmptyState: View {
 
     var body: some View {
         VStack(spacing: SR.Space.s12) {
-            Image(systemName: systemImage)
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(Color.sr.iconPrimary)
-                .frame(width: 40, height: 40)
-                .background(Color.sr.bgMuted, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.sr.borderDefault, lineWidth: 1))
-                .accessibilityHidden(true)
+            if let illustration, UIImage(named: illustration) != nil {
+                Image(illustration)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 160)
+                    .padding(.bottom, SR.Space.s12)
+                    .accessibilityHidden(true)
+            } else {
+                SRIcon(name: icon, size: 20)
+                    .foregroundStyle(Color.sr.iconPrimary)
+                    .frame(width: 40, height: 40)
+                    .background(Color.sr.bgMuted, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.sr.borderDefault, lineWidth: 1))
+                    .accessibilityHidden(true)
+            }
             Text(title)
                 .srFont(.titleMD)
                 .foregroundStyle(Color.sr.textPrimary)
+                .multilineTextAlignment(.center)
             Text(message)
                 .srFont(.bodyMD)
                 .foregroundStyle(Color.sr.textSecondary)

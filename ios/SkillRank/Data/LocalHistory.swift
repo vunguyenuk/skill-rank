@@ -49,21 +49,80 @@ final class ScoreHistory {
     }
 }
 
-/// Skill đã lưu, giữ trong máy theo khóa skill của bộ gom.
+/// Một skill đã lưu: giữ tên và mô tả lúc lưu, để tab Saved vẫn hiện đúng khi skill rời bảng.
+struct SavedSkill: Codable, Equatable, Identifiable {
+    let key: String
+    var name: String
+    var publisher: String?
+    var summary: String?
+    let savedAt: Date
+
+    var id: String { key }
+}
+
+/// Skill đã lưu, giữ trong máy theo khóa skill của bộ gom. Mới lưu đứng đầu.
 @MainActor
 @Observable
 final class SavedSkills {
-    private(set) var keys: [String]
-    private let defaultsKey = "savedSkillKeys"
+    private(set) var items: [SavedSkill] = []
+    private let storeKey = "savedSkills.v2"
+    private let legacyKey = "savedSkillKeys"
 
     init() {
-        keys = UserDefaults.standard.stringArray(forKey: defaultsKey) ?? []
+        if let data = UserDefaults.standard.data(forKey: storeKey),
+           let saved = try? JSONDecoder().decode([SavedSkill].self, from: data) {
+            items = saved
+        } else if let keys = UserDefaults.standard.stringArray(forKey: legacyKey) {
+            // Bản trước chỉ lưu khóa; tên và mô tả điền lại khi bảng tải xong.
+            items = keys.map { SavedSkill(key: $0, name: $0, publisher: nil, summary: nil, savedAt: Date()) }
+            persist()
+        }
     }
 
-    func contains(_ key: String) -> Bool { keys.contains(key) }
+    var keys: [String] { items.map(\.key) }
 
-    func toggle(_ key: String) {
-        if let i = keys.firstIndex(of: key) { keys.remove(at: i) } else { keys.insert(key, at: 0) }
-        UserDefaults.standard.set(keys, forKey: defaultsKey)
+    func contains(_ key: String) -> Bool { items.contains { $0.key == key } }
+
+    func toggle(_ skill: BoardSkill) {
+        if contains(skill.key) { remove(skill.key) } else { add(skill) }
+    }
+
+    func add(_ skill: BoardSkill) {
+        guard !contains(skill.key) else { return }
+        items.insert(SavedSkill(key: skill.key, name: skill.name, publisher: skill.publisher,
+                                summary: skill.description, savedAt: Date()), at: 0)
+        persist()
+    }
+
+    /// Bỏ lưu; trả lại mục và vị trí để nút Undo đặt lại đúng chỗ.
+    @discardableResult
+    func remove(_ key: String) -> (item: SavedSkill, index: Int)? {
+        guard let i = items.firstIndex(where: { $0.key == key }) else { return nil }
+        let item = items.remove(at: i)
+        persist()
+        return (item, i)
+    }
+
+    func restore(_ item: SavedSkill, at index: Int) {
+        guard !contains(item.key) else { return }
+        items.insert(item, at: min(index, items.count))
+        persist()
+    }
+
+    /// Cập nhật tên và mô tả theo bảng mới nhất (chỉ chữ, không đổi thứ tự).
+    func refresh(from board: Board) {
+        var changed = false
+        for i in items.indices {
+            guard let s = board.skills.first(where: { $0.key == items[i].key }) else { continue }
+            if items[i].name != s.name || items[i].summary != s.description || items[i].publisher != s.publisher {
+                items[i].name = s.name; items[i].summary = s.description; items[i].publisher = s.publisher
+                changed = true
+            }
+        }
+        if changed { persist() }
+    }
+
+    private func persist() {
+        if let data = try? JSONEncoder().encode(items) { UserDefaults.standard.set(data, forKey: storeKey) }
     }
 }

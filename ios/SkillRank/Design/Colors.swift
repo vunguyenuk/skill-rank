@@ -42,6 +42,14 @@ struct SRColors {
     let accentEmber = Color(dark: 0xFA681D, light: 0xFA681D)
     let accentEmberText = Color(dark: 0xFCA777, light: 0xB8430A)
 
+    // Chấm màu lĩnh vực (color/space/* của Teera)
+    let spaceViolet = Color(dark: 0xA78BFA, light: 0xA78BFA)
+    let spaceSky = Color(dark: 0x7DD3FC, light: 0x7DD3FC)
+    let spaceAmber = Color(dark: 0xFBBF24, light: 0xFBBF24)
+    let spaceMint = Color(dark: 0x6EE7B7, light: 0x6EE7B7)
+    let spaceRose = Color(dark: 0xF97373, light: 0xF97373)
+    let textInverse = Color(dark: 0x0A0A0A, light: 0xF9FBFF)
+
     // Trạng thái
     let statusSuccessBg = Color(dark: 0x1F3A2D, light: 0xECFDF3)
     let statusSuccessBorder = Color(dark: 0x275137, light: 0xD1FADF)
