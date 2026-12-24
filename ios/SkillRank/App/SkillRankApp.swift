@@ -58,6 +58,15 @@ struct RootView: View {
             }
         }
         .tint(Color.sr.accentEmber)
+        // Widget: skillrank://skill/<key> mở trang chi tiết, skillrank://today mở Today.
+        .onOpenURL { url in
+            guard url.scheme == "skillrank" else { return }
+            selection = .today
+            if url.host == "skill" {
+                let key = url.pathComponents.dropFirst().joined(separator: "/").removingPercentEncoding ?? ""
+                if !key.isEmpty { store.pendingSkillKey = key }
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await store.refresh() } }
         }

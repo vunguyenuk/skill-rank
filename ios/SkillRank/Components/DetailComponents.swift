@@ -113,6 +113,59 @@ struct StatGrid: View {
     }
 }
 
+/// Kiểm an toàn của skills.sh trong "Before you install": mỗi bên kiểm một dòng, tên bên trái, kết quả bên phải.
+/// Chữ trên badge theo đúng trạng thái skills.sh trả: pass, warn (nên xem lại), fail.
+struct SafetyChecks: View {
+    let audit: SkillAudit
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+                .padding(.vertical, SR.Space.s4)
+            Text("SAFETY CHECKS · SKILLS.SH")
+                .srFont(.monoLabel)
+                .foregroundStyle(Color.sr.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            if audit.results.isEmpty {
+                Text("Not checked yet")
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
+            } else {
+                ForEach(Array(audit.results.enumerated()), id: \.offset) { _, r in
+                    HStack(spacing: SR.Space.s12) {
+                        Text(r.provider)
+                            .srFont(.bodySM)
+                            .foregroundStyle(Color.sr.textSecondary)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        SRBadge(label: Self.label(r.status), tone: Self.tone(r.status)).fixedSize()
+                    }
+                    .frame(minHeight: 22)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    static func label(_ status: String) -> String {
+        switch status.lowercased() {
+        case "pass": return "Pass"
+        case "warn": return "Warn"
+        case "fail": return "Fail"
+        default: return status
+        }
+    }
+
+    static func tone(_ status: String) -> SRBadge.Tone {
+        switch status.lowercased() {
+        case "pass": return .success
+        case "warn": return .warning
+        case "fail": return .danger
+        default: return .neutral
+        }
+    }
+}
+
 /// "SkillRank/Prompt Block": tiêu đề mono 11 + nút Copy 48×44, câu lệnh mono 12. Nền muted (tách khỏi nền sheet), viền subtle, bo 12.
 struct PromptBlock: View {
     let title: String

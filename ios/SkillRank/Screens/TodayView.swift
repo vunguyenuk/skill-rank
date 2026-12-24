@@ -104,6 +104,9 @@ struct TodayView: View {
             }
         }
         .refreshable { await store.refresh(force: true) }
+        // Chạm một skill trên widget: mở đúng trang chi tiết khi bảng đã có.
+        .onChange(of: store.pendingSkillKey, initial: true) { _, _ in openPendingSkill() }
+        .onChange(of: store.board?.date) { _, _ in openPendingSkill() }
         // Chỉ cho bản dựng thử trên máy Mac của GitHub: mở sẵn skill đầu để chụp màn chi tiết.
         .onChange(of: store.board?.date, initial: true) { _, _ in
             if ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill"), openSkill == nil {
@@ -241,6 +244,15 @@ struct TodayView: View {
         }
     }
 
+    private func openPendingSkill() {
+        guard let key = store.pendingSkillKey, let board = store.board else { return }
+        store.pendingSkillKey = nil
+        if let skill = board.skills.first(where: { $0.key == key }) {
+            showScoreTip = false
+            openSkill = skill
+        }
+    }
+
     /// Thẻ 1 đóng: bấm Next thì sang thẻ 2 (nếu có dòng chưa kiểm an toàn), còn lại coi như đã xem.
     private func scoreTipClosed() {
         if !advancingTip { tipsSeen = true }
@@ -286,14 +298,16 @@ struct TodayView: View {
 
     /// Lọc theo chip rồi theo chữ gõ (tên và mô tả). Không gõ gì: 10 skill đầu; có gõ: mọi skill khớp trên bảng.
     private func rows(from board: Board) -> [BoardSkill] {
+        // Skill có bên kiểm của skills.sh ghi "fail" không hiện trên Today.
+        let skills = board.skills.filter { !$0.hasFailedAudit }
         let byChip: [BoardSkill]
         switch filter {
         case .all:
-            byChip = board.skills
+            byChip = skills
         case .forYou:
-            byChip = selectedFields.isEmpty ? board.skills : board.skills.filter { !selectedFields.isDisjoint(with: $0.fields) }
+            byChip = selectedFields.isEmpty ? skills : skills.filter { !selectedFields.isDisjoint(with: $0.fields) }
         case .field(let f):
-            byChip = board.skills.filter { $0.fields.contains(f.rawValue) }
+            byChip = skills.filter { $0.fields.contains(f.rawValue) }
         }
         let q = trimmedQuery
         guard !q.isEmpty else { return Array(byChip.prefix(visibleCount)) }

@@ -103,6 +103,8 @@ struct BoardSkill: Codable, Equatable, Identifiable {
     let mentionCount: Int?
     /// SKILL.md thật trong kho (bộ gom đếm). Không có khi bộ gom chưa đo hoặc không tìm ra file.
     let size: SkillSize?
+    /// Kết quả từng bên kiểm an toàn của skills.sh, đúng như bộ gom chép về. Không có khi bộ gom không hỏi được.
+    let audit: SkillAudit?
 
     var id: String { key }
 
@@ -130,14 +132,39 @@ struct BoardSkill: Codable, Equatable, Identifiable {
         mentions = (try? c.decodeIfPresent(Lossy<BoardMention>.self, forKey: .mentions))?.map(\.items)
         mentionCount = c.value(.mentionCount, default: nil)
         size = c.value(.size, default: nil)
+        audit = c.value(.audit, default: nil)
     }
 
     var isUnchecked: Bool { safety != "checked" }
+
+    /// Có bên kiểm ghi "fail": Today ẩn skill này.
+    var hasFailedAudit: Bool { audit?.results.contains { $0.status.lowercased() == "fail" } ?? false }
 
     /// Chưa có số hôm qua để so, nên chưa có mức tăng.
     var hasNoGrowthYet: Bool { gainBasis == "none" || rankChange == nil }
 
     var publisher: String? { repo?.split(separator: "/").first.map(String.init) }
+}
+
+/// audited: có ít nhất một bên kiểm. not-audited: skills.sh chưa có kết quả nào (trả 404).
+struct SkillAudit: Codable, Equatable {
+    let state: String
+    let results: [AuditResult]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        state = c.value(.state, default: "not-audited")
+        results = (try? c.decodeIfPresent(Lossy<AuditResult>.self, forKey: .results))?.map(\.items) ?? []
+    }
+}
+
+/// Một bên kiểm (Gen Agent Trust Hub, Socket, Snyk, Runlayer, ZeroLeaks): pass, warn hoặc fail.
+struct AuditResult: Codable, Equatable {
+    let provider: String
+    let status: String
+    let summary: String?
+    let auditedAt: String?
+    let riskLevel: String?
 }
 
 struct BoardMention: Codable, Equatable {
@@ -176,13 +203,16 @@ enum SourceInfo {
         "claude-marketplaces": "Marketplaces",
     ]
 
-    /// Nguồn nào có logo trong Assets.
-    static let logoAsset: [String: String] = [
-        "skills.sh": "Logo-SkillsSh",
-        "github": "Logo-GitHub",
-        "hackernews": "Logo-HackerNews",
-        "stackoverflow": "Logo-StackOverflow",
-        "awesome-list": "Logo-AwesomeList",
+    /// Dấu của nguồn trong ô tròn. Chỉ GitHub (được phép dùng khi báo có lấy dữ liệu từ GitHub, giữ nguyên hình và màu)
+    /// và Awesome list dùng logo; skills.sh (Vercel), Hacker News (Y Combinator), Stack Overflow (Stack Exchange)
+    /// cần xin phép bằng văn bản mới được dùng logo, nên chỉ ghi chữ viết tắt (Figma Source Logo 197:19209, 24/12).
+    enum Mark: Hashable { case asset(String), monogram(String) }
+    static let mark: [String: Mark] = [
+        "skills.sh": .monogram("SK"),
+        "github": .asset("Logo-GitHub"),
+        "hackernews": .monogram("HN"),
+        "stackoverflow": .monogram("SO"),
+        "awesome-list": .asset("Logo-AwesomeList"),
     ]
 
     /// Thứ tự ưu tiên khi chỉ hiện 2 nguồn: nguồn có lượt cài trước, rồi GitHub.

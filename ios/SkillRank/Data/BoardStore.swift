@@ -12,6 +12,9 @@ final class BoardStore {
         case failedNothingSaved
     }
 
+    /// Mã skill người dùng chạm trên widget (skillrank://skill/<key>); Today mở trang chi tiết rồi xoá.
+    var pendingSkillKey: String?
+
     /// latest.json công khai trên Vercel Blob của dự án skill-rank.
     static let latestURL = URL(string: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json")!
     /// history.json cùng kho, bộ gom đăng mỗi sáng cùng với bảng.

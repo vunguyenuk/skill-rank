@@ -112,7 +112,7 @@ struct SkillRow: View {
     private var meta: some View {
         let shown = Array(SourceInfo.ordered(skill.sources).prefix(2))
         let names = shown.compactMap { SourceInfo.displayName[$0] }
-        let logos = shown.compactMap { SourceInfo.logoAsset[$0] }
+        let marks = shown.compactMap { SourceInfo.mark[$0] }
         let field = skill.fields.first.flatMap(SkillField.init(rawValue:))
         if !names.isEmpty || field != nil {
             HStack(spacing: SR.Space.s4) {
@@ -123,7 +123,7 @@ struct SkillRow: View {
                     }
                     if !names.isEmpty { Text("·") }
                 }
-                ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
+                ForEach(marks, id: \.self) { SourceLogo(mark: $0) }
                 if !names.isEmpty { Text(names.joined(separator: " · ")) }
             }
             .srFont(.bodySM)

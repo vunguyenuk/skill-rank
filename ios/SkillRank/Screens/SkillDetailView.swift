@@ -26,6 +26,7 @@ struct SkillDetailView: View {
                 DetailPanel {
                     SectionTitle(title: "Before you install")
                     StatGrid(stats: stats)
+                    if let audit = skill.audit { SafetyChecks(audit: audit) }
                 }
                 whyItsHot
                 if let description = skill.description, !description.isEmpty {

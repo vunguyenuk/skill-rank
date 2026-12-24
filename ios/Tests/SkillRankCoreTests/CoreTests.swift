@@ -26,6 +26,33 @@ final class BoardDecodingTests: XCTestCase {
         XCTAssertEqual(board.missing.map(\.source), ["github"])
     }
 
+    func testAuditResultsAreReadAsGivenAndFailsAreFlagged() throws {
+        let json = """
+        {"date":"2026-12-24","skills":[
+          {"key":"a/b/ok","name":"ok","audit":{"state":"audited","results":[
+            {"provider":"Gen Agent Trust Hub","status":"pass","summary":"No risky behaviour found.","auditedAt":"2026-12-21T09:12:00.000Z","riskLevel":"NONE"},
+            {"provider":"Socket","status":"warn"},
+            {"status":"pass"}]}},
+          {"key":"a/b/bad","name":"bad","audit":{"state":"audited","results":[{"provider":"Snyk","status":"FAIL"}]}},
+          {"key":"a/b/new","name":"new","audit":{"state":"not-audited","results":[]}},
+          {"key":"a/b/none","name":"none"}
+        ]}
+        """
+        let board = try JSONDecoder().decode(Board.self, from: Data(json.utf8))
+        let ok = board.skills[0].audit!
+        XCTAssertEqual(ok.state, "audited")
+        XCTAssertEqual(ok.results.map(\.provider), ["Gen Agent Trust Hub", "Socket"])
+        XCTAssertEqual(ok.results[0].riskLevel, "NONE")
+        XCTAssertNil(ok.results[1].summary)
+        XCTAssertFalse(board.skills[0].hasFailedAudit)
+        XCTAssertTrue(board.skills[1].hasFailedAudit)
+        XCTAssertEqual(board.skills[2].audit?.results.count, 0)
+        XCTAssertNil(board.skills[3].audit)
+        // Lưu xuống máy rồi đọc lại vẫn giữ kết quả kiểm (để hiện khi mất mạng).
+        let again = try JSONDecoder().decode(Board.self, from: JSONEncoder().encode(board))
+        XCTAssertEqual(again.skills[0].audit, ok)
+    }
+
     func testBoardWithoutDateIsRejected() {
         XCTAssertThrowsError(try JSONDecoder().decode(Board.self, from: Data(#"{"skills":[]}"#.utf8)))
     }
