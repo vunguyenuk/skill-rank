@@ -157,7 +157,7 @@ struct TodayView: View {
                                      firstDay: board.firstDay,
                                      scoreTip: index == 0 ? $showScoreTip : nil,
                                      badgeTip: index == firstUnchecked ? $showBadgeTip : nil,
-                                     onScoreTip: { advancingTip = firstUnchecked != nil; showScoreTip = false },
+                                     onScoreTip: { nextTip(hasBadge: firstUnchecked != nil) },
                                      onBadgeTip: { showBadgeTip = false },
                                      onScoreTipDismiss: scoreTipClosed,
                                      onBadgeTipDismiss: { tipsSeen = true })
@@ -183,14 +183,24 @@ struct TodayView: View {
 
     /// Thẻ 1 đóng: bấm Next thì sang thẻ 2 (nếu có dòng chưa kiểm an toàn), còn lại coi như đã xem.
     private func scoreTipClosed() {
-        if advancingTip {
-            advancingTip = false
-            Task {
-                try? await Task.sleep(for: .milliseconds(350))
-                showBadgeTip = true
-            }
-        } else {
+        if !advancingTip { tipsSeen = true }
+    }
+
+    /// Bấm Next ở thẻ 1: đóng thẻ 1 rồi mở thẻ 2 khi thẻ 1 đã đóng hẳn. Không chờ sự kiện đóng của
+    /// thẻ 1 (có bản iOS không báo), và chờ đủ lâu để iPhone mở được thẻ mới.
+    private func nextTip(hasBadge: Bool) {
+        guard hasBadge else {
+            showScoreTip = false
             tipsSeen = true
+            return
+        }
+        advancingTip = true
+        showScoreTip = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(650))
+            showBadgeTip = true
+            try? await Task.sleep(for: .milliseconds(300))
+            advancingTip = false
         }
     }
 

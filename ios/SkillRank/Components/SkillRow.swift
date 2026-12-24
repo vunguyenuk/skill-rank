@@ -10,6 +10,8 @@ struct SkillRow: View {
     var showsDivider = true
     /// Bảng đầu tiên: chưa có hôm qua để so hạng.
     var firstDay = false
+    /// Màn chào (Figma) không có dòng thay đổi hạng dưới điểm.
+    var showsChange = true
     /// Thẻ gợi ý lần đầu gắn vào điểm (dòng đầu) và nhãn chưa kiểm an toàn (dòng chưa kiểm đầu tiên).
     var scoreTip: Binding<Bool>?
     var badgeTip: Binding<Bool>?
@@ -134,7 +136,7 @@ struct SkillRow: View {
 
     @ViewBuilder
     private var change: some View {
-        if firstDay {
+        if firstDay || !showsChange {
             // Dòng trên đầu màn đã ghi "First board today", nên ở đây không nhắc lại.
             EmptyView()
         } else if skill.isNew || skill.rankChange == nil {

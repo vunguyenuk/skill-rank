@@ -93,6 +93,8 @@ struct SkillDetailView: View {
                 .foregroundStyle(Color.sr.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Text(publisherLine)
+                .lineLimit(1)
+                .truncationMode(.middle)
                 .srFont(.bodyMD)
                 .foregroundStyle(Color.sr.textSecondary)
         }
@@ -167,9 +169,9 @@ struct SkillDetailView: View {
         skill.url.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
     }
 
+    /// Như Figma: chỉ tên kho (anthropics/skills), một dòng. Không có kho thì dùng địa chỉ trang skill.
     private var publisherLine: String {
-        if let publisher = skill.publisher { return "by \(publisher) · \(bareURL)" }
-        return bareURL
+        skill.repo ?? bareURL
     }
 
     private var installPrompt: String { "Install the \(skill.name) skill from \(bareURL)" }
