@@ -124,12 +124,20 @@ struct SkillDetailView: View {
         if let history = store.historyForBoard {
             let points = history.skills[skill.key] ?? [:]
             let days = points.count
-            let subtitle = days >= ScoreHistory.window ? "Last 30 days" : "On the board for \(days) day\(days == 1 ? "" : "s")"
-            return (dates.map { points[$0]?.score }, subtitle)
+            return (dates.map { points[$0]?.score }, Self.chartSubtitle(days: days, onThisPhone: false))
         }
         let series = store.history.series(for: skill.key, endingAt: board.date)
         let days = series.compactMap { $0 }.count
-        return (series, "Scores from \(days) day\(days == 1 ? "" : "s") on this phone")
+        return (series, Self.chartSubtitle(days: days, onThisPhone: true))
+    }
+
+    /// Dòng phụ của thẻ "Hot score per day" (Figma 2436391812971894268): chưa đủ 7 ngày thì nói
+    /// biểu đồ sẽ đầy dần, gộp chung một dòng, không thêm câu ghi chú riêng.
+    static func chartSubtitle(days: Int, onThisPhone: Bool) -> String {
+        if days >= ScoreHistory.window { return "Last 30 days" }
+        let count = "\(days) day\(days == 1 ? "" : "s")"
+        let base = onThisPhone ? "Scores from \(count) on this phone" : "On the board for \(count)"
+        return days < 7 ? "\(base) · fills in as days are added" : base
     }
 
     @ViewBuilder

@@ -155,7 +155,6 @@ struct DailyChart: View {
     let series: [Double?]
     let subtitle: String
 
-    private var daysWithData: Int { series.compactMap { $0 }.count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
@@ -168,11 +167,6 @@ struct DailyChart: View {
                     .foregroundStyle(Color.sr.textSecondary)
             }
             bars
-            if daysWithData < 7 {
-                Text("Not enough history yet. The chart fills in after 7 days.")
-                    .srFont(.bodySM)
-                    .foregroundStyle(Color.sr.textSecondary)
-            }
             HStack {
                 Text("30d ago")
                 Spacer()

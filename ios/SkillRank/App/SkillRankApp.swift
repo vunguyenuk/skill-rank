@@ -26,7 +26,8 @@ struct SkillRankApp: App {
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(BoardStore.self) private var store
-    @State private var selection: AppTab = .today
+    @State private var selection: AppTab =
+        ProcessInfo.processInfo.arguments.contains("-ci-saved-compare") ? .saved : .today
     @AppStorage("onboarded") private var onboarded = false
 
     enum AppTab: Hashable { case today, saved }
@@ -35,6 +36,7 @@ struct RootView: View {
     private var skipsOnboarding: Bool {
         ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill")
             || ProcessInfo.processInfo.arguments.contains("-ci-skip-onboarding")
+            || ProcessInfo.processInfo.arguments.contains("-ci-saved-compare")
     }
 
     var body: some View {

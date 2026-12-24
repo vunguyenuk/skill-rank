@@ -56,7 +56,8 @@ struct TodayView: View {
                     }
                 }
 
-                if store.board != nil {
+                // Figma 2436391950409595772: lúc đang tải và lúc bảng hôm nay chưa ra cũng có ô tìm kiếm và hàng chip.
+                if store.phase != .failedNothingSaved {
                     SearchField(text: $query, placeholder: "Search skills")
                     ChipRow {
                         FilterChip(label: forYouLabel, dot: nil, isOn: filter == .forYou) { filter = .forYou }

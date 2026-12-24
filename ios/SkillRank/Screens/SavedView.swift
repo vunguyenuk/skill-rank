@@ -8,6 +8,10 @@ struct SavedView: View {
     @State private var undo: (item: SavedSkill, index: Int)?
     @State private var query = ""
     @State private var field: SkillField?
+    @State private var comparing = false
+
+    /// Hai skill đã lưu có nhiều từ chung nhất (Data/Overlap.swift); không có cặp nào thì không hiện gợi ý.
+    private var overlap: (SavedSkill, SavedSkill, shared: [String])? { Overlap.bestPair(in: saved.items) }
 
     /// Lọc theo chữ gõ (tên và mô tả) và theo ngành đã chọn.
     private var shown: [SavedSkill] {
@@ -20,12 +24,29 @@ struct SavedView: View {
     }
 
     var body: some View {
+        NavigationStack {
+            list
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: $comparing) {
+                    if let pair = overlap {
+                        CompareView(first: pair.0, second: pair.1, shared: pair.shared) { _, drop in
+                            remove(drop)
+                        }
+                    }
+                }
+        }
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
                 ScreenHeader(title: "Saved", summary: summary)
                 if !saved.items.isEmpty {
                     SearchField(text: $query, placeholder: "Search saved skills")
                     FieldChips(selected: $field)
+                    if let pair = overlap {
+                        CompareHint(first: pair.0, second: pair.1) { comparing = true }
+                    }
                     if shown.isEmpty {
                         Text("No saved skills match.")
                             .srFont(.bodyMD)
@@ -84,6 +105,7 @@ struct SavedView: View {
         .background(Color.sr.bgCanvas)
         .onChange(of: store.board?.date, initial: true) { _, _ in
             if let board = store.board { saved.refresh(from: board) }
+            seedForCI()
         }
         .sheet(item: $openSkill) { skill in
             if let board = store.board {
@@ -93,6 +115,23 @@ struct SavedView: View {
                     .presentationCornerRadius(SR.Radius.sheet)
                     .presentationBackground(Color.sr.bgRaised)
             }
+        }
+    }
+
+    /// Chỉ bản dựng thử trên máy Mac của GitHub: lưu sẵn hai skill trên bảng có nhiều từ chung nhất,
+    /// để chụp được gợi ý "Compare the Two" và màn Compare với số thật của bảng hôm nay.
+    private func seedForCI() {
+        guard ProcessInfo.processInfo.arguments.contains("-ci-saved-compare"), saved.items.isEmpty,
+              let board = store.board else { return }
+        let asSaved = board.skills.map { SavedSkill(key: $0.key, name: $0.name, publisher: $0.publisher,
+                                                    summary: $0.description, savedAt: Date(), fields: $0.fields) }
+        guard let pair = Overlap.bestPair(in: asSaved) else { return }
+        for key in [pair.1.key, pair.0.key] {
+            if let skill = board.skills.first(where: { $0.key == key }) { saved.add(skill) }
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(6))
+            comparing = true
         }
     }
 

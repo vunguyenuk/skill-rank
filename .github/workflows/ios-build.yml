@@ -49,6 +49,7 @@ jobs:
           set -o pipefail
           FIXTURE_DIR="$PWD/fixtures" swift test 2>&1 | tee test.log | tail -40
           echo "::notice title=Unit tests::$(grep -E 'Executed [0-9]+ tests' test.log | tail -1)"
+          echo "::notice title=History file::$(jq -r '"date \(.date), \(.days|length) days (\(.days|join(", "))), \([.skills[]|select(length>=2)]|length) of \(.skills|length) skills have 2+ days"' fixtures/history.json)"
           ! grep -q "skipped" test.log || grep "skipped" test.log
       - name: Build for simulator
         working-directory: ios
@@ -84,6 +85,15 @@ jobs:
           sleep 10
           echo "::notice title=Requests on second launch::none so far;$(tr '\n' ';' < "$LOG" 2>/dev/null)"
           : > "$LOG" || true
+          # Giả như bảng trong máy là của hôm qua (giữ nguyên dấu phiên bản): app phải hỏi "có bản mới chưa"
+          # và máy chủ trả 304, không tải lại bảng.
+          CACHE="$(xcrun simctl get_app_container "$DEVICE" com.vunguyenuk.skillrank data)/Library/Caches"
+          perl -pi -e 's/"generatedAt":"[^"]*"/"generatedAt":"2026-01-01T00:00:00.000Z"/' "$CACHE/latest-board.json"
+          xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
+          xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank
+          sleep 10
+          echo "::notice title=Requests when the saved board looks old (expect 304)::none so far;$(tr '\n' ';' < "$LOG" 2>/dev/null)"
+          : > "$LOG" || true
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-skip-onboarding
           sleep 10
@@ -91,9 +101,16 @@ jobs:
           # Mở lại app với skill đầu đã mở sẵn để chụp màn chi tiết.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-open-first-skill
-          sleep 15
+          sleep 20
           xcrun simctl io "$DEVICE" screenshot shots/skill-detail-dark.png
           echo "::notice title=Requests on launch into a skill page::none so far;$(tr '\n' ';' < "$LOG" 2>/dev/null)"
+          # Tab Saved với hai skill lưu sẵn: gợi ý "Compare the Two", rồi màn Compare.
+          xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
+          xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-compare
+          sleep 5
+          xcrun simctl io "$DEVICE" screenshot shots/saved-compare-hint-dark.png
+          sleep 9
+          xcrun simctl io "$DEVICE" screenshot shots/compare-dark.png"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

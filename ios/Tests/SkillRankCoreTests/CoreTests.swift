@@ -155,3 +155,28 @@ final class NotificationTimeTests: XCTestCase {
         XCTAssertEqual(DailyNotification.clamped(480, in: la, on: day), 480)
     }
 }
+
+final class OverlapTests: XCTestCase {
+    private func item(_ key: String, _ summary: String) -> SavedSkill {
+        SavedSkill(key: key, name: key, publisher: nil, summary: summary, savedAt: Date(), fields: nil)
+    }
+
+    func testFindsTheFigmaPairAndIgnoresUnrelatedSkills() {
+        let items = [
+            item("web-design-guidelines", "Audits UI code against Vercel interface guidelines"),
+            item("ui-ux-pro-max", "UI/UX design guidance for web and mobile apps"),
+            item("grill-me", "A relentless interview to sharpen a plan or design"),
+            item("brainstorming", "Explores intent and requirements before building"),
+        ]
+        let pair = Overlap.bestPair(in: items)
+        XCTAssertEqual(Set([pair?.0.key, pair?.1.key]), ["web-design-guidelines", "ui-ux-pro-max"])
+        XCTAssertEqual(pair?.shared, ["design", "ui", "web"])
+        XCTAssertEqual(Overlap.list(pair?.shared ?? []), "design, UI and web")
+    }
+
+    func testNoHintWhenFewerThanThreeWordsMatch() {
+        let items = [item("grill-me", "A relentless interview to sharpen a plan or design"),
+                     item("brainstorming", "Explores intent and requirements before building")]
+        XCTAssertNil(Overlap.bestPair(in: items))
+    }
+}
