@@ -12,6 +12,13 @@ test('lọc an toàn: đủ 3 lần kiểm "pass" thì lên bảng, ghi checked'
   const b = await buildBoard(fakeFetch(skillsSh(1)), { now, vercelOidcToken: 't', prTop: 0 });
   assert.deepEqual(names(b), ['figma-auto-layout-pro', 'hig-review']);
   assert.ok(b.skills.every((s) => s.safety === 'checked'));
+  const a = b.skills[0].audit!;
+  assert.equal(a.state, 'audited');
+  assert.deepEqual(a.results.map((r) => [r.provider, r.status]), [['Gen Agent Trust Hub', 'pass'], ['Socket', 'pass'], ['Snyk', 'pass']]);
+  assert.equal(a.results[0].summary, 'No risky behaviour found.');
+  assert.equal(a.results[0].auditedAt, '2026-12-21T09:12:00.000Z');
+  assert.equal(a.results[0].riskLevel, 'NONE');
+  assert.equal(a.results[1].riskLevel, undefined);
 });
 
 test('lọc an toàn: một bên kiểm ghi "warn" thì không lên bảng', async () => {
@@ -25,6 +32,7 @@ test('skill chưa ai kiểm (404) mà không có dấu hiệu bơm số: vẫn h
   const b = await buildBoard(fakeFetch(routes), { now, vercelOidcToken: 't', prTop: 0 });
   assert.deepEqual(names(b), ['figma-auto-layout-pro', 'hig-review']);
   assert.ok(b.skills.every((s) => s.safety === 'unchecked'));
+  assert.ok(b.skills.every((s) => s.audit?.state === 'not-audited' && s.audit.results.length === 0));
 });
 
 test('skill mới chỉ có trên GitHub, chưa có lượt cài: vẫn hiện, chưa đủ số, ghi unchecked', async () => {
