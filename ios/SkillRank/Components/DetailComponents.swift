@@ -119,33 +119,35 @@ struct SafetyChecks: View {
     let audit: SkillAudit
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        // Một đường kẻ ngăn 4 con số phía trên với mục này (Figma 24/12): cách lưới số 12 (khoảng cách của card),
+        // cách tiêu đề 16. Các dòng cách nhau 10, không kẻ.
+        VStack(alignment: .leading, spacing: 0) {
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
-                .padding(.vertical, SR.Space.s4)
-            Text("SAFETY CHECKS · SKILLS.SH")
-                .srFont(.monoLabel)
-                .foregroundStyle(Color.sr.textSecondary)
-                .accessibilityAddTraits(.isHeader)
-            if audit.results.isEmpty {
-                Text("Not checked yet")
-                    .srFont(.bodySM)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("SAFETY CHECKS · SKILLS.SH")
+                    .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
-            } else {
-                ForEach(Array(audit.results.enumerated()), id: \.offset) { i, r in
-                    // Đường kẻ 1pt giữa các dòng (Figma 322:7009): không kẻ trên dòng đầu, không kẻ dưới dòng cuối.
-                    if i > 0 { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
-                    HStack(spacing: SR.Space.s12) {
-                        Text(r.provider)
-                            .srFont(.bodySM)
-                            .foregroundStyle(Color.sr.textSecondary)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        SRBadge(label: Self.label(r.status), tone: Self.tone(r.status)).fixedSize()
+                    .accessibilityAddTraits(.isHeader)
+                if audit.results.isEmpty {
+                    Text("Not checked yet")
+                        .srFont(.bodySM)
+                        .foregroundStyle(Color.sr.textSecondary)
+                } else {
+                    ForEach(Array(audit.results.enumerated()), id: \.offset) { _, r in
+                        HStack(spacing: SR.Space.s12) {
+                            Text(r.provider)
+                                .srFont(.bodySM)
+                                .foregroundStyle(Color.sr.textSecondary)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            SRBadge(label: Self.label(r.status), tone: Self.tone(r.status)).fixedSize()
+                        }
+                        .frame(minHeight: 22)
+                        .accessibilityElement(children: .combine)
                     }
-                    .frame(minHeight: 22)
-                    .accessibilityElement(children: .combine)
                 }
             }
+            .padding(.top, SR.Space.s16)
         }
     }
 
