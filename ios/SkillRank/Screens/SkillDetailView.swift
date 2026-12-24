@@ -116,31 +116,42 @@ struct SkillDetailView: View {
             .accessibilityElement(children: .combine)
             ScoreBreakdown(skill: skill, board: board)
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
-            DailyChart(series: chart.series, subtitle: chart.subtitle)
+            DailyChart(series: chart.series, subtitle: chart.subtitle, note: chart.note)
         }
     }
 
-    /// Có history.json của bộ gom thì dùng nó: số ngày skill có trên bảng trong 30 ngày.
+    /// Ngày đổi công thức điểm. Điểm trước ngày này tính theo công thức cũ nên không đưa lên biểu đồ.
+    static let scoreFormulaSince = "2026-12-23"
+
+    /// Có history.json của bộ gom thì dùng nó: số ngày skill có trên bảng trong 30 ngày, từ 23/12.
     /// Chưa có thì dùng các bảng máy này đã tải, và nói rõ là "trên máy này".
-    private var chart: (series: [Double?], subtitle: String) {
+    private var chart: (series: [Double?], subtitle: String, note: String?) {
         let dates = ScoreHistory.dates(endingAt: board.date)
+        // Khung 30 ngày còn chạm tới trước 23/12 thì bỏ các ngày đó và ghi chú dưới biểu đồ.
+        let cutsOld = dates.contains { $0 < Self.scoreFormulaSince }
+        let note = cutsOld ? "Scores before Dec 23 used an older formula, so they are left out." : nil
+        let series: [Double?]
+        let onThisPhone: Bool
         if let history = store.historyForBoard {
             let points = history.skills[skill.key] ?? [:]
-            let days = points.count
-            return (dates.map { points[$0]?.score }, Self.chartSubtitle(days: days, onThisPhone: false))
+            series = dates.map { $0 >= Self.scoreFormulaSince ? points[$0]?.score : nil }
+            onThisPhone = false
+        } else {
+            let local = store.history.series(for: skill.key, endingAt: board.date)
+            series = zip(dates, local).map { $0 >= Self.scoreFormulaSince ? $1 : nil }
+            onThisPhone = true
         }
-        let series = store.history.series(for: skill.key, endingAt: board.date)
         let days = series.compactMap { $0 }.count
-        return (series, Self.chartSubtitle(days: days, onThisPhone: true))
+        return (series, Self.chartSubtitle(days: days, onThisPhone: onThisPhone, hasNote: note != nil), note)
     }
 
-    /// Dòng phụ của thẻ "Hot score per day" (Figma 2436391812971894268): chưa đủ 7 ngày thì nói
-    /// biểu đồ sẽ đầy dần, gộp chung một dòng, không thêm câu ghi chú riêng.
-    static func chartSubtitle(days: Int, onThisPhone: Bool) -> String {
+    /// Dòng phụ của thẻ "Hot score per day" (Figma Daily Chart). Khi đã có dòng ghi chú về công thức cũ
+    /// thì chỉ nói số ngày, như biến thể Under 7 Days.
+    static func chartSubtitle(days: Int, onThisPhone: Bool, hasNote: Bool = false) -> String {
         if days >= ScoreHistory.window { return "Last 30 days" }
         let count = "\(days) day\(days == 1 ? "" : "s")"
         let base = onThisPhone ? "Scores from \(count) on this phone" : "On the board for \(count)"
-        return days < 7 ? "\(base) · fills in as days are added" : base
+        return days < 7 && !hasNote ? "\(base) · fills in as days are added" : base
     }
 
     @ViewBuilder

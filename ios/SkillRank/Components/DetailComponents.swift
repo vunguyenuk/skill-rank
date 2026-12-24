@@ -212,7 +212,8 @@ struct DailyChart: View {
     /// 30 ô, ô cuối là hôm nay; nil là ngày không có số.
     let series: [Double?]
     let subtitle: String
-
+    /// Câu ghi chú dưới cột (ví dụ điểm trước 23/12 bị bỏ vì công thức cũ).
+    var note: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
@@ -225,6 +226,12 @@ struct DailyChart: View {
                     .foregroundStyle(Color.sr.textSecondary)
             }
             bars
+            if let note {
+                Text(note)
+                    .srFont(.captionRegular)
+                    .foregroundStyle(Color.sr.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Text("30d ago")
                 Spacer()
@@ -234,7 +241,7 @@ struct DailyChart: View {
             .foregroundStyle(Color.sr.textTertiary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Hot score per day. \(subtitle).")
+        .accessibilityLabel("Hot score per day. \(subtitle).\(note.map { " \($0)" } ?? "")")
     }
 
     private var bars: some View {
