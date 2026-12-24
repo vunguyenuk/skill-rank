@@ -216,6 +216,17 @@ struct TopSkillsView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // Dải pixel như card "Why it’s hot": góc trên phải, rộng 140 (bảng cũ 124), nằm dưới chữ. Bản nhỏ không có.
+        .background(alignment: .topTrailing) {
+            if !isSmall && !entry.isPlaceholder {
+                Image("WidgetPixelStrip")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: entry.isStale ? 124 : 140)
+                    .padding([.top, .trailing], -16)
+                    .accessibilityHidden(true)
+            }
+        }
         // Widget nhỏ chỉ có một chỗ chạm: mở skill đầu bảng. Widget vừa: chạm từng phần.
         .widgetURL(isSmall ? entry.board?.top3.first.map { Self.link($0.key) } : nil)
     }
@@ -228,19 +239,13 @@ struct TopSkillsView: View {
                 .frame(width: 16, height: 16)
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .accessibilityHidden(true)
-            Text("HOT TODAY")
+            // Ngày của bảng ngay sau "HOT TODAY" với dấu " · " (bản nhỏ không có ngày).
+            (Text("HOT TODAY").foregroundStyle(WColor.textPrimary)
+             + Text(!isSmall ? (entry.headerDate.map { " · \($0)" } ?? "") : "").foregroundStyle(WColor.textSecondary))
                 .font(.custom("GeistMono-Medium", size: 11))
                 .tracking(0.4)
-                .foregroundStyle(WColor.textPrimary)
                 .lineLimit(1)
-            Spacer(minLength: 4)
-            if !isSmall, let date = entry.headerDate {
-                Text(date)
-                    .font(.custom("GeistMono-Medium", size: 11))
-                    .tracking(0.4)
-                    .foregroundStyle(WColor.textSecondary)
-                    .lineLimit(1)
-            }
+            Spacer(minLength: 0)
         }
     }
 
