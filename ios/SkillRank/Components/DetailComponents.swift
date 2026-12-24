@@ -119,10 +119,11 @@ struct SafetyChecks: View {
     let audit: SkillAudit
 
     var body: some View {
-        // Một đường kẻ ngăn 4 con số phía trên với mục này (Figma 24/12): cách lưới số 12 (khoảng cách của card),
-        // cách tiêu đề 16. Các dòng cách nhau 10, không kẻ.
+        // Một đường kẻ ngăn 4 con số phía trên với mục này (Vu 24/12): cách đều 16 ở trên và dưới
+        // (khoảng cách 12 của card + 4). Các dòng cách nhau 10, không kẻ.
         VStack(alignment: .leading, spacing: 0) {
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+                .padding(.top, SR.Space.s4)
             VStack(alignment: .leading, spacing: 10) {
                 Text("SAFETY CHECKS · SKILLS.SH")
                     .srFont(.monoLabel)
