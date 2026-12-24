@@ -203,16 +203,12 @@ enum SourceInfo {
         "claude-marketplaces": "Marketplaces",
     ]
 
-    /// Dấu của nguồn trong ô tròn. Chỉ GitHub (được phép dùng khi báo có lấy dữ liệu từ GitHub, giữ nguyên hình và màu)
-    /// và Awesome list dùng logo; skills.sh (Vercel), Hacker News (Y Combinator), Stack Overflow (Stack Exchange)
-    /// cần xin phép bằng văn bản mới được dùng logo, nên chỉ ghi chữ viết tắt (Figma Source Logo 197:19209, 24/12).
-    enum Mark: Hashable { case asset(String), monogram(String) }
-    static let mark: [String: Mark] = [
-        "skills.sh": .monogram("SK"),
-        "github": .asset("Logo-GitHub"),
-        "hackernews": .monogram("HN"),
-        "stackoverflow": .monogram("SO"),
-        "awesome-list": .asset("Logo-AwesomeList"),
+    /// Chỉ hai nguồn có logo: GitHub (được dùng khi báo có lấy dữ liệu từ GitHub, giữ nguyên hình, chỉ trắng hoặc đen)
+    /// và Awesome list. skills.sh (Vercel), Hacker News (Y Combinator), Stack Overflow (Stack Exchange) cần xin phép
+    /// bằng văn bản mới được dùng logo, nên chỉ ghi tên đầy đủ (Vu 24/12: chữ viết tắt người dùng không hiểu).
+    static let logo: [String: String] = [
+        "github": "Logo-GitHub",
+        "awesome-list": "Logo-AwesomeList",
     ]
 
     /// Thứ tự ưu tiên khi chỉ hiện 2 nguồn: nguồn có lượt cài trước, rồi GitHub.

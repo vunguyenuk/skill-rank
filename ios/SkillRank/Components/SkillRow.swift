@@ -107,12 +107,14 @@ struct SkillRow: View {
         return skill.publisher.map { "by \($0)" }
     }
 
-    /// Dòng cuối như Figma 24/12: chấm màu + ngành · tối đa 2 logo nguồn · tên nguồn, cách 4.
+    /// Dòng cuối như Figma 24/12: chấm màu + ngành · logo (chỉ GitHub, Awesome list) · tên nguồn đầy đủ, cách 4.
     @ViewBuilder
     private var meta: some View {
-        let shown = Array(SourceInfo.ordered(skill.sources).prefix(2))
+        // Nguồn có logo đứng trước để logo nằm sát tên của nó ("GitHub · skills.sh").
+        let picked = Array(SourceInfo.ordered(skill.sources).prefix(2))
+        let shown = picked.filter { SourceInfo.logo[$0] != nil } + picked.filter { SourceInfo.logo[$0] == nil }
         let names = shown.compactMap { SourceInfo.displayName[$0] }
-        let marks = shown.compactMap { SourceInfo.mark[$0] }
+        let logos = shown.compactMap { SourceInfo.logo[$0] }
         let field = skill.fields.first.flatMap(SkillField.init(rawValue:))
         if !names.isEmpty || field != nil {
             HStack(spacing: SR.Space.s4) {
@@ -123,7 +125,7 @@ struct SkillRow: View {
                     }
                     if !names.isEmpty { Text("·") }
                 }
-                ForEach(marks, id: \.self) { SourceLogo(mark: $0) }
+                ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
                 if !names.isEmpty { Text(names.joined(separator: " · ")) }
             }
             .srFont(.bodySM)
