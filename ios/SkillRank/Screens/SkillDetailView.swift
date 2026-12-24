@@ -24,13 +24,13 @@ struct SkillDetailView: View {
                              tone: .warning)
                 }
                 DetailPanel {
-                    SectionTitle(icon: "teera-alert-circle", title: "Before you install")
+                    SectionTitle(title: "Before you install")
                     StatGrid(stats: stats)
                 }
                 whyItsHot
                 if let description = skill.description, !description.isEmpty {
                     VStack(alignment: .leading, spacing: SR.Space.s8) {
-                        SectionTitle(icon: "teera-information-circle", title: "How it works")
+                        SectionTitle(title: "How it works")
                         Text(description)
                             .srFont(.bodyLG)
                             .foregroundStyle(Color.sr.textSecondary)
@@ -102,7 +102,7 @@ struct SkillDetailView: View {
 
     private var whyItsHot: some View {
         DetailPanel(glow: true) {
-            SectionTitle(icon: "teera-analytics-01", title: "Why it’s hot")
+            SectionTitle(title: "Why it’s hot")
             VStack(alignment: .leading, spacing: SR.Space.s4) {
                 Text("HOT SCORE · TODAY")
                     .srFont(.monoLabel)
@@ -155,13 +155,13 @@ struct SkillDetailView: View {
 
     // MARK: - Số và câu lệnh
 
-    private var stats: [(value: String, label: String, isEmpty: Bool)] {
+    private var stats: [(icon: String, value: String, label: String, isEmpty: Bool)] {
         [
             // Bộ gom chưa đo độ dài skill khi nạp, nên để trống, không ước tính.
-            (skill.size.map { "\(ScoreText.grouped($0.words)) words" } ?? "—", "Length when loaded", skill.size == nil),
-            (skill.installs.map(ScoreText.grouped) ?? "—", "Total installs", skill.installs == nil),
-            (skill.stars.map(ScoreText.grouped) ?? "—", "GitHub stars", skill.stars == nil),
-            (ScoreText.grouped(skill.prs7d), "Pull requests, last 7 days", false),
+            ("teera-file-01", skill.size.map { "\(ScoreText.grouped($0.words)) words" } ?? "—", "Length when loaded", skill.size == nil),
+            ("teera-download-04", skill.installs.map(ScoreText.grouped) ?? "—", "Total installs", skill.installs == nil),
+            ("teera-github-fill", skill.stars.map(ScoreText.grouped) ?? "—", "GitHub stars", skill.stars == nil),
+            ("teera-git-compare", ScoreText.grouped(skill.prs7d), "Pull requests, last 7 days", false),
         ]
     }
 

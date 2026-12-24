@@ -178,6 +178,7 @@ enum SourceInfo {
 
     /// Nguồn nào có logo trong Assets.
     static let logoAsset: [String: String] = [
+        "skills.sh": "Logo-SkillsSh",
         "github": "Logo-GitHub",
         "hackernews": "Logo-HackerNews",
         "stackoverflow": "Logo-StackOverflow",

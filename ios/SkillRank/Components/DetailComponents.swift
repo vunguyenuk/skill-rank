@@ -15,31 +15,26 @@ struct SRIcon: View {
 
 /// "SkillRank/Section Title": ô icon 32 (nền muted, bo 8) + tiêu đề 16 và dòng phụ 13, cách 12.
 struct SectionTitle: View {
-    let icon: String
     let title: String
     var subtitle: String?
 
     var body: some View {
-        HStack(alignment: .center, spacing: SR.Space.s12) {
-            SRIcon(name: icon)
-                .foregroundStyle(Color.sr.iconPrimary)
-                .frame(width: 32, height: 32)
-                .background(Color.sr.bgMuted, in: RoundedRectangle(cornerRadius: SR.Radius.sm, style: .continuous))
-            VStack(alignment: .leading, spacing: SR.Space.s4) {
-                Text(title)
-                    .srFont(.titleMD)
-                    .foregroundStyle(Color.sr.textPrimary)
-                if let subtitle {
-                    Text(subtitle)
-                        .srFont(.bodySM)
-                        .foregroundStyle(Color.sr.textSecondary)
-                }
+        // Figma 24/12: chỉ chữ, không còn ô icon.
+        VStack(alignment: .leading, spacing: SR.Space.s4) {
+            Text(title)
+                .srFont(.titleMD)
+                .foregroundStyle(Color.sr.textPrimary)
+            if let subtitle {
+                Text(subtitle)
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
+}
 }
 
 /// Khối nền subtle, viền subtle, bo 16, đệm 16 (Why it’s hot, Before you install).
@@ -73,12 +68,18 @@ struct DetailPanel<Content: View>: View {
 
 /// "SkillRank/Stat": số 20 Medium trên, nhãn 13 dưới, cách 4.
 struct StatCell: View {
+    let icon: String
     let value: String
     let label: String
     var isEmpty = false
 
     var body: some View {
+        // "SkillRank/Stat": icon 20 màu icon/secondary, số, nhãn; cách 4.
         VStack(alignment: .leading, spacing: SR.Space.s4) {
+            Image(icon)
+                .resizable()
+                .frame(width: 20, height: 20)
+                .foregroundStyle(Color.sr.iconSecondary)
             Text(value)
                 .srFont(.statValue)
                 .foregroundStyle(Color.sr.textPrimary)
@@ -95,15 +96,15 @@ struct StatCell: View {
 
 /// "SkillRank/Stat Grid": 2 cột, cách 8 ngang và 12 dọc.
 struct StatGrid: View {
-    let stats: [(value: String, label: String, isEmpty: Bool)]
+    let stats: [(icon: String, value: String, label: String, isEmpty: Bool)]
 
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: SR.Space.s8, verticalSpacing: SR.Space.s12) {
             ForEach(Array(stride(from: 0, to: stats.count, by: 2)), id: \.self) { i in
                 GridRow {
-                    StatCell(value: stats[i].value, label: stats[i].label, isEmpty: stats[i].isEmpty)
+                    StatCell(icon: stats[i].icon, value: stats[i].value, label: stats[i].label, isEmpty: stats[i].isEmpty)
                     if i + 1 < stats.count {
-                        StatCell(value: stats[i + 1].value, label: stats[i + 1].label, isEmpty: stats[i + 1].isEmpty)
+                        StatCell(icon: stats[i + 1].icon, value: stats[i + 1].value, label: stats[i + 1].label, isEmpty: stats[i + 1].isEmpty)
                     } else {
                         Color.clear.frame(height: 0)
                     }
@@ -113,7 +114,7 @@ struct StatGrid: View {
     }
 }
 
-/// "SkillRank/Prompt Block": tiêu đề mono 11 + nút Copy 48×44, câu lệnh mono 12. Nền subtle, bo 12.
+/// "SkillRank/Prompt Block": tiêu đề mono 11 + nút Copy 48×44, câu lệnh mono 12. Nền muted (tách khỏi nền sheet), viền subtle, bo 12.
 struct PromptBlock: View {
     let title: String
     let prompt: String
@@ -143,7 +144,7 @@ struct PromptBlock: View {
         }
         .padding(.horizontal, SR.Space.s12)
         .padding(.bottom, SR.Space.s12)
-        .background(Color.sr.bgSubtle, in: RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous))
+        .background(Color.sr.bgMuted, in: RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous)
             .strokeBorder(Color.sr.borderSubtle, lineWidth: 1))
     }

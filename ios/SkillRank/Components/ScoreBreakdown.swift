@@ -7,6 +7,15 @@ struct ScorePart: Identifiable {
     let label: String
     let detail: String
     let points: Double
+    /// Icon 16 trước nhãn (Figma 24/12).
+    var icon: String {
+        switch id {
+        case "growth": return "teera-analytics-01"
+        case "talk": return "teera-bubble-chat"
+        case "kept": return "teera-calendar-03"
+        default: return "teera-link-01"
+        }
+    }
 }
 
 enum ScoreParts {
@@ -82,7 +91,12 @@ struct ScoreBreakdown: View {
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(parts.enumerated()), id: \.element.id) { i, part in
                 HStack(alignment: .center, spacing: SR.Space.s12) {
-                    HStack(alignment: .firstTextBaseline, spacing: SR.Space.s8) {
+                    HStack(alignment: .center, spacing: SR.Space.s8) {
+                        Image(part.icon)
+                            .resizable()
+                            .frame(width: 16, height: 16)
+                            .foregroundStyle(Color.sr.iconSecondary)
+                            .accessibilityHidden(true)
                         Text(part.label)
                             .srFont(.bodySM)
                             .foregroundStyle(Color.sr.textSecondary)

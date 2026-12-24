@@ -60,17 +60,13 @@ struct SkillRow: View {
                 HStack(spacing: SR.Space.s8) { name; safetyBadge }
                 VStack(alignment: .leading, spacing: SR.Space.s4) { name; safetyBadge }
             }
-            if let description = skill.description, !description.isEmpty {
-                Text(description)
+            // Như skills.sh: dòng dưới tên là kho chủ/tên kho (anthropics/skills).
+            if let repoLine {
+                Text(repoLine)
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
                     .lineLimit(1)
-                    .truncationMode(.tail)
-            } else if let publisher = skill.publisher {
-                Text("by \(publisher)")
-                    .srFont(.bodySM)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
             meta
         }
@@ -100,19 +96,33 @@ struct SkillRow: View {
         }
     }
 
-    /// Dòng cuối, một kiểu chữ Body/SM: chấm màu + ngành · tên nguồn. Không có logo.
+    private var repoLine: String? {
+        if let repo = skill.repo, !repo.isEmpty { return repo }
+        return skill.publisher.map { "by \($0)" }
+    }
+
+    /// Dòng cuối như Figma 24/12: chấm màu + ngành · tối đa 2 logo nguồn · tên nguồn, cách 4.
     @ViewBuilder
     private var meta: some View {
-        let names = SourceInfo.ordered(skill.sources).prefix(2).compactMap { SourceInfo.displayName[$0] }
+        let shown = Array(SourceInfo.ordered(skill.sources).prefix(2))
+        let names = shown.compactMap { SourceInfo.displayName[$0] }
+        let logos = shown.compactMap { SourceInfo.logoAsset[$0] }
         let field = skill.fields.first.flatMap(SkillField.init(rawValue:))
         if !names.isEmpty || field != nil {
-            HStack(spacing: SR.Space.s6) {
-                if let field { Circle().fill(field.color).frame(width: 8, height: 8) }
-                Text(([field?.rawValue].compactMap { $0 } + names).joined(separator: " · "))
-                    .srFont(.bodySM)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .lineLimit(1)
+            HStack(spacing: SR.Space.s4) {
+                if let field {
+                    HStack(spacing: SR.Space.s6) {
+                        Circle().fill(field.color).frame(width: 8, height: 8)
+                        Text(field.rawValue)
+                    }
+                    if !names.isEmpty { Text("·") }
+                }
+                ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
+                if !names.isEmpty { Text(names.joined(separator: " · ")) }
             }
+            .srFont(.bodySM)
+            .foregroundStyle(Color.sr.textSecondary)
+            .lineLimit(1)
         }
     }
 
