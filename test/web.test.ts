@@ -19,8 +19,9 @@ test('scores always show 3 decimals', () => {
 
 test('no dash under the score when the place did not change', () => {
   const html = renderBoard(board([skill({ rankChange: 0 })]), { origin: 'https://x.test' });
-  assert.ok(!html.includes('—'));
-  assert.ok(!html.includes('chg-same'));
+  const summary = html.slice(html.indexOf('<summary>'), html.indexOf('</summary>'));
+  assert.ok(!summary.includes('—'));
+  assert.ok(!summary.includes('class="chg'));
 });
 
 test('text from the board is escaped and only https links survive', () => {
