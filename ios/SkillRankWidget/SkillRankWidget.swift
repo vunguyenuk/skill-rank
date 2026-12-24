@@ -17,8 +17,16 @@ struct TopSkillsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "TopSkills", provider: TopSkillsProvider()) { entry in
             TopSkillsView(entry: entry)
-                .containerBackground(WColor.canvas, for: .widget)
+                .padding(16)
+                .containerBackground(for: .widget) {
+                    // Nền canvas, viền 1pt border/subtle theo đúng hình widget của hệ thống (bo góc do iPhone quyết định).
+                    ZStack {
+                        WColor.canvas
+                        ContainerRelativeShape().strokeBorder(WColor.border, lineWidth: 1)
+                    }
+                }
         }
+        .contentMarginsDisabled()
         .configurationDisplayName("Hot skills today")
         .description("The top 3 skills on today’s SkillRank board.")
         .supportedFamilies([.systemSmall, .systemMedium])
@@ -37,6 +45,7 @@ struct WidgetBoard: Codable {
         let rank: Int?
         let key: String
         let name: String
+        let repo: String?
         let score: Double?
         let audit: Audit?
         var id: String { key }
@@ -63,6 +72,12 @@ struct TopSkillsEntry: TimelineEntry {
         utc.timeZone = .gmt
         guard let due = utc.date(byAdding: .minute, value: 25 * 60, to: utc.startOfDay(for: made)) else { return false }
         return date >= due
+    }
+
+    /// "DEC 24", hoặc "BOARD OF DEC 23" khi bảng chưa cập nhật.
+    var headerDate: String? {
+        guard let label = boardDateLabel?.uppercased() else { return nil }
+        return isStale ? "BOARD OF \(label)" : label
     }
 
     var boardDateLabel: String? {
@@ -148,7 +163,8 @@ enum WColor {
     static let textPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
     static let textSecondary = Color(dark: 0xCFCFCF, light: 0x565656)
     static let textTertiary = Color(dark: 0x8C8C8C, light: 0x767676)
-    static let border = Color(dark: 0x232323, light: 0xECECEC)
+    static let border = Color(dark: 0x3D3D3D, light: 0xECECEC)
+    static let emberText = Color(dark: 0xFCA777, light: 0xB8430A)
 }
 
 extension Color {
@@ -163,7 +179,7 @@ extension Color {
 
 enum WidgetFonts {
     static let registered: Bool = {
-        for name in ["Geist-Medium", "Geist-SemiBold", "GeistMono-Medium"] {
+        for name in ["Geist-Regular", "Geist-Medium", "Geist-SemiBold", "GeistMono-Medium"] {
             if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
                 CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
             }
@@ -172,6 +188,7 @@ enum WidgetFonts {
     }()
 }
 
+/// Figma "Widget · Home Screen 24/12" (trang 01): nền canvas, viền 1pt, đệm 16, khối cách nhau 10.
 struct TopSkillsView: View {
     let entry: TopSkillsEntry
     @Environment(\.widgetFamily) private var family
@@ -184,43 +201,96 @@ struct TopSkillsView: View {
     private var isSmall: Bool { family == .systemSmall }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: isSmall ? 8 : 10) {
+        VStack(alignment: .leading, spacing: 10) {
             header
             if entry.isPlaceholder {
-                ForEach(0..<3, id: \.self) { i in row(rank: i + 1, name: "skill-name-here", score: "0.000") }
+                content(top: nil, rest: [])
                     .redacted(reason: .placeholder)
-            } else if let board = entry.board, !board.top3.isEmpty {
-                ForEach(Array(board.top3.enumerated()), id: \.element.id) { i, item in
-                    let r = row(rank: item.rank ?? i + 1, name: item.name, score: item.score.map(Self.score) ?? "—")
-                    if isSmall { r } else { Link(destination: Self.link(item.key)) { r } }
-                }
+            } else if let board = entry.board, let first = board.top3.first {
+                content(top: first, rest: Array(board.top3.dropFirst()))
             } else {
                 Text("Open SkillRank to load today’s board.")
-                    .font(.custom("Geist-Medium", size: 13))
+                    .font(.custom("Geist-Regular", size: 14))
                     .foregroundStyle(WColor.textSecondary)
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // Widget nhỏ chỉ có một chỗ chạm: mở skill đầu bảng. Widget vừa: chạm từng dòng.
+        // Widget nhỏ chỉ có một chỗ chạm: mở skill đầu bảng. Widget vừa: chạm từng phần.
         .widgetURL(isSmall ? entry.board?.top3.first.map { Self.link($0.key) } : nil)
     }
 
+    /// Icon app 16, "HOT TODAY", bên phải ngày của bảng (bản nhỏ không có ngày).
     private var header: some View {
         HStack(spacing: 6) {
-            Text(isSmall ? "HOT TODAY" : "HOT SKILLS TODAY")
+            Image("WidgetAppIcon")
+                .resizable()
+                .frame(width: 16, height: 16)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .accessibilityHidden(true)
+            Text("HOT TODAY")
                 .font(.custom("GeistMono-Medium", size: 11))
                 .tracking(0.4)
-                .foregroundStyle(WColor.textTertiary)
+                .foregroundStyle(WColor.textPrimary)
                 .lineLimit(1)
             Spacer(minLength: 4)
-            if entry.isStale, let label = entry.boardDateLabel {
-                Text(label.uppercased())
+            if !isSmall, let date = entry.headerDate {
+                Text(date)
                     .font(.custom("GeistMono-Medium", size: 11))
                     .tracking(0.4)
-                    .foregroundStyle(WColor.textTertiary)
+                    .foregroundStyle(WColor.textSecondary)
                     .lineLimit(1)
-                    .accessibilityLabel("Board from \(label)")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(top: WidgetBoard.Item?, rest: [WidgetBoard.Item]) -> some View {
+        let name = top?.name ?? "skill-name-here"
+        let score = top?.score.map(Self.score) ?? "0.000"
+        let topBlock = Group {
+            if isSmall {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(name)
+                        .font(.custom("Geist-Medium", size: 16))
+                        .foregroundStyle(WColor.textPrimary)
+                        .lineLimit(1)
+                    Text(score)
+                        .font(.custom("Geist-SemiBold", size: 24))
+                        .foregroundStyle(WColor.emberText)
+                        .monospacedDigit()
+                }
+            } else {
+                HStack(alignment: .lastTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name)
+                            .font(.custom("Geist-Medium", size: 20))
+                            .foregroundStyle(WColor.textPrimary)
+                            .lineLimit(1)
+                        if let repo = top?.repo ?? (top == nil ? "owner/repo" : nil) {
+                            Text(repo)
+                                .font(.custom("Geist-Regular", size: 12))
+                                .foregroundStyle(WColor.textSecondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(score)
+                        .font(.custom("Geist-SemiBold", size: 24))
+                        .foregroundStyle(WColor.emberText)
+                        .monospacedDigit()
+                        .fixedSize()
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+
+        if !isSmall, let top { Link(destination: Self.link(top.key)) { topBlock } } else { topBlock }
+        Rectangle().fill(WColor.border).frame(height: 1)
+        VStack(alignment: .leading, spacing: isSmall ? 6 : 8) {
+            ForEach(Array(rest.enumerated()), id: \.element.id) { i, item in
+                let r = row(rank: item.rank ?? i + 2, name: item.name, score: item.score.map(Self.score) ?? "—")
+                if isSmall { r } else { Link(destination: Self.link(item.key)) { r } }
             }
         }
     }
@@ -229,15 +299,15 @@ struct TopSkillsView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(String(format: "%02d", rank))
                 .font(.custom("GeistMono-Medium", size: 11))
-                .foregroundStyle(WColor.textTertiary)
+                .foregroundStyle(WColor.textSecondary)
             Text(name)
-                .font(.custom("Geist-Medium", size: isSmall ? 13 : 15))
+                .font(.custom(isSmall ? "Geist-Medium" : "Geist-Regular", size: isSmall ? 12 : 14))
                 .foregroundStyle(WColor.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(score)
-                .font(.custom("Geist-SemiBold", size: isSmall ? 13 : 15))
+                .font(.custom("Geist-Medium", size: isSmall ? 12 : 14))
                 .foregroundStyle(WColor.textPrimary)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -251,10 +321,6 @@ struct TopSkillsView: View {
         return URL(string: "skillrank://skill/\(path)") ?? URL(string: "skillrank://today")!
     }
 
-    /// Như app: tối đa 3 chữ số thập phân, bỏ số 0 thừa (9.244, 1.5, 2).
-    static func score(_ v: Double) -> String {
-        var s = String(format: "%.3f", v)
-        while s.contains(".") && (s.hasSuffix("0") || s.hasSuffix(".")) { s.removeLast() }
-        return s
-    }
+    /// Luôn 3 số lẻ, đúng số trong latest.json (8.770).
+    static func score(_ v: Double) -> String { String(format: "%.3f", v) }
 }
