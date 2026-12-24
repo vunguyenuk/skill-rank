@@ -6,6 +6,7 @@ import CoreText
 enum SRFont {
     case numberHero     // Geist SemiBold 40/48, -1.2
     case headingH2      // Geist SemiBold 32/40, -0.6
+    case navTitle       // Geist SemiBold 17/22 (tiêu đề nhỏ trên thanh khi cuộn)
     case headingH3      // Geist SemiBold 24/32, -0.2
     case titleLG        // Geist Medium 20/28, -0.2
     case titleMD        // Geist Medium 16/24, -0.2
@@ -24,6 +25,7 @@ enum SRFont {
         switch self {
         case .numberHero: return ("Geist-SemiBold", 40, 48, -1.2, .largeTitle)
         case .headingH2: return ("Geist-SemiBold", 32, 40, -0.6, .largeTitle)
+        case .navTitle: return ("Geist-SemiBold", 17, 22, 0, .headline)
         case .headingH3: return ("Geist-SemiBold", 24, 32, -0.2, .title2)
         case .titleLG: return ("Geist-Medium", 20, 28, -0.2, .title3)
         case .titleMD: return ("Geist-Medium", 16, 24, -0.2, .headline)

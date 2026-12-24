@@ -17,6 +17,11 @@ struct TodayView: View {
     @State private var showScoreTip = false
     @State private var showBadgeTip = false
     @State private var advancingTip = false
+    /// Neo khi cuộn (Figma "Today · Scrolled" 316:6885): tiêu đề lớn đã cuộn khuất, và ô tìm kiếm đã chạm thanh trên.
+    @State private var titleOut = false
+    @State private var controlsPinned = false
+    private static let scrollSpace = "todayScroll"
+    private static let barHeight: CGFloat = 44
 
     /// Bản dựng thử trên máy Mac của GitHub không hiện gợi ý, để ảnh chụp giữ đúng màn.
     private var isCIRun: Bool {
@@ -43,12 +48,16 @@ struct TodayView: View {
 
     private var board: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SR.Space.s20) {
-                ScreenHeader(date: dateLine, title: "Today", summary: summaryLine,
+            VStack(alignment: .leading, spacing: SR.Space.s16) {
+                ScreenHeader(title: "Today", summary: summaryLine,
                              trailingIcon: "teera-settings-02", trailingLabel: "Settings",
                              trailingAction: { showsSettings = true },
                              summaryAction: store.board == nil ? nil : { showsScoreHelp = true },
                              summaryHint: "Explains how the hot score works")
+                    .onGeometryChange(for: Bool.self) { proxy in
+                        // Dòng tiêu đề lớn (cao 40) đã đi khuất mép trên.
+                        proxy.frame(in: .named(Self.scrollSpace)).minY < -40
+                    } action: { titleOut = $0 }
 
                 if store.board != nil, !notificationsOn, !offNoteHidden {
                     NotificationsOffCard(minutes: dailyBoardMinutes, onTurnOn: turnOnNotifications) {
@@ -58,14 +67,13 @@ struct TodayView: View {
 
                 // Figma 2436391950409595772: lúc đang tải và lúc bảng hôm nay chưa ra cũng có ô tìm kiếm và hàng chip.
                 if store.phase != .failedNothingSaved {
-                    SearchField(text: $query, placeholder: "Search skills")
-                    ChipRow {
-                        FilterChip(label: forYouLabel, dot: nil, isOn: filter == .forYou) { filter = .forYou }
-                        FilterChip(label: "All", dot: nil, isOn: filter == .all) { filter = .all }
-                        ForEach(SkillField.allCases) { f in
-                            FilterChip(label: f.rawValue, dot: f.color, isOn: filter == .field(f)) { filter = .field(f) }
-                        }
-                    }
+                    controls
+                        .opacity(controlsPinned ? 0 : 1)
+                        .accessibilityHidden(controlsPinned)
+                        .onGeometryChange(for: Bool.self) { proxy in
+                            // Ô tìm kiếm chạm chỗ của nó trong thanh neo (dưới tiêu đề nhỏ 44, đệm trên 4).
+                            proxy.frame(in: .named(Self.scrollSpace)).minY <= Self.barHeight + SR.Space.s4
+                        } action: { controlsPinned = $0 }
                 }
 
                 ForEach(banners, id: \.message) { banner in
@@ -79,7 +87,11 @@ struct TodayView: View {
             .padding(.bottom, SR.Space.s20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .coordinateSpace(name: Self.scrollSpace)
         .background(Color.sr.bgCanvas)
+        .overlay(alignment: .top) {
+            if titleOut && store.phase != .failedNothingSaved { pinnedHeader }
+        }
         .task { notificationsOn = await DailyNotification.isOn() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { notificationsOn = await DailyNotification.isOn() } }
@@ -126,6 +138,54 @@ struct TodayView: View {
                 .background(Color.sr.bgCanvas)
             }
         }
+    }
+
+    /// Ô tìm kiếm và hàng chip, cách nhau 12.
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: SR.Space.s12) {
+            SearchField(text: $query, placeholder: "Search skills")
+            ChipRow {
+                FilterChip(label: forYouLabel, dot: nil, isOn: filter == .forYou) { filter = .forYou }
+                FilterChip(label: "All", dot: nil, isOn: filter == .all) { filter = .all }
+                ForEach(SkillField.allCases) { f in
+                    FilterChip(label: f.rawValue, dot: f.color, isOn: filter == .field(f)) { filter = .field(f) }
+                }
+            }
+        }
+    }
+
+    /// Thanh neo khi cuộn: "Today" 17 SemiBold giữa, nút cài đặt phải; khi ô tìm kiếm chạm thanh thì
+    /// ô tìm kiếm và hàng chip dính ngay dưới (đệm 4/20/12/20). Nền canvas kéo lên tới thanh trạng thái, viền dưới 1px.
+    private var pinnedHeader: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Text("Today")
+                    .srFont(.navTitle)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                HStack {
+                    Spacer()
+                    Button { showsSettings = true } label: {
+                        SRIcon(name: "teera-settings-02", size: 24)
+                            .foregroundStyle(Color.sr.iconSecondary)
+                            .frame(width: SR.Size.controlLg, height: SR.Size.controlLg)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel("Settings")
+                }
+                .padding(.trailing, SR.Space.s20 - 10)
+            }
+            .frame(height: Self.barHeight)
+            if controlsPinned {
+                controls
+                    .padding(.horizontal, SR.Space.s20)
+                    .padding(.top, SR.Space.s4)
+                    .padding(.bottom, SR.Space.s12)
+            }
+            Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+        }
+        .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
     }
 
     @ViewBuilder
@@ -241,19 +301,6 @@ struct TodayView: View {
     }
 
     // MARK: - Chữ trên đầu màn
-
-    private var dateLine: String? {
-        guard let date = store.board?.date else { return nil }
-        let parse = DateFormatter()
-        parse.calendar = Calendar(identifier: .gregorian)
-        parse.locale = Locale(identifier: "en_US_POSIX")
-        parse.dateFormat = "yyyy-MM-dd"
-        guard let d = parse.date(from: date) else { return date }
-        let out = DateFormatter()
-        out.locale = Locale(identifier: "en_US")
-        out.dateFormat = "EEEE, MMMM d"
-        return out.string(from: d).uppercased()
-    }
 
     private var summaryLine: String? {
         guard let board = store.board else {
