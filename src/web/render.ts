@@ -40,11 +40,9 @@ export function safeUrl(value: unknown): string | undefined {
   }
 }
 
-/** Như app: tối đa 3 số lẻ, bỏ số 0 thừa ở cuối (9.240 → 9.24). */
+/** Điểm luôn hiện đủ 3 số lẻ (8.770, 8.750). */
 export function scoreText(x: number): string {
-  let s = x.toFixed(3);
-  while (s.includes('.') && (s.endsWith('0') || s.endsWith('.'))) s = s.slice(0, -1);
-  return s;
+  return x.toFixed(3);
 }
 
 const grouped = (n: number) => n.toLocaleString('en-US');
@@ -64,7 +62,8 @@ function change(s: BoardSkill, firstDay: boolean): string {
   if (s.isNew || s.rankChange == null) return '<span class="chg chg-new">New</span>';
   if (s.rankChange > 0) return `<span class="chg chg-up"><span aria-hidden="true">▲ </span><span class="sr">Up </span>${s.rankChange}</span>`;
   if (s.rankChange < 0) return `<span class="chg chg-down"><span aria-hidden="true">▼ </span><span class="sr">Down </span>${-s.rankChange}</span>`;
-  return '<span class="chg chg-same" aria-label="Same place as yesterday">—</span>';
+  // Giữ nguyên hạng thì không hiện gì dưới điểm.
+  return '';
 }
 
 function meta(s: BoardSkill): string {

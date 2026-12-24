@@ -11,10 +11,16 @@ const skill = (over: Partial<BoardSkill>): BoardSkill => ({
 });
 const board = (skills: BoardSkill[]): Board => ({ date: '2026-12-24', generatedAt: '2026-12-24T00:05:00Z', firstDay: false, comparedTo: '2026-12-23', skills, missing: [] });
 
-test('scores keep at most 3 decimals like the app', () => {
+test('scores always show 3 decimals', () => {
   assert.equal(scoreText(9.244), '9.244');
-  assert.equal(scoreText(9.24), '9.24');
-  assert.equal(scoreText(8.0), '8');
+  assert.equal(scoreText(8.77), '8.770');
+  assert.equal(scoreText(8), '8.000');
+});
+
+test('no dash under the score when the place did not change', () => {
+  const html = renderBoard(board([skill({ rankChange: 0 })]), { origin: 'https://x.test' });
+  assert.ok(!html.includes('—'));
+  assert.ok(!html.includes('chg-same'));
 });
 
 test('text from the board is escaped and only https links survive', () => {
