@@ -31,10 +31,17 @@ struct SkillRow: View {
                     .foregroundStyle(Color.sr.textSecondary)
                     .frame(height: nameLine)
 
-                skillBlock
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                numbers
+                // Cột điểm chỉ bám dòng tên và dòng repo; dòng meta trải hết chiều ngang tới mũi tên,
+                // để đủ chỗ cho "skills.sh · GitHub" như Figma.
+                VStack(alignment: .leading, spacing: SR.Space.s4) {
+                    HStack(alignment: .top, spacing: SR.Space.s12) {
+                        skillBlock
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        numbers
+                    }
+                    meta
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
 
                 // Icon arrow-right-01 của Teera, cỡ 16.
                 Image("teera-arrow-right-01")
@@ -68,7 +75,6 @@ struct SkillRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            meta
         }
     }
 
