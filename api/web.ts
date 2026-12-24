@@ -39,7 +39,7 @@ export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   try {
     const board = await loadBoard();
-    return new Response(renderBoard(board, { origin: url.origin }), {
+    return new Response(renderBoard(board, { origin: url.origin, version: (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 8) || undefined }), {
       status: 200,
       headers: { ...HTML, 'cache-control': 'private, max-age=300' },
     });

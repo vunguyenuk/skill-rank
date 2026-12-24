@@ -135,6 +135,8 @@ ${publisher ? `<span class="repo">${esc(publisher)}</span>` : ''}
 export interface RenderOptions {
   /** Địa chỉ gốc của trang, dùng cho thẻ canonical. */
   origin: string;
+  /** Mã phiên bản gắn sau tệp CSS, để trình duyệt lấy bản mới sau mỗi lần cập nhật. */
+  version?: string;
 }
 
 export function renderBoard(board: Board, o: RenderOptions): string {
@@ -163,7 +165,7 @@ export function renderBoard(board: Board, o: RenderOptions): string {
 <link rel="icon" href="/web/icon-64.png" type="image/png">
 <link rel="apple-touch-icon" href="/web/apple-touch-icon.png">
 <link rel="preload" href="/web/fonts/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/web/site.css">
+<link rel="stylesheet" href="/web/site.css${o.version ? `?v=${esc(o.version)}` : ''}">
 </head>
 <body>
 <a class="skip" href="#board">Skip to the list</a>
