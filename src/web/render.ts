@@ -124,8 +124,8 @@ function row(s: BoardSkill, position: number, firstDay: boolean): string {
   const unchecked = s.safety !== 'checked' ? '<span class="badge badge-warn">Not safety-checked</span>' : '';
   return `<li class="row" data-f="${esc(fields)}"><details><summary>
 <span class="rank">${String(position).padStart(2, '0')}</span>
-<span class="body"><span class="top"><span class="name-wrap"><span class="name">${esc(s.name)}</span>${unchecked}</span>
-<span class="num"><span class="score">${scoreText(s.score)}</span>${change(s, firstDay)}</span></span>
+<span class="body"><span class="name-wrap"><span class="name">${esc(s.name)}</span>${unchecked}</span>
+<span class="num"><span class="score">${scoreText(s.score)}</span>${change(s, firstDay)}</span>
 ${publisher ? `<span class="repo">${esc(publisher)}</span>` : ''}
 <span class="meta">${meta(s)}</span></span>
 <img class="chev" src="/web/chevron.svg" width="16" height="16" alt="">

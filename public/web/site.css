@@ -39,8 +39,8 @@ h1{margin:0;font-weight:600;font-size:clamp(32px,6vw,48px);line-height:1.1;lette
 .row summary{display:grid;grid-template-columns:28px 1fr 16px;gap:12px;padding:16px 0;cursor:pointer;list-style:none}
 .row summary::-webkit-details-marker{display:none}
 .rank{font:500 12px/28px "Geist Mono",ui-monospace,monospace;color:var(--text2)}
-.body{display:flex;flex-direction:column;gap:4px;min-width:0}
-.top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.body{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name num" "repo num" "meta meta";column-gap:12px;row-gap:4px;min-width:0}
+.name-wrap{grid-area:name}.num{grid-area:num}.repo{grid-area:repo}.meta{grid-area:meta}
 .name-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
 .name{font-weight:500;font-size:20px;line-height:28px;letter-spacing:-.2px;overflow-wrap:anywhere}
 .num{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
