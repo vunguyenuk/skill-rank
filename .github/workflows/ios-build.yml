@@ -110,7 +110,7 @@ jobs:
           sleep 5
           xcrun simctl io "$DEVICE" screenshot shots/saved-compare-hint-dark.png
           sleep 9
-          xcrun simctl io "$DEVICE" screenshot shots/compare-dark.png"
+          xcrun simctl io "$DEVICE" screenshot shots/compare-dark.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
