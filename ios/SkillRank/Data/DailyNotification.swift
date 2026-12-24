@@ -1,10 +1,13 @@
 import Foundation
 import UserNotifications
 
-/// Thông báo mỗi ngày vào giờ đã chọn (mặc định 8:00), sau khi bộ gom đăng bảng lúc 7:00.
-/// Thông báo đặt sẵn trong máy nên chưa biết skill đứng đầu ngày mai; chữ chỉ báo bảng đã có.
+/// Thông báo hằng ngày có nội dung (US-04, 24/12): khi bảng mới có skill vào top 10 mà hôm trước chưa có,
+/// đến giờ người dùng chọn thì gửi một thông báo nêu skill đó. Không có skill mới vào top 10 thì không gửi.
+/// Chưa có máy chủ gửi thông báo (cần tài khoản Apple Developer), nên app tự tải bảng mới (lúc mở app hoặc khi
+/// iPhone cho chạy nền) rồi đặt một thông báo một lần cho giờ đã chọn của hôm nay.
 enum DailyNotification {
     static let identifier = "skillrank.daily-board"
+    static let planKey = "dailyNotificationPlan"
     static let minutesKey = "dailyBoardMinutes"
 
     /// Giờ chọn sẵn ở bước thông báo (theo Figma), trước khi lọc theo múi giờ của máy.
@@ -89,8 +92,69 @@ enum DailyNotification {
         return granted
     }
 
-    /// Đặt lại theo giờ đang chọn, chỉ khi đã có quyền.
-    static func schedule() async {
+    /// Nội dung thông báo cho một bảng, lấy đúng số trong latest.json.
+    struct Message: Codable, Equatable {
+        let boardDate: String
+        let skillKey: String
+        let title: String
+        let body: String
+    }
+
+    /// Skill vào top 10 hôm nay mà hôm qua chưa ở top 10: chưa có trên bảng hôm qua (isNew), hoặc hạng hôm qua
+    /// (hạng hôm nay + rankChange) lớn hơn 10. Bảng đầu tiên chưa có hôm qua để so nên không có. Bỏ skill có
+    /// bên kiểm ghi "fail" như Today. Nhiều skill thì nêu skill hạng cao nhất và thêm " and N more".
+    static func message(for board: Board) -> Message? {
+        guard !board.firstDay else { return nil }
+        let entries = board.skills
+            .filter { s in
+                guard s.rank >= 1, s.rank <= 10, !s.hasFailedAudit else { return false }
+                if s.isNew { return true }
+                guard let change = s.rankChange else { return false }
+                return s.rank + change > 10
+            }
+            .sorted { $0.rank < $1.rank }
+        guard let top = entries.first else { return nil }
+        let more = entries.count - 1
+        return Message(boardDate: board.date, skillKey: top.key,
+                       title: "New in the top 10: \(top.name)" + (more > 0 ? " and \(more) more" : ""),
+                       body: "Up to #\(top.rank) today with a hot score of \(scoreText(top.score)). See why it’s rising.")
+    }
+
+    /// Điểm tối đa 3 số lẻ, bỏ số 0 thừa, giống số trên bảng trong app (8.408, 8.77).
+    static func scoreText(_ x: Double) -> String {
+        var s = String(format: "%.3f", x)
+        while s.contains(".") && (s.hasSuffix("0") || s.hasSuffix(".")) { s.removeLast() }
+        return s
+    }
+
+    /// Kế hoạch cho bảng mới nhất đã đọc: có nội dung, hoặc không gửi (message nil).
+    struct Plan: Codable { let boardDate: String; let message: Message? }
+
+    static var plan: Plan? {
+        guard let data = UserDefaults.standard.data(forKey: planKey) else { return nil }
+        return try? JSONDecoder().decode(Plan.self, from: data)
+    }
+
+    /// Gọi mỗi khi có bảng mới (mở app, chạy nền): lưu nội dung rồi đặt lại thông báo.
+    static func prepare(for board: Board, now: Date = Date()) async {
+        // Bảng cũ trong máy (đọc lúc mở app) không đè kế hoạch của bảng mới hơn đã tải khi chạy nền.
+        if let old = plan, old.boardDate > board.date { await schedule(now: now); return }
+        let p = Plan(boardDate: board.date, message: message(for: board))
+        if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data, forKey: planKey) }
+        await schedule(now: now)
+    }
+
+    /// Lúc gửi hôm nay theo giờ đã chọn, chỉ khi giờ đó chưa qua và lúc đó bảng này vẫn là bảng mới nhất.
+    static func fireDate(for boardDate: String, minute: Int, now: Date = Date(), in tz: TimeZone = .current) -> Date? {
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = tz
+        guard let at = local.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: now), at > now else { return nil }
+        let newest = dayString(at.addingTimeInterval(-Double(boardReadyMinuteVN) * 60), in: vietnam)
+        return newest == boardDate ? at : nil
+    }
+
+    /// Đặt lại theo giờ đang chọn, chỉ khi đã có quyền. Bỏ thông báo lặp lại cũ ("board is ready").
+    static func schedule(now: Date = Date()) async {
         let center = UNUserNotificationCenter.current()
         let status = await center.notificationSettings().authorizationStatus
         var allowed = status == .authorized || status == .provisional
@@ -99,15 +163,17 @@ enum DailyNotification {
         #endif
         guard allowed else { return }
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
+        guard let p = plan, let msg = p.message,
+              let at = fireDate(for: p.boardDate, minute: clamped(minutes, on: now), now: now) else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Today’s SkillRank board is ready"
-        content.body = "See which agent skills are hot in your fields today."
+        content.title = msg.title
+        content.body = msg.body
         content.sound = .default
-        let at = clamped(minutes)
-        var when = DateComponents()
-        when.hour = at / 60
-        when.minute = at % 60
-        let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: true)
+        content.userInfo = ["skillKey": msg.skillKey]
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        let when = cal.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
     }
 }

@@ -207,3 +207,61 @@ final class OverlapTests: XCTestCase {
         XCTAssertNil(Overlap.bestPair(in: items))
     }
 }
+
+final class DailyMessageTests: XCTestCase {
+    private func board(_ skills: String, firstDay: Bool = false) throws -> Board {
+        try JSONDecoder().decode(Board.self, from: Data("""
+        {"date":"2026-12-24","generatedAt":"2026-12-24T00:02:00.000Z","firstDay":\(firstDay),"skills":[\(skills)]}
+        """.utf8))
+    }
+
+    func testNewTopTenSkillIsNamedWithExactRankAndScore() throws {
+        // Số thật của bảng 24/12: domain-modeling hạng 9, 8.408, hôm qua chưa có trên bảng.
+        let b = try board("""
+        {"key":"a#frontend-design","name":"frontend-design","rank":1,"score":9.244,"rankChange":0,"isNew":false},
+        {"key":"m#domain-modeling","name":"domain-modeling","rank":9,"score":8.408,"rankChange":null,"isNew":true},
+        {"key":"m#grill-with-docs","name":"grill-with-docs","rank":10,"score":8.393,"rankChange":-1,"isNew":false},
+        {"key":"v#web-design","name":"web-design-guidelines","rank":12,"score":8.296,"rankChange":3,"isNew":false}
+        """)
+        let m = try XCTUnwrap(DailyNotification.message(for: b))
+        XCTAssertEqual(m.title, "New in the top 10: domain-modeling")
+        XCTAssertEqual(m.body, "Up to #9 today with a hot score of 8.408. See why it’s rising.")
+        XCTAssertEqual(m.skillKey, "m#domain-modeling")
+    }
+
+    func testClimbingIntoTopTenCountsAndExtraSkillsAreSummed() throws {
+        let b = try board("""
+        {"key":"x","name":"climber","rank":4,"score":8.77,"rankChange":9,"isNew":false},
+        {"key":"y","name":"newcomer","rank":7,"score":8.5,"rankChange":null,"isNew":true},
+        {"key":"z","name":"bad","rank":2,"score":9,"rankChange":null,"isNew":true,
+         "audit":{"state":"audited","results":[{"provider":"Snyk","status":"fail"}]}}
+        """)
+        let m = try XCTUnwrap(DailyNotification.message(for: b))
+        XCTAssertEqual(m.title, "New in the top 10: climber and 1 more")
+        XCTAssertEqual(m.body, "Up to #4 today with a hot score of 8.77. See why it’s rising.")
+    }
+
+    func testNothingNewOrFirstBoardSendsNothing() throws {
+        XCTAssertNil(DailyNotification.message(for: try board("""
+        {"key":"x","name":"steady","rank":3,"score":8,"rankChange":-2,"isNew":false},
+        {"key":"y","name":"outside","rank":11,"score":7,"rankChange":null,"isNew":true}
+        """)))
+        XCTAssertNil(DailyNotification.message(for: try board("""
+        {"key":"x","name":"first","rank":1,"score":8,"rankChange":null,"isNew":false}
+        """, firstDay: true)))
+    }
+
+    func testFiresOnlyLaterTodayWhileThisBoardIsNewest() throws {
+        let vn = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = vn
+        let at730 = cal.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 7, minute: 30))!
+        let fire = DailyNotification.fireDate(for: "2026-12-24", minute: 8 * 60, now: at730, in: vn)
+        XCTAssertEqual(fire, cal.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 8)))
+        // Giờ đã qua thì không gửi muộn.
+        let at830 = cal.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 8, minute: 30))!
+        XCTAssertNil(DailyNotification.fireDate(for: "2026-12-24", minute: 8 * 60, now: at830, in: vn))
+        // Bảng hôm qua không gửi vào hôm nay.
+        XCTAssertNil(DailyNotification.fireDate(for: "2026-12-23", minute: 8 * 60, now: at730, in: vn))
+    }
+}
+

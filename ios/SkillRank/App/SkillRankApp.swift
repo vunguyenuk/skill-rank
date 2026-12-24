@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct SkillRankApp: App {
@@ -8,6 +9,7 @@ struct SkillRankApp: App {
     init() {
         FontRegistrar.registerBundledFonts()
         SettingsSync.shared.start()
+        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
     }
 
     var body: some Scene {
@@ -19,6 +21,7 @@ struct SkillRankApp: App {
                 .preferredColorScheme(.dark)
                 .task { await store.refresh() }
         }
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { await BackgroundRefresh.run() }
     }
 }
 
@@ -69,6 +72,18 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await store.refresh() } }
+        }
+        // Có bảng mới: đặt thông báo hằng ngày theo bảng này và xin lượt chạy nền tiếp theo.
+        .onChange(of: store.board?.date, initial: true) { _, _ in
+            guard let board = store.board else { return }
+            Task { await DailyNotification.prepare(for: board) }
+            BackgroundRefresh.submit(after: board.generatedAt)
+        }
+        .task {
+            NotificationDelegate.shared.onOpenSkill = { key in
+                selection = .today
+                store.pendingSkillKey = key
+            }
         }
     }
 }
