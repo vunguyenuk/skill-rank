@@ -5,7 +5,7 @@ import { mergeSkills } from './merge.ts';
 import { rankSkills, type GainBasis, type Previous } from './score.ts';
 import { readPrActivity } from './sources/prs.ts';
 import type { Field } from './fields.ts';
-import { screen, type SafetyLabel, type SafetyStats } from './safety.ts';
+import { screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
 import { readSkillSizes, type SkillSize } from './sources/skillsize.ts';
 
 export interface BoardSkill {
@@ -33,6 +33,8 @@ export interface BoardSkill {
   rankChange: number | null;
   /** checked: qua đủ 3 lần kiểm của skills.sh. unchecked: chưa được kiểm đủ, app ghi rõ "chưa kiểm an toàn". */
   safety: SafetyLabel;
+  /** Kết quả từng bên kiểm của skills.sh, đúng giá trị API trả. Không có khi không hỏi được. */
+  audit?: SkillAudit;
   /** Hôm qua chưa có trên bảng (không tính ngày đầu). */
   isNew: boolean;
   /** SKILL.md thật trong kho: số chữ và số byte. Không có khi không tìm ra file. */
@@ -101,6 +103,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       discussion: s.discussion, mentions: s.mentions.slice(0, 3).map(({ source, url, title }) => ({ source, url, title })),
       mentionCount: s.mentions.length,
       sources: s.sources, score: Math.round(s.score * 1000) / 1000, rankChange: null, isNew: false, safety: s.safety,
+      ...(s.audit ? { audit: s.audit } : {}),
       ...(sizes.has(s.key) ? { size: sizes.get(s.key) } : {}),
     })),
     missing,

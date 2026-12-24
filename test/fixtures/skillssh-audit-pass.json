@@ -1,17 +1,34 @@
 {
  "id": "x",
+ "source": "x",
+ "slug": "x",
  "audits": [
   {
    "provider": "Gen Agent Trust Hub",
-   "status": "pass"
+   "slug": "agent-trust-hub",
+   "status": "pass",
+   "summary": "No risky behaviour found.",
+   "auditedAt": "2026-12-21T09:12:00.000Z",
+   "riskLevel": "NONE",
+   "categories": [
+    "NO_CODE",
+    "SAFE"
+   ]
   },
   {
    "provider": "Socket",
-   "status": "pass"
+   "slug": "socket",
+   "status": "pass",
+   "summary": "No supply chain alerts.",
+   "auditedAt": "2026-12-21T09:13:00.000Z"
   },
   {
    "provider": "Snyk",
-   "status": "pass"
+   "slug": "snyk",
+   "status": "pass",
+   "summary": "No issues.",
+   "auditedAt": "2026-12-21T09:14:00.000Z",
+   "riskLevel": "LOW"
   }
  ]
 }
