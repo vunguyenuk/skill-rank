@@ -13,7 +13,7 @@ struct SRIcon: View {
     }
 }
 
-/// "SkillRank/Section Title": ô icon 32 (nền muted, bo 8) + tiêu đề 16 và dòng phụ 13, cách 12.
+/// "SkillRank/Section Title": tiêu đề 16 và dòng phụ 13, cách 4.
 struct SectionTitle: View {
     let title: String
     var subtitle: String?
@@ -34,7 +34,6 @@ struct SectionTitle: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
-}
 }
 
 /// Khối nền subtle, viền subtle, bo 16, đệm 16 (Why it’s hot, Before you install).
