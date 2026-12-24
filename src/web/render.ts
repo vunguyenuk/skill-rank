@@ -123,7 +123,7 @@ function row(s: BoardSkill, position: number, firstDay: boolean): string {
   const fields = s.fields.map((f) => f.toLowerCase()).join(' ');
   const unchecked = s.safety !== 'checked' ? '<span class="badge badge-warn">Not safety-checked</span>' : '';
   return `<li class="row" data-f="${esc(fields)}"><details><summary>
-<span class="rank">${String(position).padStart(2, '0')}</span>
+<span class="rank" aria-hidden="true"></span><span class="sr">Rank ${position}. </span>
 <span class="body"><span class="name-wrap"><span class="name">${esc(s.name)}</span>${unchecked}</span>
 <span class="num"><span class="score">${scoreText(s.score)}</span>${change(s, firstDay)}</span>
 ${publisher ? `<span class="repo">${esc(publisher)}</span>` : ''}
