@@ -25,7 +25,7 @@ struct SRColors {
     let iconSecondary = Color(dark: 0x7F7F7F, light: 0x767676)
 
     // Viền
-    let borderSubtle = Color(dark: 0x232323, light: 0xECECEC)
+    let borderSubtle = Color(dark: 0x3D3D3D, light: 0xECECEC)  // Figma color/border/subtle, bản tối đổi thành #3D3D3D ngày 23/12
     let borderDefault = Color(dark: 0x323232, light: 0xE3E3E3)
     let borderStrong = Color(dark: 0x3A3A3A, light: 0xCFCFCF)
 

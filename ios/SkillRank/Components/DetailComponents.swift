@@ -131,7 +131,9 @@ struct SafetyChecks: View {
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
             } else {
-                ForEach(Array(audit.results.enumerated()), id: \.offset) { _, r in
+                ForEach(Array(audit.results.enumerated()), id: \.offset) { i, r in
+                    // Đường kẻ 1pt giữa các dòng (Figma 322:7009): không kẻ trên dòng đầu, không kẻ dưới dòng cuối.
+                    if i > 0 { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
                     HStack(spacing: SR.Space.s12) {
                         Text(r.provider)
                             .srFont(.bodySM)
