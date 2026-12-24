@@ -35,6 +35,7 @@ final class BoardStore {
     /// Dấu phiên bản máy chủ gửi kèm mỗi tệp, để lần sau chỉ hỏi "có bản mới chưa".
     private var meta = FetchMeta()
     private var historyTask: Task<Void, Never>?
+    private var refreshing = false
 
     struct FetchMeta: Codable {
         var boardETag: String?
@@ -91,7 +92,11 @@ final class BoardStore {
     /// Mở app hoặc quay lại app: hiện ngay bảng trong máy, chỉ hỏi máy chủ khi có thể đã có bảng mới.
     /// Kéo xuống để tải lại (force) thì luôn hỏi, nhưng vẫn là câu hỏi "có bản mới chưa".
     func refresh(force: Bool = false) async {
+        // Mở app gọi tải hai lần cùng lúc (khi mở và khi app hiện lên): chỉ hỏi máy chủ một lần.
+        guard !refreshing else { return }
         guard Self.shouldAsk(force: force, generatedAt: board?.generatedAt, isOffline: isOffline, now: Date()) else { return }
+        refreshing = true
+        defer { refreshing = false }
         if board == nil { phase = .loading }
         do {
             var request = URLRequest(url: Self.latestURL)
