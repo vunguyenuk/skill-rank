@@ -180,7 +180,7 @@ export function renderWeek(board: Board, history: History, o: PageOptions): stri
       const name = path ? `<a href="${esc(path)}">${esc(r.s.name)}</a>` : esc(r.s.name);
       const delta = r.first ? r.s.score - r.first.score : undefined;
       const deltaText = delta === undefined ? '<span class="muted">New this week</span>' : `<span class="${delta >= 0 ? 'chg-up' : 'chg-down'}">${delta >= 0 ? '+' : '−'}${Math.abs(delta).toFixed(3)}</span> since ${esc(shortDate(r.first!.day))}`;
-      return `<tr><th scope="row"><span class="wk-name">${name}</span>${r.s.repo ? `<span class="repo">${esc(r.s.repo)}</span>` : ''}</th><td>${r.boards} of ${days.length}</td><td>#${r.best}</td><td>#${r.pos}</td><td class="r"><span class="score">${scoreText(r.s.score)}</span><span class="wk-delta">${deltaText}</span></td></tr>`;
+      return `<tr><th scope="row"><span class="wk-name">${name}</span>${r.s.repo ? `<span class="repo">${esc(r.s.repo)}</span>` : ''}<span class="wk-mob">On ${r.boards} of ${days.length} boards · best #${r.best} · today #${r.pos}</span></th><td>${r.boards} of ${days.length}</td><td>#${r.best}</td><td>#${r.pos}</td><td class="r"><span class="score">${scoreText(r.s.score)}</span><span class="wk-delta">${deltaText}</span></td></tr>`;
     })
     .join('');
   const data = jsonLd({

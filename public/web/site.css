@@ -154,3 +154,5 @@ table.week .score{color:var(--text);display:block}
 .wk-delta{display:block;font-size:12px;color:var(--text3)}
 .wk-delta .chg-up{color:var(--up)}.wk-delta .chg-down{color:var(--down)}
 @media (max-width:560px){nav.top a{padding:0 10px}.board-card.pad{padding:16px}}
+.wk-mob{display:none}
+@media (max-width:600px){table.week{min-width:0}table.week thead th:nth-child(n+2):nth-child(-n+4),table.week td:nth-child(n+2):nth-child(-n+4){display:none}.wk-mob{display:block;margin-top:4px;font-size:12px;color:var(--text3)}table.week tbody th{white-space:normal}}
