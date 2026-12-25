@@ -3,7 +3,8 @@
 Bộ gom dữ liệu cho app SkillRank. Bước A2: phần đọc từng nguồn. Chạy trên Vercel (Vu chốt 21/12/2026, bỏ X).
 
 - `src/sources/`: mỗi nguồn một hàm `read…(fetcher, …) → SourceResult`. Nguồn lỗi trả `error`, không làm hỏng bảng.
-- `src/collect.ts`: `collectAll()` gọi 9 nguồn cùng lúc, trả danh sách nguồn thiếu.
+- `src/collect.ts`: `collectAll()` gọi 10 nguồn cùng lúc, trả danh sách nguồn thiếu.
+- `src/sources/aiuxplayground.ts` (thêm 25/12/2026, Vu đề nghị): đọc sitemap của aiuxplayground.com, mỗi trang skill lấy link "View source" GitHub (kho + thư mục skill) và nhóm trong thẻ title. Chỉ tải lại trang có `lastmod` mới (lưu ở Blob `cache/aiuxplayground.json`), 3 trang một lúc. Không dùng con số không nhãn trên trang. Ghép theo tên như danh sách awesome; nhóm của trang thành ngành khi từ khóa không gắn được ngành.
 - Kiểm thử: `npm test` (Node 22.18 trở lên, không cần cài thêm gói). Dữ liệu mẫu trong `test/fixtures/`.
 
 Đã thử thật: GitHub (21/12/2026, 68 kho). Chưa thử thật vì máy dựng bị chặn mạng tới các trang đó: skills.sh (cần mã Vercel OIDC), SkillsMP, Claude Skills Hub, Claude Marketplaces, Hacker News, Stack Overflow, raw.githubusercontent cho các danh sách. Hình dạng dữ liệu của skills.sh, SkillsMP và Claude Skills Hub dựng theo tài liệu của họ; kiểm lại ngay lần chạy đầu trên Vercel.

@@ -52,3 +52,18 @@ export function blobStore(api: BlobApi, read: typeof fetch = fetch): BoardStore 
     history: () => getJson<History>(HISTORY),
   };
 }
+
+/** Một tệp JSON nhỏ trong cùng kho Blob (ví dụ cache/aiuxplayground.json), để nguồn nhớ trang đã đọc giữa các ngày. */
+export function blobJson<T>(api: BlobApi, pathname: string, read: typeof fetch = fetch): { read(): Promise<T | undefined>; write(v: T): Promise<void> } {
+  return {
+    read: async () => {
+      const hit = (await api.list({ prefix: pathname })).blobs.find((b) => b.pathname === pathname);
+      if (!hit) return undefined;
+      const res = await read(`${hit.url}?v=${Date.now()}`, { cache: 'no-store' });
+      return res.ok ? ((await res.json()) as T) : undefined;
+    },
+    write: async (v) => {
+      await api.put(pathname, JSON.stringify(v), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60 });
+    },
+  };
+}
