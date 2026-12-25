@@ -25,6 +25,7 @@ enum BackgroundRefresh {
             return
         }
         await DailyNotification.prepare(for: board)
+        await SavedWatch.run(board: board, savedKeys: SavedSkills.storedKeys())
         submit(after: board.generatedAt)
     }
 }

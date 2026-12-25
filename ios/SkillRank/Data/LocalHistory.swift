@@ -152,6 +152,13 @@ final class SavedSkills {
 
     var keys: [String] { items.map(\.key) }
 
+    /// Khóa skill đã lưu, đọc thẳng từ máy (dùng khi chạy nền, lúc chưa có giao diện).
+    nonisolated static func storedKeys() -> [String] {
+        guard let data = UserDefaults.standard.data(forKey: "savedSkills.v2"),
+              let saved = try? JSONDecoder().decode([SavedSkill].self, from: data) else { return [] }
+        return saved.map(\.key)
+    }
+
     func contains(_ key: String) -> Bool { items.contains { $0.key == key } }
 
     func toggle(_ skill: BoardSkill) {

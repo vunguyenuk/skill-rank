@@ -29,6 +29,7 @@ struct SkillRankApp: App {
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(BoardStore.self) private var store
+    @Environment(SavedSkills.self) private var saved
     @State private var selection: AppTab =
         ProcessInfo.processInfo.arguments.contains("-ci-saved-compare") ? .saved : .today
     @AppStorage("onboarded") private var onboarded = false
@@ -43,7 +44,15 @@ struct RootView: View {
     }
 
     var body: some View {
-        if onboarded || skipsOnboarding {
+        if ProcessInfo.processInfo.arguments.contains("-ci-share-card") {
+            // Chỉ cho máy kiểm: hiện ảnh chia sẻ của skill đầu bảng để chụp lại.
+            ZStack {
+                Color.black.ignoresSafeArea()
+                if let board = store.board, let first = board.skills.first(where: { !$0.hasFailedAudit }) {
+                    ShareCard(skill: first, boardDate: board.date)
+                }
+            }
+        } else if onboarded || skipsOnboarding {
             tabs
         } else {
             OnboardingView()
@@ -76,7 +85,12 @@ struct RootView: View {
         // Có bảng mới: đặt thông báo hằng ngày theo bảng này và xin lượt chạy nền tiếp theo.
         .onChange(of: store.board?.date, initial: true) { _, _ in
             guard let board = store.board else { return }
-            Task { await DailyNotification.prepare(for: board) }
+            let keys = saved.keys
+            Task {
+                await DailyNotification.prepare(for: board)
+                // Skill đã lưu: báo khi một bên kiểm an toàn đổi sang warn hoặc fail.
+                await SavedWatch.run(board: board, savedKeys: keys)
+            }
             BackgroundRefresh.submit(after: board.generatedAt)
         }
         .task {

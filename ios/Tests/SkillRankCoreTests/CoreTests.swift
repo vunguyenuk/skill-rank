@@ -265,3 +265,37 @@ final class DailyMessageTests: XCTestCase {
     }
 }
 
+
+final class SavedWatchTests: XCTestCase {
+    private func board(_ date: String, _ results: String) throws -> Board {
+        try JSONDecoder().decode(Board.self, from: Data("""
+        {"date":"\(date)","skills":[{"key":"a#skill","name":"my-skill","rank":3,"score":8.1,
+         "audit":{"state":"audited","results":[\(results)]}}]}
+        """.utf8))
+    }
+
+    func testFirstSightIsRememberedNotAlerted() throws {
+        let b = try board("2026-12-25", #"{"provider":"Snyk","status":"warn"}"#)
+        let r = SavedWatch.check(board: b, savedKeys: ["a#skill"], seen: [:])
+        XCTAssertTrue(r.alerts.isEmpty)
+        XCTAssertEqual(r.seen["a#skill"], ["Snyk": "warn"])
+    }
+
+    func testPassToFailAlertsWithExactProvider() throws {
+        let b = try board("2026-12-26", #"{"provider":"Snyk","status":"warn"},{"provider":"Socket","status":"fail"},{"provider":"Runlayer","status":"pass"}"#)
+        let seen: SavedWatch.Seen = ["a#skill": ["Snyk": "pass", "Socket": "pass", "Runlayer": "pass"]]
+        let r = SavedWatch.check(board: b, savedKeys: ["a#skill"], seen: seen)
+        let a = try XCTUnwrap(r.alerts.first)
+        XCTAssertEqual(a.title, "Safety check changed: my-skill")
+        XCTAssertEqual(a.body, "Socket (and 1 more) now says Fail on skills.sh. Check the details before you use it.")
+        XCTAssertEqual(a.skillKey, "a#skill")
+    }
+
+    func testSameWarnAgainAndUnsavedSkillsStayQuiet() throws {
+        let b = try board("2026-12-26", #"{"provider":"Snyk","status":"warn"}"#)
+        XCTAssertTrue(SavedWatch.check(board: b, savedKeys: ["a#skill"], seen: ["a#skill": ["Snyk": "warn"]]).alerts.isEmpty)
+        let r = SavedWatch.check(board: b, savedKeys: [], seen: ["a#skill": ["Snyk": "pass"]])
+        XCTAssertTrue(r.alerts.isEmpty)
+        XCTAssertTrue(r.seen.isEmpty)
+    }
+}

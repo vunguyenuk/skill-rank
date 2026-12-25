@@ -8,6 +8,8 @@ struct SettingsView: View {
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     /// Giờ nhận bảng, tính bằng phút từ 0:00 giờ máy. Mặc định 8:00 như Figma.
     @AppStorage("dailyBoardMinutes") private var dailyBoardMinutes = 8 * 60
+    /// Báo khi skill đã lưu có kết quả kiểm an toàn mới là warn hoặc fail (SavedWatch).
+    @AppStorage(SavedWatch.enabledKey) private var savedWatchOn = true
     @State private var notificationsOn: Bool?
     @State private var pickingTime = false
 
@@ -36,9 +38,10 @@ struct SettingsView: View {
                     .padding(.trailing, SR.Space.s12)
                 }
 
-                section("NOTIFICATIONS", footnote: "Turning notifications off happens in iPhone Settings.") {
+                section("NOTIFICATIONS", footnote: "Safety alerts tell you when a skills.sh check on a saved skill changes to Warn or Fail. Turning notifications off happens in iPhone Settings.") {
                     VStack(spacing: 0) {
                         SettingsRow(label: "Daily board at", value: timeText) { pickingTime = true }
+                        SettingsToggleRow(label: "Safety alerts for saved skills", isOn: $savedWatchOn)
                         SettingsRow(label: "Notifications", value: notificationText, showsDivider: false) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                                 UIApplication.shared.open(url)
@@ -173,6 +176,29 @@ struct SettingsRow: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Dòng có công tắc, cùng khổ với Settings Row (cao 52, viền dưới thụt 16).
+struct SettingsToggleRow: View {
+    let label: String
+    @Binding var isOn: Bool
+    var showsDivider = true
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            Text(label)
+                .srFont(.bodyLG)
+                .foregroundStyle(Color.sr.textPrimary)
+        }
+        .tint(Color.sr.accentEmber)
+        .padding(.leading, SR.Space.s16)
+        .padding(.trailing, SR.Space.s12)
+        .frame(minHeight: 52)
+        .overlay(alignment: .bottom) {
+            if showsDivider { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1).padding(.leading, SR.Space.s16) }
+        }
+        .sensoryFeedback(.selection, trigger: isOn)
     }
 }
 

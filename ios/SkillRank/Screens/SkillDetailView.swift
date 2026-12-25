@@ -12,6 +12,7 @@ struct SkillDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var copied: Prompt?
     @State private var toast: String?
+    @State private var shareImage: Image?
 
     enum Prompt { case install, remove }
 
@@ -63,6 +64,7 @@ struct SkillDetailView: View {
         .background(Color.sr.bgRaised)
         // Lịch sử 30 ngày chỉ tải khi có người mở trang chi tiết, mỗi ngày một lần.
         .task { await store.loadHistoryIfNeeded() }
+        .task(id: board.date) { shareImage = ShareCard.image(skill: skill, boardDate: board.date) }
     }
 
     // MARK: - Phần trên cùng
@@ -73,6 +75,18 @@ struct SkillDetailView: View {
             Capsule().fill(Color.sr.borderStrong).frame(width: 36, height: 5).padding(.top, 6)
                 .accessibilityHidden(true)
             HStack {
+                // Ảnh chia sẻ dựng sẵn khi mở trang (ShareCard), gửi qua bảng chia sẻ của iPhone.
+                if let shareImage {
+                    ShareLink(item: shareImage,
+                              preview: SharePreview("\(skill.name) on SkillRank", image: shareImage)) {
+                        Text("Share")
+                            .srFont(.labelMD)
+                            .foregroundStyle(Color.sr.textPrimary)
+                            .padding(.horizontal, SR.Space.s20)
+                            .frame(minHeight: SR.Size.controlLg)
+                    }
+                    .accessibilityHint("Shares an image with \(skill.name)’s hot score and rank")
+                }
                 Spacer()
                 Button("Done") { dismiss() }
                     .srFont(.labelMD)

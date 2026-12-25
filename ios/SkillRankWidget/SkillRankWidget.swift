@@ -10,7 +10,10 @@ import UIKit
 
 @main
 struct SkillRankWidgetBundle: WidgetBundle {
-    var body: some Widget { TopSkillsWidget() }
+    var body: some Widget {
+        TopSkillsWidget()
+        LockScreenTopWidget()
+    }
 }
 
 struct TopSkillsWidget: Widget {
@@ -328,4 +331,83 @@ struct TopSkillsView: View {
 
     /// Luôn 3 số lẻ, đúng số trong latest.json (8.770).
     static func score(_ v: Double) -> String { String(format: "%.3f", v) }
+}
+
+
+// MARK: - Màn khóa
+
+/// Widget màn khóa (Vu 25/12): bản chữ nhật là skill số 1 với điểm, rồi số 2; bản một dòng là skill số 1 và điểm.
+/// Cùng nguồn dữ liệu với widget màn chính. Chữ hệ thống để iPhone tô theo kiểu màn khóa.
+struct LockScreenTopWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "TopSkillLock", provider: TopSkillsProvider()) { entry in
+            LockScreenTopView(entry: entry)
+                .containerBackground(for: .widget) { Color.clear }
+        }
+        .configurationDisplayName("Top skill today")
+        .description("The #1 skill on today’s SkillRank board and its hot score.")
+        .supportedFamilies([.accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct LockScreenTopView: View {
+    let entry: TopSkillsEntry
+    @Environment(\.widgetFamily) private var family
+
+    private var top: [WidgetBoard.Item] { entry.board?.top3 ?? [] }
+
+    var body: some View {
+        Group {
+            if family == .accessoryInline {
+                inline
+            } else {
+                rectangular
+            }
+        }
+        .widgetURL(top.first.map { TopSkillsView.link($0.key) } ?? URL(string: "skillrank://today"))
+    }
+
+    @ViewBuilder
+    private var inline: some View {
+        if let first = top.first {
+            Text("#1 \(first.name) · \(first.score.map(TopSkillsView.score) ?? "—")")
+        } else {
+            Text("SkillRank: open to load the board")
+        }
+    }
+
+    @ViewBuilder
+    private var rectangular: some View {
+        if entry.isPlaceholder {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("skill-name").font(.headline)
+                Text("0.000").font(.body)
+                Text("#2 skill-name").font(.caption)
+            }
+            .redacted(reason: .placeholder)
+        } else if let first = top.first {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(first.name)
+                    .font(.headline)
+                    .widgetAccentable()
+                    .lineLimit(1)
+                Text("#1 · \(first.score.map(TopSkillsView.score) ?? "—")")
+                    .font(.body)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                if top.count > 1 {
+                    let second = top[1]
+                    Text("#2 \(second.name) · \(second.score.map(TopSkillsView.score) ?? "—")")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        } else {
+            Text("Open SkillRank to load today’s board.")
+                .font(.caption)
+        }
+    }
 }
