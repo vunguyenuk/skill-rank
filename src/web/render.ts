@@ -15,6 +15,7 @@ const SOURCE_NAME: Record<string, string> = {
   skillsmp: 'SkillsMP',
   'claude-skills-hub': 'Skills Hub',
   'claude-marketplaces': 'Marketplaces',
+  aiuxplayground: 'AI UX Playground',
 };
 const SOURCE_ORDER = Object.keys(SOURCE_NAME);
 const AUDIT_NAME: Record<string, string> = { pass: 'Pass', warn: 'Warn', fail: 'Fail' };
