@@ -116,6 +116,11 @@ jobs:
           xcrun simctl io "$DEVICE" screenshot shots/saved-compare-hint-dark.png
           sleep 9
           xcrun simctl io "$DEVICE" screenshot shots/compare-dark.png
+          # Cùng màn Compare, mở ở cuối để thấy thẻ cột điểm theo ngày.
+          xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
+          xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-compare -ci-compare-bottom
+          sleep 14
+          xcrun simctl io "$DEVICE" screenshot shots/compare-bottom-dark.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

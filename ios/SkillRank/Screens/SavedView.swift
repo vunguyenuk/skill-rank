@@ -121,14 +121,18 @@ struct SavedView: View {
     /// Chỉ bản dựng thử trên máy Mac của GitHub: lưu sẵn hai skill trên bảng có nhiều từ chung nhất,
     /// để chụp được gợi ý "Compare the Two" và màn Compare với số thật của bảng hôm nay.
     private func seedForCI() {
-        guard ProcessInfo.processInfo.arguments.contains("-ci-saved-compare"), saved.items.isEmpty,
+        guard ProcessInfo.processInfo.arguments.contains("-ci-saved-compare"), !comparing,
               let board = store.board else { return }
-        let asSaved = board.skills.map { SavedSkill(key: $0.key, name: $0.name, publisher: $0.publisher,
-                                                    summary: $0.description, savedAt: Date(), fields: $0.fields) }
-        guard let pair = Overlap.bestPair(in: asSaved) else { return }
-        for key in [pair.1.key, pair.0.key] {
-            if let skill = board.skills.first(where: { $0.key == key }) { saved.add(skill) }
+        if saved.items.isEmpty {
+            let asSaved = board.skills.map { SavedSkill(key: $0.key, name: $0.name, publisher: $0.publisher,
+                                                        summary: $0.description, savedAt: Date(), fields: $0.fields) }
+            guard let pair = Overlap.bestPair(in: asSaved) else { return }
+            for key in [pair.1.key, pair.0.key] {
+                if let skill = board.skills.first(where: { $0.key == key }) { saved.add(skill) }
+            }
         }
+        // Lần mở sau (đã lưu sẵn từ lần trước) vẫn mở màn Compare để chụp phần dưới.
+        guard overlap != nil else { return }
         Task {
             try? await Task.sleep(for: .seconds(6))
             comparing = true

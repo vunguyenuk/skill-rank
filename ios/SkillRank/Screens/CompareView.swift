@@ -35,6 +35,8 @@ struct CompareView: View {
             .padding(.top, SR.Space.s8)
             .padding(.bottom, SR.Space.s20)
         }
+        // Chỉ dùng cho ảnh chụp trên máy kiểm: mở sẵn ở cuối màn để thấy thẻ cột điểm.
+        .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-ci-compare-bottom") ? .bottom : .top)
         .background(Color.sr.bgCanvas)
         .toolbar(.hidden, for: .navigationBar)
         .task { await store.loadHistoryIfNeeded() }
