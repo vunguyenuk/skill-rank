@@ -14,9 +14,6 @@
     },
     "api/seo.ts": {
       "maxDuration": 10
-    },
-    "api/probe.ts": {
-      "maxDuration": 10
     }
   },
   "schedules": {

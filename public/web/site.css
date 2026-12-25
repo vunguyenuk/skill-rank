@@ -132,7 +132,7 @@ table.mini,table.week{width:100%;border-collapse:collapse;font-size:14px;font-va
 table.mini th,table.week thead th{text-align:left;font-weight:400;color:var(--text3);font-size:12px;padding:0 0 8px;border-bottom:1px solid var(--line)}
 table.mini td{padding:8px 0;border-bottom:1px solid var(--line)}
 table.mini tr:last-child td{border-bottom:0}
-.r{text-align:right}
+.r,table th.r,table td.r{text-align:right}
 .board-card.pad .links{margin-top:20px}
 .links a.primary{background:var(--chip-on);color:var(--chip-on-text);border-color:var(--chip-on)}
 .side{display:flex;flex-direction:column;gap:24px;min-width:0}
