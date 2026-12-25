@@ -101,7 +101,7 @@ test('SkillsMP, Claude Skills Hub, Claude Marketplaces', async () => {
 test('collectAll: nguồn lỗi nằm trong "missing", các nguồn khác vẫn có kết quả', async () => {
   const f = fakeFetch({ 'hn.algolia.com': 'hn.json', 'api.github.com/search': 'github-search.json', 'claudeskills.info': 503 });
   const r = await collectAll(f, { now: new Date('2026-12-21T00:00:00Z'), githubToken: 'gh' });
-  assert.equal(r.results.length, 9);
+  assert.equal(r.results.length, 10);
   const missing = r.missing.map((m) => m.source).sort();
   assert.ok(missing.includes('skills.sh'));
   assert.ok(missing.includes('claude-skills-hub'));

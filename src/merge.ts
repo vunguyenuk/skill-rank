@@ -3,6 +3,7 @@
 // Nguồn chỉ biết cả kho (GitHub, Claude Marketplaces) được ghép vào skill khi kho đó chỉ có một skill.
 // Kho chứa nhiều skill (ví dụ anthropics/skills) thì mỗi skill một dòng, số sao của kho không cộng vào mức tăng.
 import type { Mention, RawSkill, SourceId, SourceResult } from './types.ts';
+import type { Field } from './fields.ts';
 
 export interface MergedSkill {
   key: string;
@@ -27,6 +28,8 @@ export interface MergedSkill {
   burst: boolean;
   cluster: boolean;
   webSource: boolean;
+  /** Ngành do các nguồn ghi (gộp lại), dùng khi từ khóa không gắn được ngành. */
+  sourceFields: Field[];
   mentions: Mention[];
 }
 
@@ -34,11 +37,11 @@ export interface MergedSkill {
 const REPO_LEVEL = new Set<SourceId>(['github', 'claude-marketplaces']);
 /** Danh sách awesome và trang danh mục: tên do người khác đặt, chỉ ghép khi trùng tên skill, nếu không thì coi như nói về cả kho
  *  (kho chỉ có một skill thì vẫn ghép vào skill đó). */
-const SOFT = new Set<SourceId>(['awesome-list', 'skillsmp', 'claude-skills-hub']);
+const SOFT = new Set<SourceId>(['awesome-list', 'skillsmp', 'claude-skills-hub', 'aiuxplayground']);
 /** Thứ tự ưu tiên khi lấy tên, mô tả, số sao. */
-const NAME_ORDER: SourceId[] = ['skills.sh', 'anthropic', 'skillsmp', 'claude-skills-hub', 'awesome-list', 'github', 'claude-marketplaces'];
+const NAME_ORDER: SourceId[] = ['skills.sh', 'anthropic', 'skillsmp', 'claude-skills-hub', 'awesome-list', 'aiuxplayground', 'github', 'claude-marketplaces'];
 /** Cả kho (không biết từng skill): tên GitHub đặt cho kho đáng tin hơn tên người viết danh sách đặt. */
-const REPO_NAME_ORDER: SourceId[] = ['github', 'claude-marketplaces', 'skillsmp', 'claude-skills-hub', 'awesome-list'];
+const REPO_NAME_ORDER: SourceId[] = ['github', 'claude-marketplaces', 'skillsmp', 'claude-skills-hub', 'awesome-list', 'aiuxplayground'];
 const STAR_ORDER: SourceId[] = ['github', 'skillsmp', 'claude-skills-hub'];
 
 export function slugOf(name: string): string {
@@ -78,6 +81,7 @@ function build(slug: string, repo: string | undefined, entries: RawSkill[], repo
     burst: entries.some((e) => e.burst),
     cluster: entries.some((e) => e.cluster),
     webSource: entries.length > 0 && entries.every((e) => e.webSource),
+    sourceFields: [...new Set(all.flatMap((e) => e.fields ?? []))],
     mentions: [],
   };
 }

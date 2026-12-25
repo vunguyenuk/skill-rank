@@ -1,6 +1,8 @@
 export type SourceId =
   | 'skills.sh' | 'github' | 'awesome-list' | 'anthropic' | 'hackernews'
-  | 'stackoverflow' | 'skillsmp' | 'claude-skills-hub' | 'claude-marketplaces';
+  | 'stackoverflow' | 'skillsmp' | 'claude-skills-hub' | 'claude-marketplaces' | 'aiuxplayground';
+
+import type { Field } from './fields.ts';
 
 export interface Metrics {
   /** Tổng lượt cài (skills.sh, bảng All Time). Mức tăng 24 giờ = tổng hôm nay trừ tổng trong bảng hôm qua. */
@@ -28,6 +30,8 @@ export interface RawSkill {
   cluster?: boolean;
   /** skills.sh: nguồn là một tên miền web (ví dụ trang surge.sh), không phải kho GitHub. */
   webSource?: boolean;
+  /** Ngành do chính nguồn ghi (AI UX Playground: nhóm của trang). Chỉ dùng khi tên và mô tả không gắn được ngành nào. */
+  fields?: Field[];
   metrics: Metrics;
 }
 

@@ -40,10 +40,16 @@ export function scoreSkill(s: MergedSkill, prev?: Previous[string], pr?: PrActiv
 
 export type Ranked = MergedSkill & Scored & { fields: Field[] };
 
+/** Ngành theo từ khóa trong tên và mô tả; không có thì lấy ngành do nguồn ghi (ví dụ nhóm trên AI UX Playground). */
+function fieldsOf(s: MergedSkill): Field[] {
+  const own = tagFields(s.name, s.description);
+  return own.length ? own : (s.sourceFields ?? []);
+}
+
 export function rankSkills(skills: MergedSkill[], o: { previous?: Previous; previousDays?: number; today?: string; prActivity?: Map<string, PrActivity> } = {}): Ranked[] {
   return skills
     .map((s) => ({ ...s, ...scoreSkill(s, lookup(o.previous, s), s.repo ? o.prActivity?.get(s.repo) : undefined, { today: o.today, days: o.previousDays }),
-      fields: tagFields(s.name, s.description) }))
+      fields: fieldsOf(s) }))
     .sort((a, b) => b.score - a.score || b.gain - a.gain || (b.stars ?? -1) - (a.stars ?? -1) || a.name.localeCompare(b.name));
 }
 
