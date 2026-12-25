@@ -121,6 +121,11 @@ jobs:
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-compare -ci-compare-bottom
           sleep 14
           xcrun simctl io "$DEVICE" screenshot shots/compare-bottom-dark.png
+          # In bản thu nhỏ của hai ảnh Compare vào log (dạng base64) để đọc được khi không tải được artifact.
+          for f in compare-dark compare-bottom-dark; do
+            sips -Z 900 -s format jpeg -s formatOptions 70 "shots/$f.png" --out "/tmp/$f.jpg" >/dev/null
+            echo "=====BEGIN $f====="; base64 -i "/tmp/$f.jpg" | tr -d '\n'; echo; echo "=====END $f====="
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
