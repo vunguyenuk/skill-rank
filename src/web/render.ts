@@ -263,7 +263,7 @@ ${itemList(all, o, board.date)}
 <form class="search" role="search" method="get" action="/">
 <label class="sr" for="q">Search skills</label>
 <img class="glass" src="/web/search.svg" width="18" height="18" alt="">
-<input id="q" name="q" type="search" value="${esc(q)}" placeholder="Search by skill, author or topic" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="search">
+<input id="q" name="q" type="search" value="${esc(q)}" placeholder="Search skills or authors" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="search">
 ${field ? `<input type="hidden" name="field" value="${esc(field)}">` : ''}<button type="submit">Search</button>
 </form>
 <nav class="chips" aria-label="Filter by field">${chips}</nav>

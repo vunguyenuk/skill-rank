@@ -31,8 +31,7 @@ h1{margin:0;font-weight:600;font-size:clamp(28px,4.4vw,40px);line-height:1.1;let
 .board-card{background:var(--raised);border:1px solid var(--line);border-radius:20px;padding:16px 20px 4px;min-width:0}
 @media (prefers-color-scheme:light){.board-card{box-shadow:0 1px 2px rgba(10,10,10,.04),0 8px 24px rgba(10,10,10,.06)}}
 .tools{display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
-@media (min-width:900px){.tools{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}}
-.search{position:relative;display:flex;gap:8px;flex:1 1 320px;max-width:460px}
+.search{position:relative;display:flex;gap:8px;max-width:520px}
 .glass{position:absolute;left:12px;top:11px;filter:var(--icon-filter);opacity:.55;pointer-events:none}
 .search input{flex:1;min-width:0;height:40px;padding:0 12px 0 38px;border:1px solid var(--line2);border-radius:12px;background:var(--canvas);color:var(--text);font:inherit;font-size:15px}
 .search input::placeholder{color:var(--text3)}
@@ -72,9 +71,9 @@ details[open] .chev{transform:rotate(90deg)}
 @media (prefers-reduced-motion:reduce){.chev{transition:none}}
 .thead{display:none}
 @media (min-width:900px){
-.thead{display:grid;grid-template-columns:32px minmax(0,1fr) 128px 200px 104px 16px;column-gap:16px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--text3);font-size:12px;line-height:16px}
+.thead{display:grid;grid-template-columns:32px minmax(0,1fr) 116px 184px 104px 16px;column-gap:16px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--text3);font-size:12px;line-height:16px}
 .thead .r{text-align:right}
-.row summary{grid-template-columns:32px minmax(0,1fr) 128px 200px 104px 16px;grid-template-areas:"rank who fld src num chev";column-gap:16px;padding:10px 0}
+.row summary{grid-template-columns:32px minmax(0,1fr) 116px 184px 104px 16px;grid-template-areas:"rank who fld src num chev";column-gap:16px;padding:10px 0}
 .rank,.num{align-self:center}
 .who{flex-direction:row;align-items:baseline;gap:10px}
 .name-wrap{flex:none;max-width:70%}
