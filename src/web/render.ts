@@ -5,7 +5,7 @@ import type { Board, BoardSkill } from '../board.ts';
 
 export const FIELDS = ['Design', 'Engineering', 'Product', 'Data', 'Writing'] as const;
 
-const SOURCE_NAME: Record<string, string> = {
+export const SOURCE_NAME: Record<string, string> = {
   'skills.sh': 'skills.sh',
   github: 'GitHub',
   anthropic: 'Anthropic',
@@ -17,8 +17,8 @@ const SOURCE_NAME: Record<string, string> = {
   'claude-marketplaces': 'Marketplaces',
   aiuxplayground: 'AI UX Playground',
 };
-const SOURCE_ORDER = Object.keys(SOURCE_NAME);
-const AUDIT_NAME: Record<string, string> = { pass: 'Pass', warn: 'Warn', fail: 'Fail' };
+export const SOURCE_ORDER = Object.keys(SOURCE_NAME);
+export const AUDIT_NAME: Record<string, string> = { pass: 'Pass', warn: 'Warn', fail: 'Fail' };
 
 /** Thoát ký tự cho cả nội dung lẫn giá trị thuộc tính. */
 export function esc(value: unknown): string {
@@ -46,19 +46,19 @@ export function scoreText(x: number): string {
   return x.toFixed(3);
 }
 
-const grouped = (n: number) => n.toLocaleString('en-US');
+export const grouped = (n: number) => n.toLocaleString('en-US');
 
 export function hasFailedAudit(s: BoardSkill): boolean {
   return s.audit?.results.some((r) => String(r.status).toLowerCase() === 'fail') ?? false;
 }
 
-function boardDateLabel(date: string): string {
+export function boardDateLabel(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return esc(date);
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
-function change(s: BoardSkill, firstDay: boolean): string {
+export function change(s: BoardSkill, firstDay: boolean): string {
   if (firstDay) return '';
   if (s.isNew || s.rankChange == null) return '<span class="chg chg-new">New</span>';
   if (s.rankChange > 0) return `<span class="chg chg-up"><span aria-hidden="true">▲ </span><span class="sr">Up </span>${s.rankChange}</span>`;
@@ -67,7 +67,7 @@ function change(s: BoardSkill, firstDay: boolean): string {
   return '';
 }
 
-function stat(value: string | undefined, label: string): string {
+export function stat(value: string | undefined, label: string): string {
   return `<div class="stat"><dt>${esc(label)}</dt><dd>${value === undefined ? '<span class="muted">—</span>' : esc(value)}</dd></div>`;
 }
 
@@ -96,7 +96,8 @@ function details(s: BoardSkill): string {
   const link = safeUrl(s.url);
   const repoLink = s.repo && /^[\w.-]+\/[\w.-]+$/.test(s.repo) ? `https://github.com/${s.repo}` : undefined;
   const links = [
-    link ? `<a href="${esc(link)}" rel="noopener noreferrer nofollow" target="_blank">Skill page</a>` : '',
+    skillPath(s) ? `<a class="primary" href="${esc(skillPath(s)!)}">Open full page</a>` : '',
+    link ? `<a href="${esc(link)}" rel="noopener noreferrer nofollow" target="_blank">skills.sh page</a>` : '',
     repoLink && repoLink !== link ? `<a href="${esc(repoLink)}" rel="noopener noreferrer nofollow" target="_blank">GitHub repo</a>` : '',
   ].filter(Boolean).join('');
   return `<div class="more">${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}<dl class="stats">${stats}</dl>${audit}${links ? `<div class="links">${links}</div>` : ''}</div>`;
@@ -104,7 +105,7 @@ function details(s: BoardSkill): string {
 
 const fieldOf = (s: BoardSkill) => s.fields.find((f) => (FIELDS as readonly string[]).includes(f));
 
-function fieldCell(s: BoardSkill): string {
+export function fieldCell(s: BoardSkill): string {
   const f = fieldOf(s);
   return f ? `<span class="field"><span class="dot dot-${esc(f.toLowerCase())}"></span>${esc(f)}</span>` : '';
 }
@@ -169,24 +170,98 @@ function href(q: string, field?: string): string {
   return qs ? `/?${qs}` : '/';
 }
 
+export interface ShellOptions {
+  title: string;
+  description: string;
+  /** Đường dẫn trang trên tên miền chạy thật, bắt đầu bằng /. */
+  path: string;
+  origin: string;
+  version?: string;
+  indexable: boolean;
+  /** Các khối dữ liệu cho máy tìm kiếm (đã thoát ký tự bằng jsonLd). */
+  data?: string[];
+  body: string;
+}
+
+/** Khung chung của mọi trang: thẻ head, SEO, thanh trên và chân trang. */
+export function shell(o: ShellOptions): string {
+  const og = `${o.origin}/web/og.png`;
+  const url = `${o.origin}${o.path}`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(o.title)}</title>
+<meta name="description" content="${esc(o.description)}">
+${o.indexable ? '' : '<meta name="robots" content="noindex, follow">\n'}<link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SkillRank">
+<meta property="og:title" content="${esc(o.title)}">
+<meta property="og:description" content="${esc(o.description)}">
+<meta property="og:url" content="${esc(url)}">
+<meta property="og:image" content="${esc(og)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SkillRank, today’s hot AI agent skills">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(o.title)}">
+<meta name="twitter:description" content="${esc(o.description)}">
+<meta name="twitter:image" content="${esc(og)}">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="/web/icon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="/web/apple-touch-icon.png">
+<link rel="preload" href="/web/fonts/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/web/site.css${o.version ? `?v=${esc(o.version)}` : ''}">
+${(o.data ?? []).join('\n')}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site">
+<div class="wrap bar"><a class="brand" href="/"><img src="/web/mark.png" width="28" height="28" alt="">SkillRank</a><nav class="top" aria-label="Pages"><a href="/"${o.path === '/' ? ' aria-current="page"' : ''}>Today</a><a href="/week"${o.path === '/week' ? ' aria-current="page"' : ''}>This week</a></nav></div>
+</header>
+<main class="wrap" id="main">
+${o.body}
+</main>
+<footer class="site"><div class="wrap foot"><span>© SkillRank · Updated daily at 00:00 UTC</span><nav><a href="/privacy">Privacy</a><a href="/support">Support</a></nav></div></footer>
+</body>
+</html>`;
+}
+
+/** JSON-LD an toàn: không thể thoát khỏi thẻ script, và trình duyệt chỉ coi đây là dữ liệu. */
+export function jsonLd(data: unknown): string {
+  const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  return `<script type="application/ld+json">${json}</script>`;
+}
+
+/** Đường dẫn trang riêng của một skill: /skill/{chủ}/{kho}/{tên}. Không có khi khóa không hợp lệ. */
+export function skillPath(s: BoardSkill): string | undefined {
+  const [repo, slugRaw] = s.key.split('#');
+  const parts = (repo ?? '').split('/');
+  const slug = !slugRaw || slugRaw === '*' ? s.name : slugRaw;
+  const seg = /^[A-Za-z0-9._-]+$/;
+  const ok = (x: string) => seg.test(x) && !/^\.+$/.test(x);
+  if (parts.length !== 2 || !parts.every(ok) || !ok(slug)) return undefined;
+  return `/skill/${parts[0]}/${parts[1]}/${slug}`;
+}
+
 /** Dữ liệu có cấu trúc cho máy tìm kiếm. Không chạy được: trình duyệt coi đây là dữ liệu, CSP vẫn chặn mọi script. */
 function itemList(skills: BoardSkill[], o: RenderOptions, date: string): string {
-  const data = {
+  return jsonLd({
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: `Hot AI agent skills for ${date}`,
     url: `${o.origin}/`,
     numberOfItems: skills.length,
     itemListOrder: 'https://schema.org/ItemListOrderDescending',
-    itemListElement: skills.slice(0, 50).map((s, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      name: s.name,
-      ...(safeUrl(s.url) ? { url: safeUrl(s.url) } : {}),
-    })),
-  };
-  const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-  return `<script type="application/ld+json">${json}</script>`;
+    itemListElement: skills.slice(0, 50).map((s, i) => {
+      const path = skillPath(s);
+      return { '@type': 'ListItem', position: i + 1, name: s.name, ...(path ? { url: `${o.origin}${path}` } : {}) };
+    }),
+  });
 }
 
 const TITLE = 'SkillRank · Today’s hot AI agent skills';
@@ -214,45 +289,15 @@ export function renderBoard(board: Board, o: RenderOptions): string {
     : '';
   const summary = board.firstDay ? `First board today · ${all.length} skills` : `${all.length} skills · ranked by hot score`;
   const indexable = o.indexable !== false && !filtered;
-  const og = `${o.origin}/web/og.png`;
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${q || fieldName ? `${esc(q ? `“${q}”` : fieldName!)} · ` : ''}${TITLE}</title>
-<meta name="description" content="${esc(DESCRIPTION)}">
-${indexable ? '' : '<meta name="robots" content="noindex, follow">\n'}<link rel="canonical" href="${esc(o.origin)}/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="SkillRank">
-<meta property="og:title" content="${esc(TITLE)}">
-<meta property="og:description" content="${esc(DESCRIPTION)}">
-<meta property="og:url" content="${esc(o.origin)}/">
-<meta property="og:image" content="${esc(og)}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="SkillRank, today’s hot AI agent skills">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${esc(TITLE)}">
-<meta name="twitter:description" content="${esc(DESCRIPTION)}">
-<meta name="twitter:image" content="${esc(og)}">
-<meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="referrer" content="strict-origin-when-cross-origin">
-<link rel="icon" href="/web/icon-64.png" type="image/png">
-<link rel="apple-touch-icon" href="/web/apple-touch-icon.png">
-<link rel="preload" href="/web/fonts/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/web/site.css${o.version ? `?v=${esc(o.version)}` : ''}">
-${itemList(all, o, board.date)}
-</head>
-<body>
-<a class="skip" href="#board">Skip to the list</a>
-<header class="site">
-<div class="wrap bar"><a class="brand" href="/"><img src="/web/mark.png" width="28" height="28" alt="">SkillRank</a><span class="when">Updated daily at 00:00 UTC</span></div>
-</header>
-<main class="wrap">
-<section class="hero">
+  return shell({
+    title: `${q || fieldName ? `${q ? `“${q}”` : fieldName!} · ` : ''}${TITLE}`,
+    description: DESCRIPTION,
+    path: '/',
+    origin: o.origin,
+    version: o.version,
+    indexable,
+    data: [itemList(all, o, board.date)],
+    body: `<section class="hero">
 <h1>Today’s hot agent skills</h1>
 <p class="lede">${esc(boardDateLabel(board.date))} · ${esc(summary)}</p>
 </section>
@@ -282,9 +327,6 @@ ${shown.length ? `<ol id="board" class="board">${shown.map(({ s, pos }) => row(s
 </ul>
 <p class="muted">Skills that fail a skills.sh safety check are left off the list.</p>
 </aside>
-</div>
-</main>
-<footer class="site"><div class="wrap foot"><span>© SkillRank</span><nav><a href="/privacy">Privacy</a><a href="/support">Support</a></nav></div></footer>
-</body>
-</html>`;
+</div>`,
+  });
 }

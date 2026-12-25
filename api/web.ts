@@ -1,11 +1,14 @@
 // Bản web của bảng SkillRank (trang "/"). Đọc latest.json mà bộ gom đăng mỗi sáng, dựng HTML trên máy chủ.
 // Không gửi JavaScript xuống trình duyệt; các header bảo vệ (CSP, HSTS, chống nhúng khung…) đặt trong vercel.json.
 import { renderBoard } from '../src/web/render.ts';
+import { findSkill, renderNotFound, renderSkillPage, renderWeek } from '../src/web/pages.ts';
+import type { History } from '../src/history.ts';
 import { siteOrigin, isProduction } from '../src/web/site.ts';
 import { isBlockedAgent } from '../src/web/guard.ts';
 import type { Board } from '../src/board.ts';
 
 const LATEST = 'https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json';
+const HISTORY = 'https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json';
 const KEEP_MS = 10 * 60 * 1000;
 
 // Giữ bảng trong bộ nhớ của hàm 10 phút để không gọi Blob mỗi lượt xem.
@@ -27,6 +30,23 @@ async function loadBoard(): Promise<Board> {
   return board;
 }
 
+let cachedHistory: { at: number; history: History } | undefined;
+
+/** history.json cho trang tuần và bảng hạng gần đây. Không lấy được thì trả undefined, trang vẫn hiện phần còn lại. */
+async function loadHistory(): Promise<History | undefined> {
+  if (cachedHistory && Date.now() - cachedHistory.at < KEEP_MS) return cachedHistory.history;
+  try {
+    const res = await fetch(HISTORY, { headers: { accept: 'application/json' } });
+    if (!res.ok) return cachedHistory?.history;
+    const history = (await res.json()) as History;
+    if (!history || !Array.isArray(history.days) || typeof history.skills !== 'object') return cachedHistory?.history;
+    cachedHistory = { at: Date.now(), history };
+    return history;
+  } catch {
+    return cachedHistory?.history;
+  }
+}
+
 const HTML = { 'content-type': 'text/html; charset=utf-8' };
 
 export async function GET(request: Request): Promise<Response> {
@@ -40,16 +60,25 @@ export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   try {
     const board = await loadBoard();
-    return new Response(renderBoard(board, {
+    const opts = {
       origin: siteOrigin(url.origin),
       version: (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 8) || undefined,
-      q: url.searchParams.get('q') ?? undefined,
-      field: url.searchParams.get('field') ?? undefined,
       indexable: isProduction(),
-    }), {
-      status: 200,
-      headers: { ...HTML, 'cache-control': 'private, max-age=300' },
-    });
+    };
+    const view = url.searchParams.get('view');
+    const ok = (html: string, status = 200) =>
+      new Response(html, { status, headers: { ...HTML, 'cache-control': status === 200 ? 'private, max-age=300' : 'no-store' } });
+    if (view === 'skill') {
+      const hit = findSkill(board, url.searchParams.get('o') ?? '', url.searchParams.get('r') ?? '', url.searchParams.get('s') ?? '');
+      if (!hit) return ok(renderNotFound(opts), 404);
+      return ok(renderSkillPage(board, await loadHistory(), hit, opts));
+    }
+    if (view === 'week') {
+      const history = await loadHistory();
+      if (!history) throw new Error('history.json unavailable');
+      return ok(renderWeek(board, history, opts));
+    }
+    return ok(renderBoard(board, { ...opts, q: url.searchParams.get('q') ?? undefined, field: url.searchParams.get('field') ?? undefined }));
   } catch (e) {
     console.error(JSON.stringify({ web: 'load-failed', error: String(e) }));
     return new Response(
