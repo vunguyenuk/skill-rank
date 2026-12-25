@@ -36,6 +36,14 @@
     {
       "source": "/sitemap.xml",
       "destination": "/api/seo?f=sitemap"
+    },
+    {
+      "source": "/skill/:owner/:repo/:slug",
+      "destination": "/api/web?view=skill&o=:owner&r=:repo&s=:slug"
+    },
+    {
+      "source": "/week",
+      "destination": "/api/web?view=week"
     }
   ],
   "headers": [
@@ -122,6 +130,24 @@
         {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/skill/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests; require-trusted-types-for 'script'"
+        }
+      ]
+    },
+    {
+      "source": "/week",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests; require-trusted-types-for 'script'"
         }
       ]
     }

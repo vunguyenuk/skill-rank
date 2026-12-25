@@ -24,6 +24,8 @@ export function robotsTxt(origin: string, production: boolean): string {
     '',
     'User-agent: *',
     'Allow: /$',
+    'Allow: /week',
+    'Allow: /skill/',
     'Allow: /privacy',
     'Allow: /support',
     'Allow: /web/',
@@ -35,12 +37,14 @@ export function robotsTxt(origin: string, production: boolean): string {
   ].join('\n');
 }
 
-export function sitemapXml(origin: string, boardDate: string | undefined): string {
+export function sitemapXml(origin: string, boardDate: string | undefined, skillPaths: string[] = []): string {
   const day = boardDate && /^\d{4}-\d{2}-\d{2}$/.test(boardDate) ? boardDate : undefined;
   const url = (path: string, freq: string, priority: string, lastmod?: string) =>
     `<url><loc>${origin}${path}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}<changefreq>${freq}</changefreq><priority>${priority}</priority></url>`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[
     url('/', 'daily', '1.0', day),
+    url('/week', 'daily', '0.8', day),
+    ...skillPaths.filter((p) => /^\/skill\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(p)).map((p) => url(p, 'daily', '0.6', day)),
     url('/support', 'monthly', '0.3'),
     url('/privacy', 'yearly', '0.2'),
   ].join('')}</urlset>\n`;
