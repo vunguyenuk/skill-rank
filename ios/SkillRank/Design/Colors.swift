@@ -14,6 +14,7 @@ struct SRColors {
     let bgRaised = Color(dark: 0x1E1E1E, light: 0xFFFFFF)
     let bgSubtle = Color(dark: 0x1E1E1E, light: 0xF7F7F7)
     let bgMuted = Color(dark: 0x2A2A2A, light: 0xF2F2F2)
+    let bgHover = Color(dark: 0x232323, light: 0xF2F2F2)  // Figma color/bg/hover (neutral/880 · neutral/100)
 
     // Chữ
     let textPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)

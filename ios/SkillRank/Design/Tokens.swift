@@ -48,3 +48,24 @@ extension View {
             .shadow(color: .black.opacity(0.06), radius: 3, x: 0, y: 1)
     }
 }
+
+/// Thẻ nổi của Compare v3: nền color/bg/hover, viền color/border/default, bo 20,
+/// bóng Teera Elevation/Overlay (0/4 blur 8 đen 32%, 0/16 blur 40 đen 40%, viền sáng trong 0/1 trắng 6%).
+/// Ở chế độ sáng bóng đen đó quá nặng trên nền trắng nên giảm độ đậm.
+private struct SROverlayCard: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: SR.Radius.sheet, style: .continuous)
+        let dark = scheme == .dark
+        return content
+            .background(shape.fill(Color.sr.bgHover.shadow(.inner(color: .white.opacity(0.06), radius: 0, x: 0, y: 1))))
+            .overlay(shape.strokeBorder(Color.sr.borderDefault, lineWidth: 1))
+            .shadow(color: .black.opacity(dark ? 0.32 : 0.06), radius: 4, x: 0, y: 4)
+            .shadow(color: .black.opacity(dark ? 0.40 : 0.08), radius: 20, x: 0, y: 16)
+    }
+}
+
+extension View {
+    func srOverlayCard() -> some View { modifier(SROverlayCard()) }
+}

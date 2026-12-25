@@ -1,8 +1,7 @@
 import SwiftUI
-import Charts
 
-/// "Saved · Compare v2" (Figma trang 01, 24/12): hai skill đã lưu cho lời khuyên giống nhau.
-/// Thẻ điểm hôm nay với thanh tỉ lệ, thẻ đối đầu từng chỉ số, biểu đồ điểm theo ngày từ history.json,
+/// "Saved · Compare" bản 3 (Figma trang 01, node 347:8992, 25/12): hai skill đã lưu cho lời khuyên giống nhau.
+/// Ba thẻ nổi: điểm hôm nay với thanh tỉ lệ, đối đầu từng chỉ số với thanh tỏa từ giữa, cột điểm theo ngày từ history.json,
 /// và hai nút Keep. Mọi số lấy đúng từ bảng; thiếu số ở một bên thì ẩn hàng đó, không đoán.
 struct CompareView: View {
     let first: SavedSkill
@@ -62,12 +61,12 @@ struct CompareView: View {
             }
         }
         .padding(SR.Space.s16)
-        .srCard()
+        .srOverlayCard()
     }
 
     private func side(_ item: SavedSkill, board: BoardSkill?, isA: Bool) -> some View {
         let align: HorizontalAlignment = isA ? .leading : .trailing
-        let dot = Circle().fill(isA ? Color.sr.accentEmber : Color.sr.textSecondary).frame(width: 6, height: 6)
+        let dot = Circle().fill(isA ? Color.sr.accentEmber : Color.sr.textSecondary).frame(width: 8, height: 8)
         return VStack(alignment: align, spacing: SR.Space.s4) {
             HStack(spacing: SR.Space.s6) {
                 if isA { dot }
@@ -157,13 +156,13 @@ struct CompareView: View {
                 ForEach(rows) { row in rowView(row) }
             }
             .padding(SR.Space.s16)
-            .srCard()
+            .srOverlayCard()
         }
     }
 
     private func rowView(_ row: Row) -> some View {
-        let aWins = !row.scored || row.a >= row.b
-        let bWins = !row.scored || row.b >= row.a
+        let aWins = row.scored && row.a >= row.b
+        let bWins = row.scored && row.b >= row.a
         let top = max(max(row.a, row.b), 0)
         let fa = top > 0 ? max(row.a, 0) / top : 0
         let fb = top > 0 ? max(row.b, 0) / top : 0
@@ -185,10 +184,11 @@ struct CompareView: View {
                     .monospacedDigit()
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            // Hai thanh 4pt tỏa ra hai phía từ giữa, dài theo tỉ lệ với số lớn hơn.
-            HStack(spacing: 4) {
-                bar(fraction: fa, color: Color.sr.accentEmber, strong: aWins, fromTrailing: true)
-                bar(fraction: fb, color: Color.sr.chartSeries1, strong: bWins, fromTrailing: false)
+            // Hai thanh 4pt tỏa ra từ trục giữa (khe 2pt): trái dài sang trái, phải dài sang phải,
+            // theo tỉ lệ với số lớn hơn của hàng. Bên thắng màu chữ chính, bên kia xám; hàng độ dài xám cả hai.
+            HStack(spacing: SR.Space.s2) {
+                halfBar(fraction: fa, color: aWins ? Color.sr.textPrimary : Color.sr.textTertiary, growsLeft: true)
+                halfBar(fraction: fb, color: bWins ? Color.sr.textPrimary : Color.sr.textTertiary, growsLeft: false)
             }
             .frame(height: 4)
             .accessibilityHidden(true)
@@ -197,12 +197,18 @@ struct CompareView: View {
         .accessibilityLabel("\(row.label): \(first.name) \(row.textA), \(second.name) \(row.textB)")
     }
 
-    private func bar(fraction: Double, color: Color, strong: Bool, fromTrailing: Bool) -> some View {
-        GeometryReader { g in
-            ZStack(alignment: fromTrailing ? .trailing : .leading) {
-                Capsule().fill(Color.sr.borderSubtle)
-                Capsule().fill(color.opacity(strong ? 1 : 0.45))
-                    .frame(width: g.size.width * fraction)
+    /// Nửa thanh: bo 2 ở đầu ngoài, vuông ở phía trục giữa.
+    private func halfBar(fraction: Double, color: Color, growsLeft: Bool) -> some View {
+        let outer: CGFloat = 2
+        let shape = UnevenRoundedRectangle(topLeadingRadius: growsLeft ? outer : 0,
+                                           bottomLeadingRadius: growsLeft ? outer : 0,
+                                           bottomTrailingRadius: growsLeft ? 0 : outer,
+                                           topTrailingRadius: growsLeft ? 0 : outer,
+                                           style: .continuous)
+        return GeometryReader { g in
+            ZStack(alignment: growsLeft ? .trailing : .leading) {
+                shape.fill(Color.sr.borderSubtle)
+                shape.fill(color).frame(width: g.size.width * fraction)
             }
         }
     }
@@ -231,57 +237,108 @@ struct CompareView: View {
         return out.sorted { $0.day < $1.day }
     }
 
+    private struct Day: Identifiable {
+        let id: Date
+        let a: Double?
+        let b: Double?
+    }
+
+    /// Bảy ngày gần nhất có điểm (từ ngày đổi công thức), mỗi ngày một cặp cột.
+    private var days: [Day] {
+        let pts = points
+        let byDay = Dictionary(grouping: pts, by: \.day)
+        return byDay.keys.sorted().suffix(7).map { d in
+            let list = byDay[d] ?? []
+            return Day(id: d,
+                       a: list.first { $0.name == first.name }?.score,
+                       b: list.first { $0.name == second.name }?.score)
+        }
+    }
+
+    private static let dayLabel: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .gmt
+        f.dateFormat = "MMM d"
+        return f
+    }()
+
     @ViewBuilder
     private var chartCard: some View {
-        let pts = points
-        if !pts.isEmpty {
-            VStack(alignment: .leading, spacing: SR.Space.s12) {
+        let days = self.days
+        if !days.isEmpty {
+            let values = days.flatMap { [$0.a, $0.b] }.compactMap { $0 }
+            let lo = values.min() ?? 0
+            let hi = values.max() ?? 0
+            VStack(alignment: .leading, spacing: SR.Space.s16) {
                 Text("HOT SCORE PER DAY")
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                     .accessibilityAddTraits(.isHeader)
-                Chart(pts) { p in
-                    LineMark(x: .value("Day", p.day, unit: .day), y: .value("Hot score", p.score))
-                        .foregroundStyle(by: .value("Skill", p.name))
-                        .lineStyle(StrokeStyle(lineWidth: 2))
-                    PointMark(x: .value("Day", p.day, unit: .day), y: .value("Hot score", p.score))
-                        .foregroundStyle(by: .value("Skill", p.name))
-                        .symbolSize(40)
-                        .annotation(position: .top, spacing: 4) {
-                            Text(String(format: "%.3f", p.score))
+                HStack(alignment: .bottom, spacing: days.count > 3 ? SR.Space.s8 : 24) {
+                    ForEach(days) { day in
+                        VStack(spacing: SR.Space.s8) {
+                            HStack(alignment: .bottom, spacing: SR.Space.s6) {
+                                column(day.a, lo: lo, hi: hi, color: Color.sr.accentEmber, label: Color.sr.accentEmberText)
+                                column(day.b, lo: lo, hi: hi, color: Color.sr.textTertiary, label: Color.sr.textSecondary)
+                            }
+                            Text(Self.dayLabel.string(from: day.id))
                                 .srFont(.captionRegular)
-                                .foregroundStyle(p.name == first.name ? Color.sr.accentEmberText : Color.sr.textSecondary)
+                                .foregroundStyle(Color.sr.textTertiary)
+                                .lineLimit(1)
+                                .fixedSize()
                         }
-                }
-                .chartForegroundStyleScale([first.name: Color.sr.accentEmber, second.name: Color.sr.chartSeries1])
-                .chartLegend(.hidden)
-                .chartYScale(domain: .automatic(includesZero: false))
-                .chartYAxis {
-                    AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                        AxisGridLine().foregroundStyle(Color.sr.borderSubtle)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(dayAccessibility(day))
                     }
                 }
-                .chartXAxis {
-                    AxisMarks(values: .stride(by: .day)) { _ in
-                        AxisValueLabel(format: .dateTime.month(.abbreviated).day(), centered: false)
-                            .foregroundStyle(Color.sr.textSecondary)
-                    }
-                }
-                .frame(height: 160)
-                .accessibilityLabel("Hot score per day")
+                .frame(maxWidth: .infinity)
                 HStack(spacing: SR.Space.s16) {
                     legend(first.name, Color.sr.accentEmber)
-                    legend(second.name, Color.sr.chartSeries1)
+                    legend(second.name, Color.sr.textTertiary)
                 }
             }
             .padding(SR.Space.s16)
-            .srCard()
+            .srOverlayCard()
         }
+    }
+
+    /// Cột cao nhất 151pt như bản Figma. Đáy cột không phải số 0: điểm hai skill gần nhau nên
+    /// chiều cao tính từ (thấp nhất − khoảng chênh), cột thấp nhất cao khoảng một nửa cột cao nhất.
+    /// Số in trên đầu cột là điểm thật.
+    private func column(_ value: Double?, lo: Double, hi: Double, color: Color, label: Color) -> some View {
+        let maxH: CGFloat = 151
+        let base = hi > lo ? lo - (hi - lo) : lo - 1
+        let h: CGFloat = value.map { v in maxH * CGFloat((v - base) / max(hi - base, 0.0001)) } ?? 0
+        return VStack(spacing: SR.Space.s6) {
+            if let value {
+                Text(ScoreText.number(value, places: 3))
+                    .srFont(.captionRegular)
+                    .foregroundStyle(label)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                UnevenRoundedRectangle(topLeadingRadius: SR.Radius.sm, bottomLeadingRadius: 0,
+                                       bottomTrailingRadius: 0, topTrailingRadius: SR.Radius.sm,
+                                       style: .continuous)
+                    .fill(color)
+                    .frame(height: max(h, 4))
+            }
+        }
+        .frame(maxWidth: 44)
+    }
+
+    private func dayAccessibility(_ day: Day) -> String {
+        let date = Self.dayLabel.string(from: day.id)
+        let a = day.a.map { "\(first.name) \(ScoreText.number($0, places: 3))" } ?? "\(first.name) not on the board"
+        let b = day.b.map { "\(second.name) \(ScoreText.number($0, places: 3))" } ?? "\(second.name) not on the board"
+        return "\(date): \(a), \(b)"
     }
 
     private func legend(_ name: String, _ color: Color) -> some View {
         HStack(spacing: SR.Space.s6) {
-            Circle().fill(color).frame(width: 6, height: 6)
+            Circle().fill(color).frame(width: 8, height: 8)
             Text(name)
                 .srFont(.captionRegular)
                 .foregroundStyle(Color.sr.textSecondary)
