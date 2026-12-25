@@ -76,3 +76,10 @@ test('board rows link to the skill pages, and the sitemap lists them', () => {
   assert.ok(!map.includes('bad'));
   assert.ok(robotsTxt('https://skillrank.test', true).includes('Allow: /skill/'));
 });
+
+test('skill link is named by where it goes', async () => {
+  const { skillLinkLabel } = await import('../src/web/render.ts');
+  assert.equal(skillLinkLabel('https://github.com/anthropics/skills/tree/main/skills/frontend-design'), 'Skill on GitHub');
+  assert.equal(skillLinkLabel('https://skills.sh/anthropics/skills/frontend-design'), 'skills.sh page');
+  assert.equal(skillLinkLabel('https://example.com/x'), 'Skill page');
+});

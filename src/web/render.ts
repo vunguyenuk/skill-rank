@@ -97,7 +97,7 @@ function details(s: BoardSkill): string {
   const repoLink = s.repo && /^[\w.-]+\/[\w.-]+$/.test(s.repo) ? `https://github.com/${s.repo}` : undefined;
   const links = [
     skillPath(s) ? `<a class="primary" href="${esc(skillPath(s)!)}">Open full page</a>` : '',
-    link ? `<a href="${esc(link)}" rel="noopener noreferrer nofollow" target="_blank">skills.sh page</a>` : '',
+    link ? `<a href="${esc(link)}" rel="noopener noreferrer nofollow" target="_blank">${skillLinkLabel(link)}</a>` : '',
     repoLink && repoLink !== link ? `<a href="${esc(repoLink)}" rel="noopener noreferrer nofollow" target="_blank">GitHub repo</a>` : '',
   ].filter(Boolean).join('');
   return `<div class="more">${s.description ? `<p class="desc">${esc(s.description)}</p>` : ''}<dl class="stats">${stats}</dl>${audit}${links ? `<div class="links">${links}</div>` : ''}</div>`;
@@ -238,6 +238,16 @@ export function jsonLd(data: unknown): string {
 }
 
 /** Đường dẫn trang riêng của một skill: /skill/{chủ}/{kho}/{tên}. Không có khi khóa không hợp lệ. */
+/** Names the skill's own link by where it really goes (the collector gives the skill folder, usually on GitHub). */
+export function skillLinkLabel(url: string): string {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '');
+    if (host === 'github.com') return 'Skill on GitHub';
+    if (host === 'skills.sh') return 'skills.sh page';
+  } catch { /* fall through */ }
+  return 'Skill page';
+}
+
 export function skillPath(s: BoardSkill): string | undefined {
   const [repo, slugRaw] = s.key.split('#');
   const parts = (repo ?? '').split('/');

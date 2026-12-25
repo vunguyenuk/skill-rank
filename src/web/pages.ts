@@ -4,7 +4,7 @@ import type { Board, BoardSkill } from '../board.ts';
 import type { History } from '../history.ts';
 import {
   AUDIT_NAME, SOURCE_NAME, SOURCE_ORDER, boardDateLabel, change, esc, fieldCell, grouped, hasFailedAudit, jsonLd,
-  safeUrl, scoreText, shell, skillPath, stat,
+  safeUrl, scoreText, shell, skillLinkLabel, skillPath, stat,
 } from './render.ts';
 
 /** Công thức điểm đổi ngày 23/12, nên điểm và hạng trước ngày này không so được với bây giờ. */
@@ -102,7 +102,7 @@ export function renderSkillPage(board: Board, history: History | undefined, hit:
     : '';
   const unchecked = s.safety !== 'checked' ? '<span class="badge badge-warn">Not safety-checked</span>' : '';
   const links = [
-    link ? `<a href="${esc(link)}" rel="noopener noreferrer nofollow" target="_blank">skills.sh page</a>` : '',
+    link ? `<a href="${esc(link)}" rel="noopener noreferrer nofollow" target="_blank">${skillLinkLabel(link)}</a>` : '',
     repoLink && repoLink !== link ? `<a href="${esc(repoLink)}" rel="noopener noreferrer nofollow" target="_blank">GitHub repo</a>` : '',
   ].filter(Boolean).join('');
   const description = s.description
