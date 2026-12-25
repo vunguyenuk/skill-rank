@@ -125,7 +125,7 @@ struct HotScoreExplainer: View {
         ("Install growth", "Biggest", "New installs on skills.sh since the day before. This part counts the most."),
         ("Talked about", "Half as much", "Posts on Hacker News and Stack Overflow in the last 24 hours, with more for upvotes and comments."),
         ("Kept up to date", "Up to +1", "How many of the last 7 days the skill’s code got changes. 7 of 7 days adds 1."),
-        ("Listed in many places", "+0.25 each", "How many of 9 skill lists include it. Each list after the first adds 0.25."),
+        ("Listed in many places", "+0.25 each", "How many of 10 skill lists include it. Each list after the first adds 0.25."),
     ]
     private let notes = [
         "Very large install and post counts are scaled down, so one huge skill can’t take over the board.",

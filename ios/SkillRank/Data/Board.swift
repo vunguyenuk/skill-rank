@@ -201,6 +201,7 @@ enum SourceInfo {
         "skillsmp": "SkillsMP",
         "claude-skills-hub": "Skills Hub",
         "claude-marketplaces": "Marketplaces",
+        "aiuxplayground": "AI UX Playground",
     ]
 
     /// Chỉ hai nguồn có logo: GitHub (được dùng khi báo có lấy dữ liệu từ GitHub, giữ nguyên hình, chỉ trắng hoặc đen)
@@ -213,10 +214,10 @@ enum SourceInfo {
 
     /// Thứ tự ưu tiên khi chỉ hiện 2 nguồn: nguồn có lượt cài trước, rồi GitHub.
     static let priority = ["skills.sh", "github", "anthropic", "awesome-list", "hackernews",
-                           "stackoverflow", "skillsmp", "claude-skills-hub", "claude-marketplaces"]
+                           "stackoverflow", "skillsmp", "claude-skills-hub", "claude-marketplaces", "aiuxplayground"]
 
-    /// Bộ gom đọc 9 nguồn (README của kho, bước A2).
-    static let totalSources = 9
+    /// Bộ gom đọc 10 nguồn (thêm AI UX Playground 25/12) (README của kho, bước A2).
+    static let totalSources = 10
 
     static func ordered(_ sources: [String]) -> [String] {
         sources.sorted { (priority.firstIndex(of: $0) ?? 99) < (priority.firstIndex(of: $1) ?? 99) }
