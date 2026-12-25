@@ -12,8 +12,16 @@ const BLOCKED = [
   'imagesiftbot', 'omgili', 'cohere-ai', 'youbot', 'timpibot', 'petalbot', 'ahrefsbot', 'semrushbot', 'mj12bot', 'dotbot',
 ];
 
+// Máy tìm kiếm và trình xem trước link (Slack, Facebook, X, LinkedIn…) luôn được vào, kể cả khi UA của họ có tên thư viện.
+const SEARCH_AND_PREVIEW = [
+  'googlebot', 'google-inspectiontool', 'bingbot', 'duckduckbot', 'yandexbot', 'baiduspider', 'applebot/',
+  'facebookexternalhit', 'twitterbot', 'linkedinbot', 'slackbot', 'discordbot', 'telegrambot', 'whatsapp',
+];
+const AI_TOKENS = ['gptbot', 'chatgpt-user', 'oai-searchbot', 'claudebot', 'perplexitybot', 'bytespider', 'meta-externalagent'];
+
 export function isBlockedAgent(userAgent: string): boolean {
   const ua = userAgent.trim().toLowerCase();
   if (ua.length === 0) return true;
+  if (SEARCH_AND_PREVIEW.some((n) => ua.includes(n)) && !AI_TOKENS.some((n) => ua.includes(n))) return false;
   return BLOCKED.some((needle) => ua.includes(needle));
 }

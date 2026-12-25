@@ -1,6 +1,7 @@
 // Bản web của bảng SkillRank (trang "/"). Đọc latest.json mà bộ gom đăng mỗi sáng, dựng HTML trên máy chủ.
 // Không gửi JavaScript xuống trình duyệt; các header bảo vệ (CSP, HSTS, chống nhúng khung…) đặt trong vercel.json.
 import { renderBoard } from '../src/web/render.ts';
+import { siteOrigin, isProduction } from '../src/web/site.ts';
 import { isBlockedAgent } from '../src/web/guard.ts';
 import type { Board } from '../src/board.ts';
 
@@ -39,7 +40,13 @@ export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   try {
     const board = await loadBoard();
-    return new Response(renderBoard(board, { origin: url.origin, version: (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 8) || undefined }), {
+    return new Response(renderBoard(board, {
+      origin: siteOrigin(url.origin),
+      version: (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 8) || undefined,
+      q: url.searchParams.get('q') ?? undefined,
+      field: url.searchParams.get('field') ?? undefined,
+      indexable: isProduction(),
+    }), {
       status: 200,
       headers: { ...HTML, 'cache-control': 'private, max-age=300' },
     });
