@@ -5,6 +5,7 @@ import { readGitHub } from './sources/github.ts';
 import { readAwesomeLists, readAnthropic } from './sources/lists.ts';
 import { readHackerNews, readStackOverflow } from './sources/discussions.ts';
 import { readSkillsMp, readClaudeSkillsHub, readClaudeMarketplaces } from './sources/directories.ts';
+import { readAiuxPlayground, type AiuxCache } from './sources/aiuxplayground.ts';
 
 export interface CollectOptions {
   now: Date;
@@ -12,6 +13,8 @@ export interface CollectOptions {
   githubToken?: string;
   stackExchangeKey?: string;
   skillsMpKey?: string;
+  /** Nơi giữ các trang AI UX Playground đã đọc, để chỉ tải lại trang đã đổi. */
+  aiuxCache?: AiuxCache;
 }
 
 export interface CollectResult { results: SourceResult[]; missing: { source: string; error: string }[] }
@@ -29,6 +32,7 @@ export async function collectAll(fetcher: Fetcher, o: CollectOptions): Promise<C
     readSkillsMp(fetcher, o.skillsMpKey),
     readClaudeSkillsHub(fetcher),
     readClaudeMarketplaces(fetcher),
+    readAiuxPlayground(fetcher, o.aiuxCache),
   ]);
   return { results, missing: results.filter((r) => r.error).map((r) => ({ source: r.source, error: r.error! })) };
 }
