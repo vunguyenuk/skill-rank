@@ -1,0 +1,114 @@
+/* SkillRank web · màu và cỡ chữ theo token Teera của app (Figma E66TxmX8A0Raqy0U66zZFj). Tối mặc định, sáng theo máy. */
+@font-face{font-family:Geist;src:url(/web/fonts/Geist-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Geist;src:url(/web/fonts/Geist-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Geist;src:url(/web/fonts/Geist-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(/web/fonts/GeistMono-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+:root{--canvas:#161616;--raised:#1E1E1E;--muted:#2A2A2A;--text:#F9FBFF;--text2:#CFCFCF;--text3:#8C8C8C;--line:#3D3D3D;--line2:#323232;
+--ember:#FA681D;--ember-text:#FCA777;--up:#B1EBC5;--down:#FCA5A5;--warn-bg:#33290F;--warn-line:#4A3A17;--warn:#FCD88A;
+--ok-bg:#1F3A2D;--ok-line:#275137;--ok:#B1EBC5;--bad-bg:#3B1A1A;--bad-line:#5C2626;--bad:#FCA5A5;--chip-on:#F9FBFF;--chip-on-text:#0A0A0A;--icon-filter:invert(1);color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--canvas:#FFFFFF;--raised:#FFFFFF;--muted:#F2F2F2;--text:#0A0A0A;--text2:#565656;--text3:#767676;--line:#ECECEC;--line2:#E3E3E3;
+--ember-text:#B8430A;--up:#15803D;--down:#B91C1C;--warn-bg:#FFFBEB;--warn-line:#FEF3C7;--warn:#B45309;--ok-bg:#ECFDF3;--ok-line:#D1FADF;--ok:#15803D;
+--bad-bg:#FEF2F2;--bad-line:#FEE2E2;--bad:#B91C1C;--chip-on:#0A0A0A;--chip-on-text:#F9FBFF;--icon-filter:none;color-scheme:light}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--text);font:400 16px/1.5 Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:8px;background:var(--chip-on);color:var(--chip-on-text);padding:8px 12px;border-radius:8px;z-index:2}
+.skip:focus{left:12px}
+:focus-visible{outline:2px solid var(--ember);outline-offset:2px;border-radius:6px}
+header.site{border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;height:60px;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;letter-spacing:-.2px;text-decoration:none}
+.brand img{border-radius:7px}
+.when{color:var(--text3);font-size:13px}
+.hero{padding:32px 0 20px}
+h1{margin:0;font-weight:600;font-size:clamp(28px,4.4vw,40px);line-height:1.1;letter-spacing:-1px}
+.lede{margin:8px 0 0;color:var(--text2);font-size:15px}
+.layout{display:grid;gap:24px;align-items:start}
+@media (min-width:1080px){.layout{grid-template-columns:minmax(0,1fr) 280px}.how{position:sticky;top:24px}}
+.board-card{background:var(--raised);border:1px solid var(--line);border-radius:20px;padding:16px 20px 4px;min-width:0}
+@media (prefers-color-scheme:light){.board-card{box-shadow:0 1px 2px rgba(10,10,10,.04),0 8px 24px rgba(10,10,10,.06)}}
+.tools{display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
+.search{position:relative;display:flex;gap:8px;max-width:520px}
+.glass{position:absolute;left:12px;top:11px;filter:var(--icon-filter);opacity:.55;pointer-events:none}
+.search input{flex:1;min-width:0;height:40px;padding:0 12px 0 38px;border:1px solid var(--line2);border-radius:12px;background:var(--canvas);color:var(--text);font:inherit;font-size:15px}
+.search input::placeholder{color:var(--text3)}
+.search input:focus{outline:none;border-color:var(--ember)}
+.search button{height:40px;padding:0 16px;border:0;border-radius:12px;background:var(--chip-on);color:var(--chip-on-text);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;font-size:14px;font-weight:500;color:var(--text2);text-decoration:none;white-space:nowrap}
+.chip:hover{color:var(--text)}
+.chip .n{color:var(--text3);font-size:12px;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--chip-on);color:var(--chip-on-text);border-color:var(--chip-on)}
+.chip.on .n{color:inherit;opacity:.6}
+.result{margin:0 0 8px;color:var(--text2);font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.clear{color:var(--ember-text);font-weight:500;text-decoration:none}
+.board{list-style:none;margin:0;padding:0}
+.row+.row{border-top:1px solid var(--line)}
+.row summary{display:grid;grid-template-columns:36px auto auto minmax(0,1fr) auto 24px;grid-template-areas:"rank name name name num chev" "rank repo fld src num chev";column-gap:0;row-gap:2px;align-items:center;padding:12px 0;cursor:pointer;list-style:none}
+.row summary::-webkit-details-marker{display:none}
+.rank{grid-area:rank;align-self:start;font:500 12px/24px "Geist Mono",ui-monospace,monospace;color:var(--text2)}
+.who{display:contents}
+.name-wrap{grid-area:name}.repo{grid-area:repo;max-width:42vw}
+.c-field{grid-area:fld;display:flex;align-items:center;white-space:nowrap}.c-src{grid-area:src;min-width:0;overflow:hidden;display:flex;align-items:center;white-space:nowrap}
+.c-field:not(:empty)::before,.c-src:not(:empty)::before{content:"·";margin:0 8px;color:var(--text3)}
+.num{grid-area:num;align-self:start;display:flex;flex-direction:column;align-items:flex-end;padding-left:8px}
+.chev{grid-area:chev;justify-self:end;filter:var(--icon-filter);opacity:.5;transition:transform .2s}
+.name-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.name{font-weight:500;font-size:17px;line-height:24px;letter-spacing:-.1px;overflow-wrap:anywhere}
+.repo{color:var(--text2);font-size:13px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.score{font-weight:500;font-size:16px;line-height:24px;font-variant-numeric:tabular-nums}
+.top .score{font-weight:600;color:var(--ember-text)}
+.chg{font-weight:500;font-size:12px;line-height:16px;white-space:nowrap}
+.chg-new{color:var(--ember-text)}.chg-up{color:var(--up)}.chg-down{color:var(--down)}
+.c-field,.c-src{color:var(--text2);font-size:13px;line-height:18px}
+.field,.src{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.src{gap:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot-design{background:#A78BFA}.dot-engineering{background:#7DD3FC}.dot-product{background:#FBBF24}.dot-data{background:#6EE7B7}.dot-writing{background:#F97373}
+.logo{filter:var(--icon-filter);flex:none}
+details[open] .chev{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.chev{transition:none}}
+.thead{display:none}
+@media (min-width:900px){
+.thead{display:grid;grid-template-columns:32px minmax(0,1fr) 116px 184px 104px 16px;column-gap:16px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--text3);font-size:12px;line-height:16px}
+.thead .r{text-align:right}
+.row summary{grid-template-columns:32px minmax(0,1fr) 116px 184px 104px 16px;grid-template-areas:"rank who fld src num chev";column-gap:16px;padding:10px 0}
+.c-field::before,.c-src::before{display:none}
+.repo{max-width:none}
+.rank,.num{align-self:center}
+.who{grid-area:who;display:flex;flex-direction:row;align-items:baseline;gap:10px;min-width:0}
+.name-wrap{flex:none;max-width:70%}
+.num{flex-direction:row;align-items:baseline;justify-content:flex-end;gap:8px;padding-left:0}
+.c-chg{min-width:36px;text-align:right}
+.more{margin-left:48px}
+}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;border:1px solid;white-space:nowrap}
+.badge-warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+.badge-pass{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.badge-fail{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+.more{margin:0 0 16px 38px;padding:16px;background:var(--muted);border-radius:12px;display:flex;flex-direction:column;gap:16px}
+.desc{margin:0;color:var(--text);font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 16px;margin:0}
+.stat dt{color:var(--text2);font-size:12px;line-height:16px}
+.stat dd{margin:2px 0 0;font-weight:500;font-size:16px;font-variant-numeric:tabular-nums}
+.muted{color:var(--text3)}
+.audit{border-top:1px solid var(--line);padding-top:16px}
+.cap{margin:0 0 10px;font:500 11px/14px "Geist Mono",ui-monospace,monospace;letter-spacing:.4px;text-transform:uppercase;color:var(--text2)}
+.audit ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.audit li{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.links a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--line2);border-radius:999px;font-size:14px;font-weight:500;text-decoration:none;background:var(--raised)}
+.empty{color:var(--text2);padding:24px 0;margin:0}
+.empty a{color:var(--ember-text)}
+.how{background:var(--raised);border:1px solid var(--line);border-radius:20px;padding:20px}
+.how h2{margin:0 0 12px;font-weight:600;font-size:18px;letter-spacing:-.2px}
+.how ul{margin:0 0 12px;padding-left:18px;color:var(--text2);font-size:14px}
+.how li{margin:6px 0}.how strong{color:var(--text);font-weight:500}
+.how .muted{margin:0;font-size:13px}
+footer.site{border-top:1px solid var(--line);margin-top:40px}
+.foot{display:flex;justify-content:space-between;align-items:center;height:64px;color:var(--text3);font-size:14px}
+.foot nav{display:flex;gap:20px}.foot a{text-decoration:none;color:var(--text2)}.foot a:hover{color:var(--text)}
+@media (max-width:560px){.wrap{padding:0 16px}.when{display:none}.hero{padding:24px 0 16px}.board-card{padding:12px 14px 0;border-radius:16px}.more{margin-left:0}.search{max-width:none}.chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -14px;padding:0 14px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}}
