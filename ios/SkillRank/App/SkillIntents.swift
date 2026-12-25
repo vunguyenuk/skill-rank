@@ -13,7 +13,7 @@ enum IntentBoard {
     /// Bảng trong máy nếu đã là bảng mới nhất có thể có; không thì tải lại. Lỗi mạng thì dùng bảng trong máy.
     static func load() async -> Board? {
         let cached = (try? Data(contentsOf: cacheURL)).flatMap { try? JSONDecoder().decode(Board.self, from: $0) }
-        if let cached, let next = BoardStore.nextBoardExpected(after: cached.generatedAt), next > Date() { return cached }
+        if let cached, let next = await BoardStore.nextBoardExpected(after: cached.generatedAt), next > Date() { return cached }
         var request = URLRequest(url: BoardStore.latestURL)
         request.timeoutInterval = BoardStore.requestTimeout
         if let (data, response) = try? await URLSession.shared.data(for: request),
