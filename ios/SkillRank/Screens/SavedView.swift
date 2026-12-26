@@ -5,7 +5,8 @@ struct SavedView: View {
     @Environment(BoardStore.self) private var store
     @Environment(SavedSkills.self) private var saved
     @State private var openSkill: BoardSkill?
-    @State private var undo: (item: SavedSkill, index: Int)?
+    @State private var undoStack: [(item: SavedSkill, index: Int)] = []
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @State private var undoTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
@@ -43,7 +44,13 @@ struct SavedView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
                 ScreenHeader(title: "Saved", summary: summary)
-                if !saved.items.isEmpty {
+                if saved.items.isEmpty {
+                    EmptyState(illustration: "Illustration-SavedSkills",
+                               icon: "teera-library",
+                               title: "Save skills to compare them later",
+                               message: "Tap Save at the bottom of any skill. Saved skills stay on this phone, even offline.")
+                        .frame(minHeight: 420)
+                } else {
                     SearchField(text: $query, placeholder: "Search saved skills")
                     FieldChips(selected: $field)
                     if let pair = overlap {
@@ -61,18 +68,36 @@ struct SavedView: View {
                             let notice = store.board?.safetyNotice(for: item.key)
                             let onBoard = store.board?.skills.first { $0.key == item.key }
                             let canOpen = onBoard != nil && notice == nil
-                            Button { if canOpen { openSkill = onBoard } } label: {
-                                SavedRow(item: item, opens: canOpen, showsDivider: index < shown.count - 1,
-                                         safetyNotice: notice, missingFromBoard: onBoard == nil)
-                                    .contentShape(Rectangle())
+                            HStack(spacing: SR.Space.s4) {
+                                if canOpen {
+                                    Button { openSkill = onBoard } label: {
+                                        SavedRow(item: item, opens: true, showsDivider: false,
+                                                 safetyNotice: notice, missingFromBoard: false)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(PressableStyle())
+                                    .accessibilityIdentifier("saved-row-\(item.key)")
+                                    .accessibilityHint("Opens the skill’s details")
+                                } else {
+                                    SavedRow(item: item, opens: false, showsDivider: false,
+                                             safetyNotice: notice, missingFromBoard: onBoard == nil)
+                                }
+                                Menu {
+                                    Button(role: .destructive) { remove(item) } label: {
+                                        Label("Remove from Saved", systemImage: "trash")
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis")
+                                        .foregroundStyle(Color.sr.iconSecondary)
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .accessibilityLabel("Actions for \(item.name)")
+                                .accessibilityIdentifier("saved-actions-\(item.key)")
                             }
-                            .buttonStyle(PressableStyle())
-                            .disabled(!canOpen)
-                            .accessibilityHint(notice != nil ? "Safety warning; installation is not recommended" :
-                                            (onBoard == nil ? "Not on the latest board; current safety status unknown" : "Opens the skill’s details"))
-                            .contextMenu {
-                                Button(role: .destructive) { remove(item) } label: {
-                                    Label("Remove from Saved", systemImage: "trash")
+                            .overlay(alignment: .bottom) {
+                                if index < shown.count - 1 {
+                                    Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
                                 }
                             }
                             .accessibilityAction(named: "Remove from Saved") { remove(item) }
@@ -88,25 +113,14 @@ struct SavedView: View {
             .padding(.top, SR.Space.s8)
             .padding(.bottom, SR.Space.s20)
         }
-        .overlay {
-            if saved.items.isEmpty {
-                EmptyState(illustration: "Illustration-SavedSkills",
-                           icon: "teera-library",
-                           title: "Save skills to compare them later",
-                           message: "Tap Save at the bottom of any skill. Saved skills stay on this phone, even offline.")
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if let undo {
-                SRToast(message: "Removed \(undo.item.name)", actionTitle: "Undo") {
-                    undoTask?.cancel()
-                    saved.restore(undo.item, at: undo.index)
-                    UIAccessibility.post(notification: .announcement, argument: "Restored \(undo.item.name)")
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { self.undo = nil }
-                }
-                .padding(.horizontal, SR.Space.s20)
-                .padding(.bottom, SR.Space.s12)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let undo = undoStack.last {
+                let message = undoStack.count == 1 ? "Removed \(undo.item.name)" : "\(undoStack.count) skills removed"
+                SRToast(message: message, actionTitle: "Undo") { restoreLast() }
+                    .padding(.horizontal, SR.Space.s20)
+                    .padding(.bottom, SR.Space.s12)
+                    .accessibilityAction(named: "Dismiss undo") { clearUndo() }
+                    .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -150,12 +164,30 @@ struct SavedView: View {
     private func remove(_ item: SavedSkill) {
         guard let removed = saved.remove(item.key) else { return }
         UISelectionFeedbackGenerator().selectionChanged()
-        undoTask?.cancel()
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { undo = removed }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { undoStack.append(removed) }
         UIAccessibility.post(notification: .announcement, argument: "Removed \(removed.item.name). Undo available.")
+        restartUndoTimer()
+    }
+
+    private func restoreLast() {
+        guard let undo = undoStack.last else { return }
+        saved.restore(undo.item, at: undo.index)
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { _ = undoStack.popLast() }
+        UIAccessibility.post(notification: .announcement, argument: "Restored \(undo.item.name)")
+        restartUndoTimer()
+    }
+
+    private func clearUndo() {
+        undoTask?.cancel()
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { undoStack.removeAll() }
+    }
+
+    private func restartUndoTimer() {
+        undoTask?.cancel()
+        guard !undoStack.isEmpty, !voiceOverEnabled else { return }
         undoTask = Task {
             do { try await Task.sleep(for: .seconds(8)) } catch { return }
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { undo = nil }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { undoStack.removeAll() }
         }
     }
 

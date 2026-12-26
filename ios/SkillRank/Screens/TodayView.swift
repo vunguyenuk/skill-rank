@@ -233,6 +233,7 @@ struct TodayView: View {
                         }
                         .buttonStyle(PressableStyle())
                         .accessibilityHint("Opens the skill’s details")
+                        .accessibilityIdentifier("today-skill-\(skill.key)")
                     }
                 }
                 .padding(.horizontal, SR.Space.s16)

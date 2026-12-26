@@ -9,7 +9,21 @@ struct SkillRankApp: App {
 
     init() {
         FontRegistrar.registerBundledFonts()
+        #if DEBUG
+        if BoardStore.uiTestMode != nil {
+            let e = ProcessInfo.processInfo.environment
+            UserDefaults.standard.set(e["SKILLRANK_UI_ONBOARDED"] == "yes", forKey: "onboarded")
+            UserDefaults.standard.set(e["SKILLRANK_UI_APPEARANCE"] ?? "dark", forKey: "appearance")
+            UserDefaults.standard.set("Design,Engineering", forKey: "selectedFields")
+            UserDefaults.standard.set(8 * 60, forKey: DailyNotification.minutesKey)
+            UserDefaults.standard.set(true, forKey: "todayTipsSeen")
+            UserDefaults.standard.set(true, forKey: "notificationsOffNoteHidden")
+        } else {
+            SettingsSync.shared.start()
+        }
+        #else
         SettingsSync.shared.start()
+        #endif
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
     }
 
@@ -18,6 +32,9 @@ struct SkillRankApp: App {
             RootView()
                 .environment(store)
                 .environment(saved)
+                #if DEBUG
+                .modifier(QATextSizeModifier())
+                #endif
                 // Teera tối là mặc định (Vu chốt 21/12). Chế độ sáng đã có đủ màu, bật ở bước Settings.
                 .preferredColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark))
                 .task { await store.refresh() }
@@ -85,17 +102,26 @@ struct RootView: View {
         }
         // Có bảng mới: đặt thông báo hằng ngày theo bảng này và xin lượt chạy nền tiếp theo.
         .onChange(of: store.board?.date, initial: true) { _, _ in
+            #if DEBUG
+            if BoardStore.uiTestMode != nil { return }
+            #endif
             guard let board = store.board else { return }
             Task { await DailyNotification.prepare(for: board) }
             BackgroundRefresh.submit(after: board.generatedAt)
         }
         // Cảnh báo có thể thay đổi khi bộ gom chạy lại trong cùng ngày, hoặc khi iCloud thêm Saved.
         .onChange(of: store.board, initial: true) { _, board in
+            #if DEBUG
+            if BoardStore.uiTestMode != nil { return }
+            #endif
             guard let board else { return }
             let keys = saved.keys
             Task { await SavedWatch.run(board: board, savedKeys: keys) }
         }
         .onChange(of: saved.keys) { _, keys in
+            #if DEBUG
+            if BoardStore.uiTestMode != nil { return }
+            #endif
             guard let board = store.board else { return }
             Task { await SavedWatch.run(board: board, savedKeys: keys) }
         }
@@ -112,3 +138,14 @@ struct RootView: View {
         }
     }
 }
+
+
+#if DEBUG
+private struct QATextSizeModifier: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if ProcessInfo.processInfo.environment["SKILLRANK_UI_LARGE_TEXT"] == "yes" {
+            content.dynamicTypeSize(.accessibility3)
+        } else { content }
+    }
+}
+#endif

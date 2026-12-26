@@ -75,7 +75,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SR.Space.s20) {
-                    BackButton(title: "Back") { step = 0 }
+                    BackButton(title: "Welcome") { step = 0 }
                     stepHeader("STEP 1 OF 2", title: "What do you work on?",
                                body: "“For you” on Today puts these fields first. You can switch to All any time.")
                     VStack(spacing: 0) {
@@ -114,7 +114,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
               VStack(alignment: .leading, spacing: SR.Space.s20) {
-                BackButton(title: "Back") { step = 1 }
+                BackButton(title: "Fields") { step = 1 }
                 stepHeader("STEP 2 OF 2", title: "Choose a notification time",
                            body: "Get an alert when a new skill enters the global Top 10. Delivery depends on iOS background refresh. Safety alerts for saved skills are optional in Settings.")
                 NotificationPreview(minutes: dailyBoardMinutes)
@@ -123,6 +123,7 @@ struct OnboardingView: View {
                     pickingTime = true
                 }
                 .srCard()
+                .accessibilityIdentifier("notify-time-row")
                 if UIImage(named: "Illustration-DailyRanking") != nil {
                     Image("Illustration-DailyRanking")
                         .resizable().scaledToFit().frame(height: 220)
@@ -151,10 +152,7 @@ struct OnboardingView: View {
         .padding(.horizontal, SR.Space.s20)
         .sheet(isPresented: $pickingTime) {
             NotifyTimeSheet(minutes: $dailyBoardMinutes)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.hidden)
-                .presentationCornerRadius(SR.Radius.sheet)
-                .presentationBackground(Color.sr.bgRaised)
+
         }
     }
 
@@ -187,12 +185,12 @@ struct NotificationPreview: View {
                 .overlay(SRIcon(name: "teera-sun-03-solid", size: 20).foregroundStyle(Color.sr.accentEmber))
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text("Today’s SkillRank board is ready")
+                    Text("New skill in the Top 10")
                         .srFont(.labelMD).foregroundStyle(Color.sr.textPrimary)
                     Spacer(minLength: SR.Space.s8)
                     Text(timeText).srFont(.bodySM).foregroundStyle(Color.sr.textTertiary)
                 }
-                Text("See what is new in the global Top 10.")
+                Text("Open SkillRank to see the latest ranking.")
                     .srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
             }
         }
@@ -200,85 +198,122 @@ struct NotificationPreview: View {
         .background(Color.sr.bgRaised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.sr.borderDefault, lineWidth: 1))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Example notification: Today’s SkillRank board is ready")
+        .accessibilityLabel("Example notification: New skill in the Top 10. Open SkillRank to see the latest ranking.")
     }
 }
 
-/// "Notify me at" (Figma 292:5803): 4 giờ chọn sẵn, giờ đang chọn có dấu tick, Done ở góc phải.
+/// Native, resizable sheet. Selecting a time edits a draft; only Done commits it.
 struct NotifyTimeSheet: View {
     @Binding var minutes: Int
     @Environment(\.dismiss) private var dismiss
-    /// Giờ được chọn theo múi giờ của máy (chỉ từ lúc bảng hôm nay đã ra).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var draft: Int
+    @State private var choosingCustom: Bool
+    @State private var detent: PresentationDetent = .medium
     private let options = DailyNotification.presets()
-    @State private var choosingCustom = false
+
+    init(minutes: Binding<Int>) {
+        _minutes = minutes
+        let initial = DailyNotification.clamped(minutes.wrappedValue)
+        _draft = State(initialValue: initial)
+        _choosingCustom = State(initialValue: !DailyNotification.presets().contains(initial))
+    }
+
+    private var earliest: Date {
+        let m = DailyNotification.earliestAllowed()
+        return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
+    }
+
+    private var latest: Date {
+        Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: Date()) ?? earliest
+    }
+
+    private var customDate: Binding<Date> {
+        Binding(get: {
+            Calendar.current.date(bySettingHour: draft / 60, minute: draft % 60, second: 0, of: Date()) ?? earliest
+        }, set: { date in
+            let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+            draft = DailyNotification.clamped((c.hour ?? 8) * 60 + (c.minute ?? 0))
+        })
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SR.Space.s12) {
-            ZStack(alignment: .top) {
-                Capsule().fill(Color.sr.borderStrong).frame(width: 36, height: 5).padding(.top, 6)
-                    .accessibilityHidden(true)
-                HStack {
-                    Spacer()
-                    Button("Done") { dismiss() }
-                        .srFont(.labelMD)
-                        .foregroundStyle(Color.sr.textPrimary)
-                        .frame(minHeight: SR.Size.controlLg)
-                }
-            }
-            ScrollView {
-              VStack(alignment: .leading, spacing: SR.Space.s12) {
-               Text("Notify me at")
-                .srFont(.titleLG)
-                .foregroundStyle(Color.sr.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                ForEach(Array(options.enumerated()), id: \.element) { i, m in
-                    Button {
-                        UISelectionFeedbackGenerator().selectionChanged()
-                        minutes = m
-                    } label: {
-                        HStack(spacing: SR.Space.s8) {
-                            Text(DailyNotification.label(m))
-                                .srFont(.bodyLG)
-                                .foregroundStyle(Color.sr.textPrimary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            if m == DailyNotification.boardOutPreset() {
-                                Text("When the board comes out")
-                                    .srFont(.bodyMD)
-                                    .foregroundStyle(Color.sr.textSecondary)
-                            }
-                            SRIcon(name: "teera-tick-02", size: 16)
-                                .foregroundStyle(Color.sr.textSecondary)
-                                .opacity(minutes == m ? 1 : 0)
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(options, id: \.self) { m in
+                        Button {
+                            choosingCustom = false
+                            draft = m
+                        } label: {
+                            HStack(spacing: SR.Space.s12) {
+                                VStack(alignment: .leading, spacing: SR.Space.s4) {
+                                    Text(DailyNotification.label(m)).foregroundStyle(.primary)
+                                    if m == DailyNotification.boardOutPreset() {
+                                        Text("When the board comes out").font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                if !choosingCustom && draft == m {
+                                    Image(systemName: "checkmark").foregroundStyle(Color.sr.accentEmberText)
+                                        .accessibilityHidden(true)
+                                }
+                            }.frame(minHeight: 44).contentShape(Rectangle())
                         }
-                        .padding(.horizontal, SR.Space.s16)
-                        .frame(minHeight: 52)
-                        .overlay(alignment: .bottom) {
-                            if i < options.count - 1 {
-                                Rectangle().fill(Color.sr.borderSubtle).frame(height: 1).padding(.leading, SR.Space.s16)
-                            }
-                        }
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("notify-preset-\(m)")
+                        .accessibilityAddTraits(!choosingCustom && draft == m ? .isSelected : [])
                     }
-                    .buttonStyle(PressableStyle())
-                    .accessibilityAddTraits(minutes == m ? [.isButton, .isSelected] : .isButton)
+                    Button {
+                        choosingCustom = true
+                        detent = .large
+                    } label: {
+                        HStack {
+                            Text("Custom time").foregroundStyle(.primary)
+                            Spacer()
+                            if choosingCustom {
+                                Text(DailyNotification.label(draft)).foregroundStyle(.secondary)
+                                Image(systemName: "checkmark").foregroundStyle(Color.sr.accentEmberText)
+                                    .accessibilityHidden(true)
+                            } else {
+                                Image(systemName: "chevron.down").foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
+                        }.frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("notify-custom")
+                    .accessibilityAddTraits(choosingCustom ? .isSelected : [])
+                    if choosingCustom {
+                        DatePicker("Custom alert time", selection: customDate, in: earliest...latest, displayedComponents: .hourAndMinute)
+                            .datePickerStyle(.wheel)
+                            .labelsHidden()
+                            .accessibilityIdentifier("notify-wheel")
+                    }
+                } footer: {
+                    Text("You can change this later in Settings.")
                 }
             }
-            .srCard()
-            Text("You can change this later in Settings.")
-                .srFont(.bodySM)
-                .foregroundStyle(Color.sr.textSecondary)
-            SettingsRow(label: "Custom time", value: options.contains(minutes) ? "" : DailyNotification.label(minutes), showsDivider: false) {
-                choosingCustom = true
-            }.srCard()
-              }
+            .listStyle(.insetGrouped)
+            .navigationTitle("Notify me at")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        minutes = DailyNotification.clamped(draft)
+                        dismiss()
+                    }.fontWeight(.semibold)
+                }
             }
+            .tint(Color.sr.accentEmberText)
         }
-        .padding(.horizontal, SR.Space.s20)
-        .sheet(isPresented: $choosingCustom) {
-            TimePickerSheet(minutes: $minutes)
-                .presentationDetents([.large])
-                .presentationBackground(Color.sr.bgRaised)
+        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDragIndicator(.visible)
+        .onAppear {
+            if dynamicTypeSize.isAccessibilitySize || choosingCustom { detent = .large }
         }
     }
 }

@@ -1,0 +1,167 @@
+import XCTest
+
+/// Simulator interactions, not snapshots of mockups. Fixture mode is DEBUG-only;
+/// real network data is separately decoded and exercised by the existing smoke workflow.
+@MainActor
+final class SkillRankUITests: XCTestCase {
+    private func launch(mode: String = "normal", onboarded: Bool = true,
+                        saved: Bool = false, appearance: String = "dark", largeText: Bool = false) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment = [
+            "SKILLRANK_UI_TEST": mode,
+            "SKILLRANK_UI_ONBOARDED": onboarded ? "yes" : "no",
+            "SKILLRANK_UI_SAVED": saved ? "yes" : "no",
+            "SKILLRANK_UI_APPEARANCE": appearance,
+            "SKILLRANK_UI_LARGE_TEXT": largeText ? "yes" : "no"
+        ]
+        app.launch()
+        XCTAssertEqual(app.state, .runningForeground)
+        return app
+    }
+
+    private func tap(_ element: XCUIElement, in app: XCUIApplication) {
+        if !element.waitForExistence(timeout: 3) || !element.isHittable {
+            for _ in 0..<6 {
+                if element.exists && element.isHittable { break }
+                app.swipeUp()
+            }
+        }
+        XCTAssertTrue(element.exists && element.isHittable, "Missing or not hittable: \(element)")
+        element.tap()
+    }
+
+    private func capture(_ name: String, app: XCUIApplication) {
+        XCTAssertEqual(app.state, .runningForeground)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func tab(_ name: String, app: XCUIApplication) -> XCUIElement {
+        app.tabBars.buttons[name].firstMatch
+    }
+
+    func testOnboardingBackSkipAndNativeTimeSheet() {
+        let app = launch(onboarded: false)
+        tap(app.buttons["Get Started"], in: app)
+        capture("onboarding-fields-dark", app: app)
+        tap(app.buttons["Back to Welcome"], in: app)
+        tap(app.buttons["Get Started"], in: app)
+        tap(app.buttons["Skip"], in: app)
+        XCTAssertTrue(app.staticTexts["Choose a notification time"].waitForExistence(timeout: 5))
+        capture("onboarding-notifications-dark", app: app)
+        let time = app.buttons["notify-time-row"]
+        tap(time, in: app)
+        capture("notification-sheet-medium-dark", app: app)
+        let noon = app.buttons["notify-preset-720"]
+        tap(noon, in: app)
+        tap(app.buttons["Cancel"], in: app)
+        XCTAssertEqual(time.value as? String, "8:00")
+        tap(time, in: app)
+        tap(noon, in: app)
+        tap(app.buttons["Done"], in: app)
+        XCTAssertEqual(time.value as? String, "12:00")
+        tap(time, in: app)
+        tap(app.buttons["notify-custom"], in: app)
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5) || app.pickerWheels.firstMatch.exists)
+        capture("notification-sheet-custom-expanded", app: app)
+        tap(app.buttons["Cancel"], in: app)
+        tap(app.buttons["Not Now"], in: app)
+        XCTAssertTrue(tab("Today", app: app).waitForExistence(timeout: 5))
+    }
+
+    func testSavedEmptyLightAndSettingsAppearance() {
+        let app = launch(appearance: "light")
+        tap(tab("Saved", app: app), in: app)
+        XCTAssertTrue(app.staticTexts["Save skills to compare them later"].waitForExistence(timeout: 5))
+        capture("saved-empty-light", app: app)
+        tap(tab("Today", app: app), in: app)
+        tap(app.buttons["Settings"], in: app)
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        capture("settings-light", app: app)
+        let picker = app.buttons["appearance-picker"]
+        tap(picker, in: app)
+        tap(app.buttons["Dark"], in: app)
+        capture("settings-dark", app: app)
+        tap(app.buttons["Back to Today"], in: app)
+        capture("today-dark-after-appearance", app: app)
+    }
+
+    func testTodaySearchKeyboardAndDetailSave() {
+        let app = launch()
+        let field = app.textFields["Search skills"].firstMatch
+        tap(field, in: app)
+        field.typeText("qa-alpha")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
+        capture("today-search-keyboard", app: app)
+        let row = app.buttons["today-skill-qa/demo/alpha"]
+        tap(row, in: app)
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
+        capture("skill-detail-dark", app: app)
+        tap(app.buttons["Save"], in: app)
+        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
+        tap(app.buttons["Done"], in: app)
+        tap(tab("Saved", app: app), in: app)
+        XCTAssertTrue(app.buttons["saved-row-qa/demo/alpha"].waitForExistence(timeout: 5))
+    }
+
+    func testRepeatedUndoRestoresBothSavedItems() {
+        let app = launch(saved: true)
+        tap(tab("Saved", app: app), in: app)
+        for key in ["alpha", "beta"] {
+            tap(app.buttons["saved-actions-qa/demo/\(key)"], in: app)
+            tap(app.buttons["Remove from Saved"], in: app)
+        }
+        XCTAssertTrue(app.staticTexts["2 skills removed"].waitForExistence(timeout: 5))
+        capture("saved-multi-undo-dark", app: app)
+        tap(app.buttons["Undo"], in: app)
+        tap(app.buttons["Undo"], in: app)
+        XCTAssertTrue(app.buttons["saved-row-qa/demo/alpha"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["saved-row-qa/demo/beta"].exists)
+        capture("saved-restored-dark", app: app)
+    }
+
+    func testCompareKeepAndUndo() {
+        let app = launch(saved: true)
+        tap(tab("Saved", app: app), in: app)
+        tap(app.buttons["Compare the Two"], in: app)
+        XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
+        capture("compare-dark", app: app)
+        tap(app.buttons["Keep qa-alpha"], in: app)
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
+        tap(app.buttons["Undo"], in: app)
+        XCTAssertTrue(app.buttons["saved-row-qa/demo/beta"].waitForExistence(timeout: 5))
+    }
+
+    func testColdOfflineRetryAndCachedBoard() {
+        var app = launch(mode: "offline")
+        XCTAssertTrue(app.staticTexts["Can’t load today’s board"].waitForExistence(timeout: 5))
+        capture("today-offline-dark", app: app)
+        tap(app.buttons["Try Again"], in: app)
+        XCTAssertTrue(app.textFields["Search skills"].waitForExistence(timeout: 5))
+        app.terminate()
+        app = launch(mode: "cached", appearance: "light")
+        XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 5))
+        capture("today-cached-light", app: app)
+        tap(app.buttons["Try Again"], in: app)
+        XCTAssertTrue(app.textFields["Search skills"].waitForExistence(timeout: 5))
+    }
+
+    func testLoadingAndAccessibilityTextSize() {
+        var app = launch(mode: "loading")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Loading today’s board")).firstMatch.waitForExistence(timeout: 5))
+        capture("today-loading-dark", app: app)
+        app.terminate()
+        app = launch(onboarded: false, appearance: "light", largeText: true)
+        tap(app.buttons["Get Started"], in: app)
+        tap(app.buttons["Skip"], in: app)
+        XCTAssertTrue(app.buttons["Not Now"].waitForExistence(timeout: 5))
+        capture("onboarding-notifications-accessibility-large-light", app: app)
+        tap(app.buttons["Not Now"], in: app)
+        tap(tab("Saved", app: app), in: app)
+        capture("saved-empty-accessibility-large-light", app: app)
+        XCTAssertTrue(tab("Today", app: app).exists)
+    }
+}

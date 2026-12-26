@@ -43,6 +43,7 @@ struct SettingsView: View {
                 section("NOTIFICATIONS", footnote: "Safety alerts report Warn or Fail found during daily checks of recently ranked skills. They aren't continuous monitoring, and delivery depends on iOS. Manage notification permission in iPhone Settings.") {
                     VStack(spacing: 0) {
                         SettingsRow(label: "Preferred alert time", value: timeText) { pickingTime = true }
+                            .accessibilityIdentifier("notify-time-row")
                         SettingsToggleRow(label: "Safety alerts for saved skills", isOn: $savedWatchOn)
                         SettingsRow(label: "Notifications", value: notificationText, showsDivider: false) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
@@ -62,6 +63,7 @@ struct SettingsView: View {
                             Text("Dark").tag("dark")
                         }
                         .pickerStyle(.menu)
+                        .accessibilityIdentifier("appearance-picker")
                         .tint(Color.sr.textSecondary)
                     }
                     .frame(minHeight: 52)
@@ -92,8 +94,7 @@ struct SettingsView: View {
         .onChange(of: dailyBoardMinutes) { _, _ in Task { await DailyNotification.schedule() } }
         .sheet(isPresented: $pickingTime) {
             NotifyTimeSheet(minutes: $dailyBoardMinutes)
-                .presentationDetents([.large])
-                .presentationBackground(Color.sr.bgRaised)
+
         }
     }
 
@@ -205,6 +206,8 @@ struct SettingsRow: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
     }
 }
 
@@ -228,44 +231,6 @@ struct SettingsToggleRow: View {
             if showsDivider { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1).padding(.leading, SR.Space.s16) }
         }
         .sensoryFeedback(.selection, trigger: isOn)
-    }
-}
-
-/// Bánh xe chọn giờ cho dòng "Daily board at".
-struct TimePickerSheet: View {
-    @Binding var minutes: Int
-    @Environment(\.dismiss) private var dismiss
-    @State private var date = Date()
-
-    /// Sớm nhất là lúc bảng hôm nay đã ra, tính theo múi giờ của máy (Việt Nam 7:15, Nhật 9:15).
-    private var earliestToday: Date {
-        let m = DailyNotification.earliestAllowed()
-        return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
-    }
-
-    var body: some View {
-        VStack(spacing: SR.Space.s12) {
-            HStack {
-                Text("Daily board at").srFont(.titleMD).foregroundStyle(Color.sr.textPrimary)
-                Spacer()
-                Button("Done") {
-                    let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-                    minutes = DailyNotification.clamped((c.hour ?? 8) * 60 + (c.minute ?? 0))
-                    dismiss()
-                }
-                .srFont(.titleMD)
-                .foregroundStyle(Color.sr.accentEmberText)
-                .frame(minHeight: SR.Size.controlLg)
-            }
-            DatePicker("Time", selection: $date, in: earliestToday...(Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: Date()) ?? earliestToday), displayedComponents: .hourAndMinute)
-                .datePickerStyle(.wheel)
-                .labelsHidden()
-        }
-        .padding(.horizontal, SR.Space.s20)
-        .padding(.top, SR.Space.s12)
-        .onAppear {
-            date = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
-        }
     }
 }
 

@@ -77,6 +77,17 @@ final class SavedSkills {
     private let cloud = NSUbiquitousKeyValueStore.default
 
     init() {
+        #if DEBUG
+        if BoardStore.uiTestMode != nil {
+            if ProcessInfo.processInfo.environment["SKILLRANK_UI_SAVED"] == "yes" {
+                items = BoardStore.uiFixture().skills.prefix(2).map {
+                    SavedSkill(key: $0.key, name: $0.name, publisher: $0.publisher,
+                               summary: $0.description, savedAt: Date(), fields: $0.fields)
+                }
+            }
+            return
+        }
+        #endif
         if let data = UserDefaults.standard.data(forKey: storeKey),
            let saved = try? JSONDecoder().decode([SavedSkill].self, from: data) {
             items = saved
@@ -208,11 +219,17 @@ final class SavedSkills {
     }
 
     private func persist() {
+        #if DEBUG
+        if BoardStore.uiTestMode != nil { return }
+        #endif
         saveLocal()
         pushToCloud()
     }
 
     private func saveLocal() {
+        #if DEBUG
+        if BoardStore.uiTestMode != nil { return }
+        #endif
         if let data = try? JSONEncoder().encode(items) { UserDefaults.standard.set(data, forKey: storeKey) }
         if let data = try? JSONEncoder().encode(removed) { UserDefaults.standard.set(data, forKey: removedKey) }
     }
