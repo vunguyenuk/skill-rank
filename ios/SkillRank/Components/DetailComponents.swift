@@ -73,16 +73,19 @@ struct StatCell: View {
     var isEmpty = false
 
     var body: some View {
-        // "SkillRank/Stat": icon 20 màu icon/secondary, số, nhãn; cách 4.
+        // Leading icon and metric share one row; accessibility sizes can wrap
+        // without shrinking the value or truncating the label.
         VStack(alignment: .leading, spacing: SR.Space.s4) {
-            Image(icon)
-                .resizable()
-                .frame(width: 20, height: 20)
-                .foregroundStyle(Color.sr.iconSecondary)
-            Text(value)
-                .srFont(.statValue)
-                .foregroundStyle(Color.sr.textPrimary)
-                .monospacedDigit()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: SR.Space.s6) {
+                    statIcon
+                    statValue.fixedSize(horizontal: true, vertical: false)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: SR.Space.s6) {
+                    statIcon
+                    statValue.fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Text(label)
                 .srFont(.bodySM)
                 .foregroundStyle(Color.sr.textSecondary)
@@ -91,20 +94,37 @@ struct StatCell: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isEmpty ? "\(label): no number" : "\(label): \(value)")
     }
+
+    private var statIcon: some View {
+        Image(icon)
+            .resizable()
+            .frame(width: 20, height: 20)
+            .foregroundStyle(Color.sr.iconSecondary)
+            .accessibilityHidden(true)
+    }
+
+    private var statValue: some View {
+        Text(value)
+            .srFont(.statValue)
+            .foregroundStyle(Color.sr.textPrimary)
+            .monospacedDigit()
+    }
 }
 
 /// "SkillRank/Stat Grid": 2 cột, cách 8 ngang và 12 dọc.
 struct StatGrid: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let stats: [(icon: String, value: String, label: String, isEmpty: Bool)]
 
     var body: some View {
+        let columns = dynamicTypeSize.isAccessibilitySize ? 1 : 2
         Grid(alignment: .leading, horizontalSpacing: SR.Space.s8, verticalSpacing: SR.Space.s12) {
-            ForEach(Array(stride(from: 0, to: stats.count, by: 2)), id: \.self) { i in
+            ForEach(Array(stride(from: 0, to: stats.count, by: columns)), id: \.self) { i in
                 GridRow {
                     StatCell(icon: stats[i].icon, value: stats[i].value, label: stats[i].label, isEmpty: stats[i].isEmpty)
-                    if i + 1 < stats.count {
+                    if columns == 2 && i + 1 < stats.count {
                         StatCell(icon: stats[i + 1].icon, value: stats[i + 1].value, label: stats[i + 1].label, isEmpty: stats[i + 1].isEmpty)
-                    } else {
+                    } else if columns == 2 {
                         Color.clear.frame(height: 0)
                     }
                 }
