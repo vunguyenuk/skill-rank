@@ -5,6 +5,9 @@ on:
   push:
     branches: ["ios-*"]
     paths: ["ios/**", ".github/workflows/ios-build.yml"]
+  pull_request:
+    branches: ["ios-b1-today"]
+    paths: ["ios/**", ".github/workflows/ios-build.yml"]
   workflow_dispatch:
 
 jobs:
@@ -140,13 +143,32 @@ jobs:
         working-directory: ios
         run: |
           set -euo pipefail
+          status=0
           xcodebuild -project SkillRank.xcodeproj -scheme SkillRank \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -configuration Debug -derivedDataPath build-ui \
             -resultBundlePath ui-tests.xcresult \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
-            test 2>&1 | tee ui-tests.log | tail -100
+            test 2>&1 | tee ui-tests.log | tail -100 || status=$?
+          # Preserve failure assertions even when a later test fills the tail.
+          grep -E 'Test Case .* (passed|failed|skipped)|error:|Executed [0-9]+ tests' ui-tests.log || true
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
           grep -q 'TEST SUCCEEDED' ui-tests.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          log = Path('ui-tests.log').read_text()
+          expected = {
+              'testOnboardingBackSkipAndNativeTimeSheet', 'testSavedEmptyLightAndSettingsAppearance',
+              'testTodaySearchKeyboardAndDetailSave', 'testRepeatedUndoRestoresBothSavedItems',
+              'testCompareKeepAndUndo', 'testColdOfflineRetryAndCachedBoard',
+              'testVietnameseLanguageAndLegalSettings', 'testLoadingAndAccessibilityTextSize',
+          }
+          pattern = r"Test Case '-\[SkillRankUITests\.SkillRankUITests (test\w+)\]' (passed|failed|skipped)"
+          results = re.findall(pattern, log)
+          assert len(results) == len(expected) and set(results) == {(m, 'passed') for m in expected}, results
+          print('Verified all 8 required XCTest methods passed without skips.')
+          PY
       - name: Export and validate simulator screenshots
         if: always()
         working-directory: ios

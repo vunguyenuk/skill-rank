@@ -4,7 +4,8 @@ import Foundation
 // Catch blank capture / launch failures. A nonblank screenshot is not proof of UX quality.
 guard CommandLine.arguments.count > 1 else { fatalError("No screenshots") }
 for path in CommandLine.arguments.dropFirst() {
-    guard let image = NSBitmapImageRep(contentsOfFile: path),
+    guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)),
+          let image = NSBitmapImageRep(data: data),
           image.pixelsWide >= 300, image.pixelsHigh >= 500 else {
         fatalError("Missing or undersized screenshot: \(path)")
     }
@@ -14,7 +15,7 @@ for path in CommandLine.arguments.dropFirst() {
     let yStep = max(1, image.pixelsHigh / 125)
     for y in stride(from: image.pixelsHigh / 10, to: image.pixelsHigh * 9 / 10, by: yStep) {
         for x in stride(from: 0, to: image.pixelsWide, by: xStep) {
-            guard let c = image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+            guard let c = image.colorAt(x: x, y: y)?.usingColorSpace(NSColorSpace.deviceRGB) else { continue }
             let red = Int(c.redComponent * 15), green = Int(c.greenComponent * 15), blue = Int(c.blueComponent * 15)
             colors.insert(red * 256 + green * 16 + blue)
             count += 1

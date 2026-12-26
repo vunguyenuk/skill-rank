@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Màn Today: bảng của sáng nay, lọc "For you" theo lĩnh vực đã chọn hoặc "All".
 struct TodayView: View {
@@ -136,7 +137,7 @@ struct TodayView: View {
                 .presentationCornerRadius(SR.Radius.sheet)
                 .presentationBackground(Color.sr.bgRaised)
         }
-        .sheet(item: $openSkill) { skill in
+        .sheet(item: $openSkill, onDismiss: dismissSearchKeyboard) { skill in
             if let board = store.board {
                 SkillDetailView(skill: skill, board: board)
                     .presentationDetents([.large])
@@ -146,6 +147,12 @@ struct TodayView: View {
             }
         }
 
+    }
+
+    // A result selection ends text entry. Do not restore a keyboard over the tab bar
+    // when the detail sheet closes; keep the query and filtered results intact.
+    private func dismissSearchKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     /// Ô tìm kiếm và hàng chip, cách nhau 12.
@@ -217,7 +224,10 @@ struct TodayView: View {
                 VStack(spacing: 0) {
                     let firstUnchecked = visibleRows.firstIndex(where: \.isUnchecked)
                     ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, skill in
-                        Button { openSkill = skill } label: {
+                        Button {
+                            dismissSearchKeyboard()
+                            openSkill = skill
+                        } label: {
                             SkillRow(skill: skill,
                                      position: index + 1,
                                      showsDivider: index < visibleRows.count - 1,

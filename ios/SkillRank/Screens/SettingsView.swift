@@ -24,8 +24,6 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                BackButton(title: L10n.t("Today")) { dismiss() }
-                    .padding(.leading, -4)
                 ScreenHeader(title: L10n.t("Settings"))
 
                 section(L10n.t("YOUR FIELDS"), footnote: L10n.choose("\"For you\" on Today puts these fields first.", "Mục Dành cho bạn ưu tiên những lĩnh vực này.")) {
@@ -118,6 +116,15 @@ struct SettingsView: View {
             .padding(.horizontal, SR.Space.s20)
             .padding(.top, SR.Space.s8)
             .padding(.bottom, SR.Space.s20)
+        }
+        // Keep navigation reachable when long Settings sections are scrolled.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            BackButton(title: L10n.t("Today")) { dismiss() }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, SR.Space.s20 - 4)
+                .padding(.top, SR.Space.s8)
+                .padding(.bottom, SR.Space.s8)
+                .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
         }
         .background(Color.sr.bgCanvas)
         .toolbar(.hidden, for: .navigationBar)

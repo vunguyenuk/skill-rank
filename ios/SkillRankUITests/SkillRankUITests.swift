@@ -85,7 +85,10 @@ final class SkillRankUITests: XCTestCase {
         tap(picker, in: app)
         tap(app.buttons["Dark"], in: app)
         capture("settings-dark", app: app)
-        tap(app.buttons["Back to Today"], in: app)
+        let back = app.buttons["Back to Today"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5) && back.isHittable, "Back must remain reachable when Settings is scrolled")
+        back.tap()
+        XCTAssertTrue(app.textFields["Search skills"].waitForExistence(timeout: 5))
         capture("today-dark-after-appearance", app: app)
     }
 
@@ -103,7 +106,10 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["Save"], in: app)
         XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
         tap(app.buttons["Done"], in: app)
-        tap(tab("Saved", app: app), in: app)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 8), "Search keyboard must stay dismissed after closing detail")
+        let savedTab = tab("Saved", app: app)
+        XCTAssertTrue(savedTab.waitForExistence(timeout: 5) && savedTab.isHittable)
+        savedTab.tap()
         XCTAssertTrue(app.buttons["saved-row-qa/demo/alpha"].waitForExistence(timeout: 5))
     }
 
