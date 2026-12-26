@@ -356,3 +356,17 @@ final class SafetyNoticeContractTests: XCTestCase {
         XCTAssertEqual(SavedWatch.check(board: b, savedKeys: [key], seen: seen).seen, seen)
     }
 }
+
+
+final class LanguagePreferenceTests: XCTestCase {
+    func testSystemAndExplicitLanguageResolution() {
+        XCTAssertEqual(L10n.resolved("system", preferred: ["vi-VN", "en-US"]), "vi")
+        XCTAssertEqual(L10n.resolved("system", preferred: ["ja-JP", "vi-VN"]), "vi")
+        XCTAssertEqual(L10n.resolved("en", preferred: ["vi-VN"]), "en")
+        XCTAssertEqual(L10n.resolved("vi", preferred: ["en-US"]), "vi")
+        XCTAssertEqual(L10n.resolved("system", preferred: ["ja-JP"]), "en")
+        XCTAssertEqual(L10n.t("Today", language: "vi"), "Hôm nay")
+        XCTAssertEqual(L10n.t("Privacy Policy", language: "vi"), "Chính sách quyền riêng tư")
+        XCTAssertEqual(L10n.t("Today", language: "en"), "Today")
+    }
+}

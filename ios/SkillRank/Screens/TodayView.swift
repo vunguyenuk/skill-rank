@@ -52,11 +52,11 @@ struct TodayView: View {
     private var board: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s16) {
-                ScreenHeader(title: "Today", summary: summaryLine,
-                             trailingIcon: "teera-settings-02", trailingLabel: "Settings",
+                ScreenHeader(title: L10n.t("Today"), summary: summaryLine,
+                             trailingIcon: "teera-settings-02", trailingLabel: L10n.t("Settings"),
                              trailingAction: { showsSettings = true },
                              summaryAction: store.board == nil ? nil : { showsScoreHelp = true },
-                             summaryHint: "Explains how the hot score works")
+                             summaryHint: L10n.t("Explains how the hot score works"))
                     .onGeometryChange(for: Bool.self) { proxy in
                         // Dòng tiêu đề lớn (cao 40) đã đi khuất mép trên.
                         proxy.frame(in: .named(Self.scrollSpace)).minY < -40
@@ -91,7 +91,7 @@ struct TodayView: View {
                     } label: {
                         HStack {
                             if retrying { ProgressView() }
-                            Text(retrying ? "Refreshing…" : "Try Again").srFont(.labelMD)
+                            Text(retrying ? L10n.t("Refreshing…") : L10n.t("Try Again")).srFont(.labelMD)
                         }.frame(minHeight: 44)
                     }.disabled(retrying)
                     .foregroundStyle(Color.sr.accentEmberText)
@@ -151,12 +151,12 @@ struct TodayView: View {
     /// Ô tìm kiếm và hàng chip, cách nhau 12.
     private var controls: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
-            SearchField(text: $query, placeholder: "Search skills")
+            SearchField(text: $query, placeholder: L10n.t("Search skills"))
             ChipRow {
                 FilterChip(label: forYouLabel, dot: nil, isOn: filter == .forYou) { filter = .forYou }
-                FilterChip(label: "All", dot: nil, isOn: filter == .all) { filter = .all }
+                FilterChip(label: L10n.t("All"), dot: nil, isOn: filter == .all) { filter = .all }
                 ForEach(SkillField.allCases) { f in
-                    FilterChip(label: f.rawValue, dot: f.color, isOn: filter == .field(f)) { filter = .field(f) }
+                    FilterChip(label: L10n.t(f.rawValue), dot: f.color, isOn: filter == .field(f)) { filter = .field(f) }
                 }
             }
         }
@@ -167,7 +167,7 @@ struct TodayView: View {
     private var pinnedHeader: some View {
         VStack(spacing: 0) {
             ZStack {
-                Text("Today")
+                Text(L10n.t("Today"))
                     .srFont(.navTitle)
                     .foregroundStyle(Color.sr.textPrimary)
                     .accessibilityAddTraits(.isHeader)
@@ -180,7 +180,7 @@ struct TodayView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
-                    .accessibilityLabel("Settings")
+                    .accessibilityLabel(L10n.t("Settings"))
                 }
                 .padding(.trailing, SR.Space.s20 - 10)
             }
@@ -202,15 +202,15 @@ struct TodayView: View {
             let visibleRows = rows(from: board)
             if visibleRows.isEmpty {
                 if !trimmedQuery.isEmpty {
-                    Text("No skills on today’s board match.")
+                    Text(L10n.t("No skills on today’s board match."))
                         .srFont(.bodyMD)
                         .foregroundStyle(Color.sr.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, SR.Space.s20)
                } else {
                     EmptyState(icon: "teera-information-circle",
-                               title: "Nothing in this field today",
-                               message: "Switch to All to see the whole board.")
+                               title: L10n.t("Nothing in this field today"),
+                               message: L10n.t("Switch to All to see the whole board."))
                         .frame(minHeight: 320)
                 }
            } else {
@@ -231,7 +231,7 @@ struct TodayView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle())
-                        .accessibilityHint("Opens the skill’s details")
+                        .accessibilityHint(L10n.t("Opens the skill’s details"))
                         .accessibilityIdentifier("today-skill-\(skill.key)")
                     }
                 }
@@ -246,13 +246,13 @@ struct TodayView: View {
             .padding(.horizontal, SR.Space.s16)
             .srCard()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Loading today’s board")
+            .accessibilityLabel(L10n.t("Loading today’s board"))
         } else {
             EmptyState(illustration: "Illustration-ConnectivityHub-Dark",
                        icon: "teera-alert-circle",
-                       title: "Can’t load today’s board",
-                       message: "Connect to the internet and try again. Your saved skills are still on the Saved tab.",
-                       actionTitle: "Try Again") {
+                       title: L10n.t("Can’t load today’s board"),
+                       message: L10n.t("Connect to the internet and try again. Your saved skills are still on the Saved tab."),
+                       actionTitle: L10n.t("Try Again")) {
                 Task { await store.refresh(force: true) }
             }
             .frame(minHeight: 420)
@@ -306,7 +306,7 @@ struct TodayView: View {
 
     private var forYouLabel: String {
         let n = selectedFields.count
-        return n == 0 ? "For you" : "For you · \(n) field\(n == 1 ? "" : "s")"
+        return n == 0 ? L10n.t("For you") : L10n.choose("For you · \(n) field\(n == 1 ? "" : "s")", "Dành cho bạn · \(n) lĩnh vực")
     }
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
@@ -341,38 +341,38 @@ struct TodayView: View {
 
     private var summaryLine: String? {
         guard let board = store.board else {
-            return store.phase == .loading ? "Loading today’s board…" : "No board on this phone yet."
+            return store.phase == .loading ? L10n.t("Loading today’s board…") : L10n.t("No board on this phone yet.")
         }
         let total = board.skills.count
         let base: String
         if store.isStale {
-            base = "Board from \(board.date) · \(total) skills"
+            base = L10n.choose("Board from \(board.date) · \(total) skills", "Bảng ngày \(board.date) · \(total) skill")
         } else if board.date != Self.boardLocalDateString {
-            base = "Latest board: \(board.date) · \(total) skills"
+            base = L10n.choose("Latest board: \(board.date) · \(total) skills", "Bảng mới nhất: \(board.date) · \(total) skill")
         } else if board.firstDay {
-            base = "First board today · \(total) skills"
+            base = L10n.choose("First board today · \(total) skills", "Bảng đầu tiên hôm nay · \(total) skill")
         } else {
             let newCount = board.skills.filter(\.isNew).count
-            base = newCount > 0 ? "\(newCount) new on your board · \(total) skills" : "\(total) skills on today’s board"
+            base = newCount > 0 ? L10n.choose("\(newCount) new on your board · \(total) skills", "\(newCount) skill mới · \(total) skill") : L10n.choose("\(total) skills on today’s board", "\(total) skill trong bảng hôm nay")
         }
         // Nhãn cột HOT SCORE trong thẻ đã bỏ (Vu, 23/12): nói cách xếp hạng ở dòng này.
-        return base + " · Ranked by hot score"
+        return base + L10n.t(" · Ranked by hot score")
     }
 
     private var banners: [(message: String, tone: SRBanner.Tone)] {
         guard let board = store.board else { return [] }
         var list: [(message: String, tone: SRBanner.Tone)] = []
         if store.isStale {
-            list.append(("A newer board is due. Showing the last available board from \(board.date). Safety results may be out of date.", .warning))
+            list.append((L10n.choose("A newer board is due. Showing the last available board from \(board.date). Safety results may be out of date.", "Đã đến giờ bảng mới. Đang hiển thị bảng ngày \(board.date). Kết quả an toàn có thể đã cũ."), .warning))
         }
         if store.isOffline {
-            list.append(("Couldn’t refresh. Showing the board from \(board.date) saved on this phone.", .neutral))
+            list.append((L10n.choose("Couldn’t refresh. Showing the board from \(board.date) saved on this phone.", "Không cập nhật được. Đang dùng bảng ngày \(board.date) đã lưu trên máy."), .neutral))
         }
         if !board.missing.isEmpty {
             let names = board.missing.map { SourceInfo.displayName[$0.source] ?? $0.source }
             let left = max(0, SourceInfo.totalSources - board.missing.count)
-            let who = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last!
-            list.append(("\(who) didn’t answer at 7:00. Scores use the other \(left) sources.", .warning))
+            let who = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + L10n.choose(" and ", " và ") + names.last!
+            list.append((L10n.choose("\(who) didn’t answer at 7:00. Scores use the other \(left) sources.", "\(who) không phản hồi lúc 7:00. Điểm tính từ \(left) nguồn còn lại."), .warning))
         }
         return list
     }

@@ -14,6 +14,7 @@ required = {
     "saved-restored-dark", "compare-dark", "today-offline-dark", "today-cached-light",
     "today-loading-dark", "onboarding-notifications-accessibility-large-light",
     "saved-empty-accessibility-large-light",
+    "today-vietnamese-dark", "settings-legal-vietnamese-dark",
 }
 manifest = json.loads((source / "manifest.json").read_text())
 found = set()

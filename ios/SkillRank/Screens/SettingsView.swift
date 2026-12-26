@@ -14,6 +14,8 @@ struct SettingsView: View {
     @State private var notificationsOn: Bool?
     @State private var pickingTime = false
     @AppStorage("appearance") private var appearance = "dark"
+    @AppStorage(L10n.key) private var language = "system"
+    @State private var legalLinkFailed = false
 
     private var selected: Set<String> {
         Set(selectedFieldsRaw.split(separator: ",").map(String.init).filter { !$0.isEmpty })
@@ -22,11 +24,11 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                BackButton(title: "Today") { dismiss() }
+                BackButton(title: L10n.t("Today")) { dismiss() }
                     .padding(.leading, -4)
-                ScreenHeader(title: "Settings")
+                ScreenHeader(title: L10n.t("Settings"))
 
-                section("YOUR FIELDS", footnote: "\"For you\" on Today puts these fields first.") {
+                section(L10n.t("YOUR FIELDS"), footnote: L10n.choose("\"For you\" on Today puts these fields first.", "Mục Dành cho bạn ưu tiên những lĩnh vực này.")) {
                     VStack(spacing: 0) {
                         ForEach(Array(SkillField.allCases.enumerated()), id: \.element.id) { index, field in
                             FieldOption(field: field,
@@ -40,12 +42,12 @@ struct SettingsView: View {
                     .padding(.trailing, SR.Space.s12)
                 }
 
-                section("NOTIFICATIONS", footnote: "Safety alerts report Warn or Fail found during daily checks of recently ranked skills. They aren't continuous monitoring, and delivery depends on iOS. Manage notification permission in iPhone Settings.") {
+                section(L10n.t("NOTIFICATIONS"), footnote: L10n.t("Safety alerts report Warn or Fail found during daily checks of recently ranked skills. They aren't continuous monitoring, and delivery depends on iOS. Manage notification permission in iPhone Settings.")) {
                     VStack(spacing: 0) {
-                        SettingsRow(label: "Preferred alert time", value: timeText) { pickingTime = true }
+                        SettingsRow(label: L10n.t("Preferred alert time"), value: timeText) { pickingTime = true }
                             .accessibilityIdentifier("notify-time-row")
-                        SettingsToggleRow(label: "Safety alerts for saved skills", isOn: $savedWatchOn)
-                        SettingsRow(label: "Notifications", value: notificationText, showsDivider: false) {
+                        SettingsToggleRow(label: L10n.t("Safety alerts for saved skills"), isOn: $savedWatchOn)
+                        SettingsRow(label: L10n.t("Notifications"), value: notificationText, showsDivider: false) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                                 UIApplication.shared.open(url)
                             }
@@ -53,14 +55,14 @@ struct SettingsView: View {
                     }
                 }
 
-                section("APPEARANCE", footnote: "Choose how SkillRank looks.") {
+                section(L10n.t("APPEARANCE"), footnote: L10n.t("Choose how SkillRank looks.")) {
                     HStack {
-                        Text("Appearance").srFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
+                        Text(L10n.t("Appearance")).srFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
                         Spacer()
-                        Picker("Appearance", selection: $appearance) {
-                            Text("System").tag("system")
-                            Text("Light").tag("light")
-                            Text("Dark").tag("dark")
+                        Picker(L10n.t("Appearance"), selection: $appearance) {
+                            Text(L10n.t("System")).tag("system")
+                            Text(L10n.t("Light")).tag("light")
+                            Text(L10n.t("Dark")).tag("dark")
                         }
                         .pickerStyle(.menu)
                         .accessibilityIdentifier("appearance-picker")
@@ -70,14 +72,46 @@ struct SettingsView: View {
                     .padding(.horizontal, SR.Space.s16)
                 }
 
-                section("ABOUT", footnote: "Read how SkillRank handles data or get help.") {
+                section(L10n.choose("LANGUAGE", "NGÔN NGỮ"), footnote: L10n.choose("Changing language returns you to Today. Skill names and source descriptions remain in their original language.", "Đổi ngôn ngữ sẽ trở về Hôm nay. Tên skill và mô tả từ nguồn giữ nguyên ngôn ngữ gốc.")) {
+                    HStack {
+                        Text(L10n.choose("Language", "Ngôn ngữ")).srFont(.bodyLG)
+                            .foregroundStyle(Color.sr.textPrimary)
+                        Spacer()
+                        Picker(L10n.choose("Language", "Ngôn ngữ"), selection: $language) {
+                            Text(L10n.t("System")).tag("system")
+                            Text("English").tag("en")
+                            Text("Tiếng Việt").tag("vi")
+                        }
+                        .pickerStyle(.menu)
+                        .accessibilityIdentifier("language-picker")
+                        .tint(Color.sr.textSecondary)
+                    }
+                    .frame(minHeight: 52)
+                    .padding(.horizontal, SR.Space.s16)
+                }
+
+                section(L10n.choose("LEGAL & SUPPORT", "PHÁP LÝ & HỖ TRỢ"), footnote: L10n.choose("Policies and support open in your browser. Source and safety information is in each skill’s details.", "Chính sách và hỗ trợ mở trong trình duyệt. Thông tin nguồn và an toàn nằm trong chi tiết skill.")) {
                     VStack(spacing: 0) {
-                        SettingsRow(label: "Privacy Policy", value: "") {
-                            if let url = URL(string: "https://skill-rank-ecru.vercel.app/privacy") { openURL(url) }
+                        SettingsRow(label: L10n.t("Privacy Policy"), value: "") {
+                            openLegal("https://skill-rank-ecru.vercel.app/privacy")
                         }
-                        SettingsRow(label: "Support", value: "", showsDivider: false) {
-                            if let url = URL(string: "https://skill-rank-ecru.vercel.app/support") { openURL(url) }
+                        .accessibilityIdentifier("legal-privacy")
+                        SettingsRow(label: L10n.choose("Apple Standard EULA", "Điều khoản Apple (EULA)"), value: "") {
+                            openLegal("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")
                         }
+                        .accessibilityIdentifier("legal-eula")
+                        SettingsRow(label: L10n.t("Support"), value: "") {
+                            openLegal("https://skill-rank-ecru.vercel.app/support")
+                        }
+                        .accessibilityIdentifier("legal-support")
+                        HStack {
+                            Text(L10n.choose("Version", "Phiên bản")).srFont(.bodyLG)
+                            Spacer()
+                            Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
+                                .srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
+                        }
+                        .padding(.horizontal, SR.Space.s16)
+                        .frame(minHeight: 52)
                     }
                 }
             }
@@ -92,9 +126,21 @@ struct SettingsView: View {
             if phase == .active { Task { await readNotificationStatus() } }
         }
         .onChange(of: dailyBoardMinutes) { _, _ in Task { await DailyNotification.schedule() } }
+        .alert(L10n.choose("Couldn’t open link", "Không mở được liên kết"), isPresented: $legalLinkFailed) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(L10n.choose("Try again when you’re connected.", "Thử lại khi có kết nối mạng."))
+        }
         .sheet(isPresented: $pickingTime) {
             NotifyTimeSheet(minutes: $dailyBoardMinutes)
 
+        }
+    }
+
+    private func openLegal(_ address: String) {
+        guard let url = URL(string: address) else { legalLinkFailed = true; return }
+        openURL(url) { accepted in
+            if !accepted { legalLinkFailed = true }
         }
     }
 
@@ -125,8 +171,8 @@ struct SettingsView: View {
 
     private var notificationText: String {
         switch notificationsOn {
-        case .some(true): return "On"
-        case .some(false): return "Off"
+        case .some(true): return L10n.t("On")
+        case .some(false): return L10n.t("Off")
         case .none: return ""
         }
     }
@@ -148,7 +194,7 @@ struct FieldOption: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Circle().fill(field.color).frame(width: 8, height: 8).frame(width: 18, height: 18)
-                Text(field.rawValue)
+                Text(L10n.t(field.rawValue))
                     .srFont(.bodyLG)
                     .foregroundStyle(Color.sr.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -171,7 +217,7 @@ struct FieldOption: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel(field.rawValue)
+        .accessibilityLabel(L10n.t(field.rawValue))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

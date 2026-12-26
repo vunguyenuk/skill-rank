@@ -89,21 +89,21 @@ struct SkillRow: View {
     private var safetyBadge: some View {
         if skill.isUnchecked {
             if let badgeTip {
-                SRBadge(label: "Not safety-checked", tone: .warning).fixedSize()
+                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize()
                     .firstVisitTip(isPresented: badgeTip, onDismiss: onBadgeTipDismiss) {
-                        FirstVisitTip(title: "Not safety-checked",
-                                      message: "skills.sh hasn’t run its security checks on this skill yet. Read what it does before you install it.",
-                                      step: "2 OF 2", action: "Got it", onAction: onBadgeTip)
+                        FirstVisitTip(title: L10n.t("Not safety-checked"),
+                                      message: L10n.t("skills.sh hasn’t run its security checks on this skill yet. Read what it does before you install it."),
+                                      step: L10n.t("2 OF 2"), action: L10n.t("Got it"), onAction: onBadgeTip)
                     }
             } else {
-                SRBadge(label: "Not safety-checked", tone: .warning).fixedSize()
+                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize()
             }
         }
     }
 
     private var repoLine: String? {
         if let repo = skill.repo, !repo.isEmpty { return repo }
-        return skill.publisher.map { "by \($0)" }
+        return skill.publisher.map { L10n.choose("by \($0)", "bởi \($0)") }
     }
 
     /// Dòng cuối như Figma 24/12: chấm màu + ngành · logo (chỉ GitHub, Awesome list) · tên nguồn đầy đủ, cách 4.
@@ -120,7 +120,7 @@ struct SkillRow: View {
                 if let field {
                     HStack(spacing: SR.Space.s6) {
                         Circle().fill(field.color).frame(width: 8, height: 8)
-                        Text(field.rawValue)
+                        Text(L10n.t(field.rawValue))
                     }
                     if !names.isEmpty { Text("·") }
                 }
@@ -141,11 +141,11 @@ struct SkillRow: View {
                 .monospacedDigit()
                 .foregroundStyle(Color.sr.textPrimary)
                 .frame(height: nameLine)
-                .accessibilityLabel("Hot score \(ScoreText.number(skill.score, places: 3))")
+                .accessibilityLabel(L10n.choose("Hot score \(ScoreText.number(skill.score, places: 3))", "Điểm xu hướng \(ScoreText.number(skill.score, places: 3))"))
                 .modifier(OptionalTip(isPresented: scoreTip, onDismiss: onScoreTipDismiss) {
-                    FirstVisitTip(title: "Hot score",
-                                  message: "How much attention a skill got in the last day. Tap the i next to \u{201C}Ranked by hot score\u{201D} to see how it adds up.",
-                                  step: "1 OF 2", action: "Next", onAction: onScoreTip)
+                    FirstVisitTip(title: L10n.t("Hot score"),
+                                  message: L10n.choose("How much attention a skill got in the last day. Tap the i next to \u{201C}Ranked by hot score\u{201D} to see how it adds up.", "Mức độ quan tâm đến skill trong ngày qua. Chạm biểu tượng i cạnh Xếp theo điểm xu hướng để xem cách tính."),
+                                  step: L10n.t("1 OF 2"), action: L10n.t("Next"), onAction: onScoreTip)
                 })
             change
         }
@@ -158,25 +158,25 @@ struct SkillRow: View {
             // Dòng trên đầu màn đã ghi "First board today", nên ở đây không nhắc lại.
             EmptyView()
         } else if skill.isNew || skill.rankChange == nil {
-            Text("New")
+            Text(L10n.t("New"))
                 .srFont(.bodySMMedium)
                 .foregroundStyle(Color.sr.accentEmberText)
-                .accessibilityLabel("New on the board today")
+                .accessibilityLabel(L10n.t("New on the board today"))
         } else if let delta = skill.rankChange, delta > 0 {
             Text("▲ \(delta)")
                 .srFont(.bodySMMedium)
                 .foregroundStyle(Color.sr.statusSuccessText)
-                .accessibilityLabel("Up \(delta) places")
+                .accessibilityLabel(L10n.choose("Up \(delta) places", "Tăng \(delta) hạng"))
         } else if let delta = skill.rankChange, delta < 0 {
             Text("▼ \(-delta)")
                 .srFont(.bodySMMedium)
                 .foregroundStyle(Color.sr.statusDangerText)
-                .accessibilityLabel("Down \(-delta) places")
+                .accessibilityLabel(L10n.choose("Down \(-delta) places", "Giảm \(-delta) hạng"))
         } else {
             Text("—")
                 .srFont(.bodySMMedium)
                 .foregroundStyle(Color.sr.textTertiary)
-                .accessibilityLabel("Same place as yesterday")
+                .accessibilityLabel(L10n.t("Same place as yesterday"))
         }
     }
 
@@ -192,7 +192,7 @@ struct SkillRow: View {
 /// Nhãn cột "HOT SCORE" ở đầu thẻ bảng, canh với cột số (chừa mũi tên 16 + khoảng 12).
 struct BoardColumnLabel: View {
     var body: some View {
-        Text("HOT SCORE")
+        Text(L10n.t("HOT SCORE"))
             .srFont(.monoLabel)
             .foregroundStyle(Color.sr.textTertiary)
             .frame(maxWidth: .infinity, alignment: .trailing)

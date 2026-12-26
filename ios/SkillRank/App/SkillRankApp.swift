@@ -4,6 +4,7 @@ import UserNotifications
 @main
 struct SkillRankApp: App {
     @AppStorage("appearance") private var appearance = "dark"
+    @AppStorage(L10n.key) private var language = "system"
     @State private var store = BoardStore()
     @State private var saved = SavedSkills()
 
@@ -14,6 +15,7 @@ struct SkillRankApp: App {
             let e = ProcessInfo.processInfo.environment
             UserDefaults.standard.set(e["SKILLRANK_UI_ONBOARDED"] == "yes", forKey: "onboarded")
             UserDefaults.standard.set(e["SKILLRANK_UI_APPEARANCE"] ?? "dark", forKey: "appearance")
+            UserDefaults.standard.set(e["SKILLRANK_UI_LANGUAGE"] ?? "en", forKey: L10n.key)
             UserDefaults.standard.set("Design,Engineering", forKey: "selectedFields")
             UserDefaults.standard.set(8 * 60, forKey: DailyNotification.minutesKey)
             UserDefaults.standard.set(true, forKey: "todayTipsSeen")
@@ -30,6 +32,8 @@ struct SkillRankApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .id(language) // Rebuild navigation labels consistently on a language change.
+                .environment(\.locale, L10n.locale)
                 .environment(store)
                 .environment(saved)
                 #if DEBUG
@@ -80,10 +84,10 @@ struct RootView: View {
     private var tabs: some View {
         // Icon của Teera: tab đang chọn dùng bản tô đặc, như trong Figma.
         TabView(selection: $selection) {
-            Tab("Today", image: selection == .today ? "teera-sun-03-solid" : "teera-sun-03", value: AppTab.today) {
+            Tab(L10n.t("Today"), image: selection == .today ? "teera-sun-03-solid" : "teera-sun-03", value: AppTab.today) {
                 TodayView()
             }
-            Tab("Saved", image: selection == .saved ? "teera-library-solid" : "teera-library", value: AppTab.saved) {
+            Tab(L10n.t("Saved"), image: selection == .saved ? "teera-library-solid" : "teera-library", value: AppTab.saved) {
                 SavedView()
             }
         }

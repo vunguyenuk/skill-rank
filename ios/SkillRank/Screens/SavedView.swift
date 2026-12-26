@@ -43,21 +43,21 @@ struct SavedView: View {
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
-                ScreenHeader(title: "Saved", summary: summary)
+                ScreenHeader(title: L10n.t("Saved"), summary: summary)
                 if saved.items.isEmpty {
                     EmptyState(illustration: "Illustration-SavedSkills",
                                icon: "teera-library",
-                               title: "Save skills to compare them later",
-                               message: "Tap Save at the bottom of any skill. Saved skills stay on this phone, even offline.")
+                               title: L10n.t("Save skills to compare them later"),
+                               message: L10n.t("Tap Save at the bottom of any skill. Saved skills stay on this phone, even offline."))
                         .frame(minHeight: 420)
                 } else {
-                    SearchField(text: $query, placeholder: "Search saved skills")
+                    SearchField(text: $query, placeholder: L10n.t("Search saved skills"))
                     FieldChips(selected: $field)
                     if let pair = overlap {
                         CompareHint(first: pair.0, second: pair.1) { comparing = true }
                     }
                     if shown.isEmpty {
-                        Text("No saved skills match.")
+                        Text(L10n.t("No saved skills match."))
                             .srFont(.bodyMD)
                             .foregroundStyle(Color.sr.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .center)
@@ -77,14 +77,14 @@ struct SavedView: View {
                                     }
                                     .buttonStyle(PressableStyle())
                                     .accessibilityIdentifier("saved-row-\(item.key)")
-                                    .accessibilityHint("Opens the skill’s details")
+                                    .accessibilityHint(L10n.t("Opens the skill’s details"))
                                 } else {
                                     SavedRow(item: item, opens: false, showsDivider: false,
                                              safetyNotice: notice, missingFromBoard: onBoard == nil)
                                 }
                                 Menu {
                                     Button(role: .destructive) { remove(item) } label: {
-                                        Label("Remove from Saved", systemImage: "trash")
+                                        Label(L10n.t("Remove from Saved"), systemImage: "trash")
                                     }
                                 } label: {
                                     Image(systemName: "ellipsis")
@@ -92,7 +92,7 @@ struct SavedView: View {
                                         .frame(width: 44, height: 44)
                                         .contentShape(Rectangle())
                                 }
-                                .accessibilityLabel("Actions for \(item.name)")
+                                .accessibilityLabel(L10n.choose("Actions for \(item.name)", "Thao tác cho \(item.name)"))
                                 .accessibilityIdentifier("saved-actions-\(item.key)")
                             }
                             .overlay(alignment: .bottom) {
@@ -100,7 +100,7 @@ struct SavedView: View {
                                     Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
                                 }
                             }
-                            .accessibilityAction(named: "Remove from Saved") { remove(item) }
+                            .accessibilityAction(named: Text(L10n.t("Remove from Saved"))) { remove(item) }
                         }
                     }
                     .padding(.horizontal, SR.Space.s16)
@@ -115,11 +115,11 @@ struct SavedView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let undo = undoStack.last {
-                let message = undoStack.count == 1 ? "Removed \(undo.item.name)" : "\(undoStack.count) skills removed"
-                SRToast(message: message, actionTitle: "Undo") { restoreLast() }
+                let message = undoStack.count == 1 ? L10n.choose("Removed \(undo.item.name)", "Đã xóa \(undo.item.name)") : L10n.choose("\(undoStack.count) skills removed", "Đã xóa \(undoStack.count) skill")
+                SRToast(message: message, actionTitle: L10n.t("Undo")) { restoreLast() }
                     .padding(.horizontal, SR.Space.s20)
                     .padding(.bottom, SR.Space.s12)
-                    .accessibilityAction(named: "Dismiss undo") { clearUndo() }
+                    .accessibilityAction(named: Text(L10n.t("Dismiss undo"))) { clearUndo() }
                     .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -165,7 +165,7 @@ struct SavedView: View {
         guard let removed = saved.remove(item.key) else { return }
         UISelectionFeedbackGenerator().selectionChanged()
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { undoStack.append(removed) }
-        UIAccessibility.post(notification: .announcement, argument: "Removed \(removed.item.name). Undo available.")
+        UIAccessibility.post(notification: .announcement, argument: L10n.choose("Removed \(removed.item.name). Undo available.", "Đã xóa \(removed.item.name). Có thể hoàn tác."))
         restartUndoTimer()
     }
 
@@ -173,7 +173,7 @@ struct SavedView: View {
         guard let undo = undoStack.last else { return }
         saved.restore(undo.item, at: undo.index)
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { _ = undoStack.popLast() }
-        UIAccessibility.post(notification: .announcement, argument: "Restored \(undo.item.name)")
+        UIAccessibility.post(notification: .announcement, argument: L10n.choose("Restored \(undo.item.name)", "Đã khôi phục \(undo.item.name)"))
         restartUndoTimer()
     }
 
@@ -193,7 +193,7 @@ struct SavedView: View {
 
     private var summary: String {
         let n = saved.items.count
-        return n == 0 ? "Nothing saved yet" : "\(n) skill\(n == 1 ? "" : "s")"
+        return n == 0 ? L10n.t("Nothing saved yet") : L10n.choose("\(n) skill\(n == 1 ? "" : "s")", "\(n) skill")
     }
 }
 
@@ -228,22 +228,22 @@ struct SavedRow: View {
             if let first = item.fields?.first, let f = SkillField(rawValue: first) {
                 HStack(spacing: SR.Space.s6) {
                     Circle().fill(f.color).frame(width: 8, height: 8)
-                    Text(f.rawValue)
+                    Text(L10n.t(f.rawValue))
                         .srFont(.captionRegular)
                         .foregroundStyle(Color.sr.textSecondary)
                 }
             }
             if let notice = safetyNotice {
-                Label("Safety warning · \(notice.riskyResults.map { "\($0.provider): \($0.status.uppercased())" }.joined(separator: ", "))",
+                Label(L10n.choose("Safety warning · \(notice.riskyResults.map { "\($0.provider): \($0.status.uppercased())" }.joined(separator: ", "))", "Cảnh báo an toàn · \(notice.riskyResults.map { "\($0.provider): \($0.status.uppercased())" }.joined(separator: ", "))"),
                       systemImage: "exclamationmark.triangle.fill")
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.statusWarningText)
                     .multilineTextAlignment(.leading)
-                Text("Last reported \(String(notice.observedAt.prefix(10))) · Review before use.")
+                Text(L10n.choose("Last reported \(String(notice.observedAt.prefix(10))) · Review before use.", "Báo cáo ngày \(String(notice.observedAt.prefix(10))) · Kiểm tra trước khi dùng."))
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
             } else if missingFromBoard {
-                Text("Not on the latest board · Current safety status unknown")
+                Text(L10n.t("Not on the latest board · Current safety status unknown"))
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
             }
@@ -281,7 +281,7 @@ struct SearchField: View {
                         .foregroundStyle(Color.sr.textTertiary)
                         .frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("Clear search")
+                .accessibilityLabel(L10n.t("Clear search"))
                 .padding(.trailing, -14)
             }
         }
@@ -298,9 +298,9 @@ struct FieldChips: View {
 
     var body: some View {
         ChipRow {
-            FilterChip(label: "All", dot: nil, isOn: selected == nil) { selected = nil }
+            FilterChip(label: L10n.t("All"), dot: nil, isOn: selected == nil) { selected = nil }
             ForEach(SkillField.allCases) { f in
-                FilterChip(label: f.rawValue, dot: f.color, isOn: selected == f) { selected = f }
+                FilterChip(label: L10n.t(f.rawValue), dot: f.color, isOn: selected == f) { selected = f }
             }
         }
     }

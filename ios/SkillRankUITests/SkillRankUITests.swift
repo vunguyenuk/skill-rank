@@ -149,6 +149,33 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(app.textFields["Search skills"].waitForExistence(timeout: 5))
     }
 
+    func testVietnameseLanguageAndLegalSettings() {
+        let app = launch()
+        tap(app.buttons["Settings"], in: app)
+        tap(app.buttons["language-picker"], in: app)
+        tap(app.buttons["Tiếng Việt"], in: app)
+        XCTAssertTrue(tab("Hôm nay", app: app).waitForExistence(timeout: 8))
+        capture("today-vietnamese-dark", app: app)
+        tap(app.buttons["Cài đặt"], in: app)
+        let privacy = app.buttons["legal-privacy"]
+        for _ in 0..<6 {
+            if privacy.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(privacy.exists && privacy.isHittable)
+        XCTAssertTrue(app.buttons["legal-eula"].exists)
+        XCTAssertTrue(app.buttons["legal-support"].exists)
+        capture("settings-legal-vietnamese-dark", app: app)
+        let picker = app.buttons["language-picker"]
+        for _ in 0..<4 {
+            if picker.isHittable { break }
+            app.swipeDown()
+        }
+        tap(picker, in: app)
+        tap(app.buttons["English"], in: app)
+        XCTAssertTrue(tab("Today", app: app).waitForExistence(timeout: 8))
+    }
+
     func testLoadingAndAccessibilityTextSize() {
         var app = launch(mode: "loading")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Loading today’s board")).firstMatch.waitForExistence(timeout: 5))

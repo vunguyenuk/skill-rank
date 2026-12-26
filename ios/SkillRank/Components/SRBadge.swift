@@ -37,9 +37,9 @@ struct SRBadge: View {
 
 #Preview {
     VStack(alignment: .leading, spacing: 12) {
-        SRBadge(label: "Top today", tone: .success)
-        SRBadge(label: "Not safety-checked", tone: .warning)
-        SRBadge(label: "Not enough data", tone: .neutral, showsDot: false)
+        SRBadge(label: L10n.t("Top today"), tone: .success)
+        SRBadge(label: L10n.t("Not safety-checked"), tone: .warning)
+        SRBadge(label: L10n.t("Not enough data"), tone: .neutral, showsDot: false)
     }
     .padding()
     .background(Color.sr.bgCanvas)

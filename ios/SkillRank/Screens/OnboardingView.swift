@@ -32,14 +32,14 @@ struct OnboardingView: View {
                         .srFont(.headingH2)
                         .foregroundStyle(Color.sr.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Discover trending agent skills every day in the fields you choose. See why each one is popular, how much room it takes up in Claude, and copy a prompt for Claude or Codex.")
+                    Text(L10n.t("Discover trending agent skills every day in the fields you choose. See why each one is popular, how much room it takes up in Claude, and copy a prompt for Claude or Codex."))
                         .srFont(.bodyLG)
                         .foregroundStyle(Color.sr.textSecondary)
                     preview
                 }
                 .padding(.top, 34)
             }
-            SRButton(title: "Get Started") { step = 1 }
+            SRButton(title: L10n.t("Get Started")) { step = 1 }
                 .padding(.bottom, SR.Space.s20)
         }
         .padding(.horizontal, SR.Space.s20)
@@ -62,7 +62,7 @@ struct OnboardingView: View {
         .padding(.vertical, SR.Space.s4)
         .srCard()
         .allowsHitTesting(false)
-        .accessibilityLabel("Preview of today’s board")
+        .accessibilityLabel(L10n.t("Preview of today’s board"))
     }
 
     // MARK: Bước 1: lĩnh vực
@@ -75,9 +75,9 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SR.Space.s20) {
-                    BackButton(title: "Welcome") { step = 0 }
-                    stepHeader("STEP 1 OF 2", title: "What do you work on?",
-                               body: "“For you” on Today puts these fields first. You can switch to All any time.")
+                    BackButton(title: L10n.t("Welcome")) { step = 0 }
+                    stepHeader(L10n.t("STEP 1 OF 2"), title: L10n.t("What do you work on?"),
+                               body: L10n.t("“For you” on Today puts these fields first. You can switch to All any time."))
                     VStack(spacing: 0) {
                         ForEach(Array(SkillField.allCases.enumerated()), id: \.element.id) { i, field in
                             FieldOption(field: field, isSelected: selected.contains(field.rawValue),
@@ -87,14 +87,14 @@ struct OnboardingView: View {
                     .padding(.horizontal, SR.Space.s16)
                     .padding(.vertical, SR.Space.s4)
                     .srCard()
-                    Text("Pick as many as you like.")
+                    Text(L10n.t("Pick as many as you like."))
                         .srFont(.bodySM)
                         .foregroundStyle(Color.sr.textTertiary)
                 }
             }
             VStack(spacing: SR.Space.s8) {
-                SRButton(title: "Continue") { step = 2 }
-                SRButton(title: "Skip", style: .ghost) { selectedFieldsRaw = ""; step = 2 }
+                SRButton(title: L10n.t("Continue")) { step = 2 }
+                SRButton(title: L10n.t("Skip"), style: .ghost) { selectedFieldsRaw = ""; step = 2 }
             }
             .padding(.bottom, SR.Space.s20)
         }
@@ -114,12 +114,12 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
               VStack(alignment: .leading, spacing: SR.Space.s20) {
-                BackButton(title: "Fields") { step = 1 }
-                stepHeader("STEP 2 OF 2", title: "Choose a notification time",
-                           body: "Get an alert when a new skill enters the global Top 10. Delivery depends on iOS background refresh. Safety alerts for saved skills are optional in Settings.")
+                BackButton(title: L10n.t("Fields")) { step = 1 }
+                stepHeader(L10n.t("STEP 2 OF 2"), title: L10n.t("Choose a notification time"),
+                           body: L10n.t("Get an alert when a new skill enters the global Top 10. Delivery depends on iOS background refresh. Safety alerts for saved skills are optional in Settings."))
                 NotificationPreview(minutes: dailyBoardMinutes)
                     .onAppear { dailyBoardMinutes = DailyNotification.clamped(dailyBoardMinutes) }
-                SettingsRow(label: "Notify me at", value: DailyNotification.label(dailyBoardMinutes), showsDivider: false) {
+                SettingsRow(label: L10n.t("Notify me at"), value: DailyNotification.label(dailyBoardMinutes), showsDivider: false) {
                     pickingTime = true
                 }
                 .srCard()
@@ -139,13 +139,13 @@ struct OnboardingView: View {
               .padding(.bottom, SR.Space.s20)
             }
             VStack(spacing: SR.Space.s8) {
-                SRButton(title: "Turn On Notifications") {
+                SRButton(title: L10n.t("Turn On Notifications")) {
                     Task {
                         _ = await DailyNotification.requestAndSchedule()
                         onboarded = true
                     }
                 }
-                SRButton(title: "Not Now", style: .ghost) { onboarded = true }
+                SRButton(title: L10n.t("Not Now"), style: .ghost) { onboarded = true }
             }
             .padding(.bottom, SR.Space.s20)
         }
@@ -185,12 +185,12 @@ struct NotificationPreview: View {
                 .overlay(SRIcon(name: "teera-sun-03-solid", size: 20).foregroundStyle(Color.sr.accentEmber))
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text("New skill in the Top 10")
+                    Text(L10n.t("New skill in the Top 10"))
                         .srFont(.labelMD).foregroundStyle(Color.sr.textPrimary)
                     Spacer(minLength: SR.Space.s8)
                     Text(timeText).srFont(.bodySM).foregroundStyle(Color.sr.textTertiary)
                 }
-                Text("Open SkillRank to see the latest ranking.")
+                Text(L10n.t("Open SkillRank to see the latest ranking."))
                     .srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
             }
         }
@@ -198,7 +198,7 @@ struct NotificationPreview: View {
         .background(Color.sr.bgRaised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.sr.borderDefault, lineWidth: 1))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Example notification: New skill in the Top 10. Open SkillRank to see the latest ranking.")
+        .accessibilityLabel(L10n.t("Example notification: New skill in the Top 10. Open SkillRank to see the latest ranking."))
     }
 }
 
@@ -250,7 +250,7 @@ struct NotifyTimeSheet: View {
                                 VStack(alignment: .leading, spacing: SR.Space.s4) {
                                     Text(DailyNotification.label(m)).foregroundStyle(.primary)
                                     if m == DailyNotification.boardOutPreset() {
-                                        Text("When the board comes out").font(.footnote).foregroundStyle(.secondary)
+                                        Text(L10n.t("When the board comes out")).font(.footnote).foregroundStyle(.secondary)
                                     }
                                 }
                                 Spacer()
@@ -269,7 +269,7 @@ struct NotifyTimeSheet: View {
                         detent = .large
                     } label: {
                         HStack {
-                            Text("Custom time").foregroundStyle(.primary)
+                            Text(L10n.t("Custom time")).foregroundStyle(.primary)
                             Spacer()
                             if choosingCustom {
                                 Text(DailyNotification.label(draft)).foregroundStyle(.secondary)
@@ -285,24 +285,24 @@ struct NotifyTimeSheet: View {
                     .accessibilityIdentifier("notify-custom")
                     .accessibilityAddTraits(choosingCustom ? .isSelected : [])
                     if choosingCustom {
-                        DatePicker("Custom alert time", selection: customDate, in: earliest...latest, displayedComponents: .hourAndMinute)
+                        DatePicker(L10n.t("Custom alert time"), selection: customDate, in: earliest...latest, displayedComponents: .hourAndMinute)
                             .datePickerStyle(.wheel)
                             .labelsHidden()
                             .accessibilityIdentifier("notify-wheel")
                     }
                 } footer: {
-                    Text("You can change this later in Settings.")
+                    Text(L10n.t("You can change this later in Settings."))
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Notify me at")
+            .navigationTitle(L10n.t("Notify me at"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(L10n.t("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    Button(L10n.t("Done")) {
                         minutes = DailyNotification.clamped(draft)
                         dismiss()
                     }.fontWeight(.semibold)

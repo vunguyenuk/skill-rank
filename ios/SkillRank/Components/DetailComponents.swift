@@ -92,7 +92,7 @@ struct StatCell: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isEmpty ? "\(label): no number" : "\(label): \(value)")
+        .accessibilityLabel(isEmpty ? L10n.choose("\(label): no number", "\(label): không có số liệu") : "\(label): \(value)")
     }
 
     private var statIcon: some View {
@@ -145,12 +145,12 @@ struct SafetyChecks: View {
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
                 .padding(.top, SR.Space.s4)
             VStack(alignment: .leading, spacing: 10) {
-                Text("SAFETY CHECKS · SKILLS.SH")
+                Text(L10n.t("SAFETY CHECKS · SKILLS.SH"))
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                     .accessibilityAddTraits(.isHeader)
                 if audit.results.isEmpty {
-                    Text("Not checked yet")
+                    Text(L10n.t("Not checked yet"))
                         .srFont(.bodySM)
                         .foregroundStyle(Color.sr.textSecondary)
                 } else {
@@ -174,9 +174,9 @@ struct SafetyChecks: View {
 
     static func label(_ status: String) -> String {
         switch status.lowercased() {
-        case "pass": return "Pass"
-        case "warn": return "Warn"
-        case "fail": return "Fail"
+        case "pass": return L10n.t("Pass")
+        case "warn": return L10n.t("Warn")
+        case "fail": return L10n.t("Fail")
         default: return status
         }
     }
@@ -205,13 +205,13 @@ struct PromptBlock: View {
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button(copied ? "Copied" : "Copy", action: onCopy)
+                Button(copied ? L10n.t("Copied") : L10n.t("Copy"), action: onCopy)
                     .srFont(.bodySMMedium)
                     .foregroundStyle(Color.sr.textPrimary)
                     .padding(.horizontal, SR.Space.s8)
                     .frame(minWidth: 48, minHeight: SR.Size.controlLg)
                     .contentShape(Rectangle())
-                    .accessibilityLabel("Copy \(title) prompt")
+                    .accessibilityLabel(L10n.choose("Copy \(title) prompt", "Sao chép prompt \(title)"))
             }
             Text(prompt)
                 .srFont(.monoBody)
@@ -238,7 +238,7 @@ struct DailyChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
             VStack(alignment: .leading, spacing: SR.Space.s4) {
-                Text("Hot score per day")
+                Text(L10n.t("Hot score per day"))
                     .srFont(.labelMD)
                     .foregroundStyle(Color.sr.textPrimary)
                 Text(subtitle)
@@ -247,7 +247,7 @@ struct DailyChart: View {
             }
             trendLine
             if series.contains(where: { $0 == nil }) {
-                Text("Gaps indicate days with no available score.")
+                Text(L10n.t("Gaps indicate days with no available score."))
                     .srFont(.captionRegular)
                     .foregroundStyle(Color.sr.textSecondary)
             }
@@ -258,15 +258,15 @@ struct DailyChart: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Text("30d ago")
+                Text(L10n.t("30d ago"))
                 Spacer()
-                Text("Today")
+                Text(L10n.t("Today"))
             }
             .srFont(.captionRegular)
             .foregroundStyle(Color.sr.textTertiary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Hot score per day. \(subtitle). \(series.compactMap { $0 }.count) of \(series.count) days have a score. Gaps indicate missing data.\(note.map { " \($0)" } ?? "")")
+        .accessibilityLabel(L10n.choose("Hot score per day. \(subtitle). \(series.compactMap { $0 }.count) of \(series.count) days have a score. Gaps indicate missing data.\(note.map { " \($0)" } ?? "")", "Điểm xu hướng theo ngày. \(subtitle). Có điểm trong \(series.compactMap { $0 }.count)/\(series.count) ngày. Khoảng trống là thiếu dữ liệu.\(note.map { " \($0)" } ?? "")"))
     }
 
     private var trendLine: some View {

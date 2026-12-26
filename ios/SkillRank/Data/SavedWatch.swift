@@ -51,7 +51,7 @@ enum SavedWatch {
             guard let top = worse.first else { continue }
             let name = notice?.name ?? skill?.name ?? key
             alerts.append(Alert(skillKey: key, boardDate: board.date,
-                                title: "Safety check changed: \(name)",
+                                title: L10n.choose("Safety check changed: \(name)", "Thay đổi kiểm tra an toàn: \(name)"),
                                 body: body(top: top, others: worse.count - 1)))
         }
         return (alerts, next)
@@ -67,8 +67,8 @@ enum SavedWatch {
 
     private static func body(top: AuditResult, others: Int) -> String {
         let word = top.status.lowercased() == "fail" ? "Fail" : "Warn"
-        let more = others > 0 ? " (and \(others) more)" : ""
-        return "\(top.provider)\(more) now says \(word) on skills.sh. Review the warning in Saved before you use it."
+        let more = others > 0 ? L10n.choose(" (and \(others) more)", " (và \(others) kết quả khác)") : ""
+        return L10n.choose("\(top.provider)\(more) now says \(word) on skills.sh. Review the warning in Saved before you use it.", "\(top.provider)\(more) hiện báo \(word) trên skills.sh. Xem cảnh báo trong mục Đã lưu trước khi dùng.")
     }
 
     static var seen: Seen {
