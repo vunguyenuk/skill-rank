@@ -207,7 +207,7 @@ struct PromptBlock: View {
     }
 }
 
-/// "SkillRank/Daily Chart": 30 cột cao tối đa 64, cách 3, hôm nay màu ember, ngày không có số cao 1.
+/// A daily trend line. Missing observations are gaps, not zero scores.
 struct DailyChart: View {
     /// 30 ô, ô cuối là hôm nay; nil là ngày không có số.
     let series: [Double?]
@@ -225,7 +225,12 @@ struct DailyChart: View {
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
             }
-            bars
+            trendLine
+            if series.contains(where: { $0 == nil }) {
+                Text("Gaps indicate days with no available score.")
+                    .srFont(.captionRegular)
+                    .foregroundStyle(Color.sr.textSecondary)
+            }
             if let note {
                 Text(note)
                     .srFont(.captionRegular)
@@ -241,21 +246,41 @@ struct DailyChart: View {
             .foregroundStyle(Color.sr.textTertiary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Hot score per day. \(subtitle).\(note.map { " \($0)" } ?? "")")
+        .accessibilityLabel("Hot score per day. \(subtitle). \(series.compactMap { $0 }.count) of \(series.count) days have a score. Gaps indicate missing data.\(note.map { " \($0)" } ?? "")")
     }
 
-    private var bars: some View {
+    private var trendLine: some View {
         let top = max(series.compactMap { $0 }.max() ?? 0, 0.0001)
-        return HStack(alignment: .bottom, spacing: 3) {
-            ForEach(Array(series.enumerated()), id: \.offset) { index, value in
-                let isToday = index == series.count - 1
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(isToday ? Color.sr.accentEmber : Color.sr.chartSeries1)
-                    .frame(height: value.map { max(1, 64 * $0 / top) } ?? 1)
-                    .frame(maxWidth: .infinity)
+        return GeometryReader { geometry in
+            let width = max(0, geometry.size.width - 8)
+            let height = max(0, geometry.size.height - 8)
+            let step = width / CGFloat(max(1, series.count - 1))
+            let point: (Int, Double) -> CGPoint = { index, value in
+                CGPoint(x: 4 + CGFloat(index) * step, y: 4 + height * (1 - CGFloat(max(0, value) / top)))
+            }
+            ZStack {
+                Path { path in
+                    var previous: CGPoint?
+                    for (index, value) in series.enumerated() {
+                        guard let value else { previous = nil; continue }
+                        let next = point(index, value)
+                        if let previous { path.move(to: previous); path.addLine(to: next) }
+                        previous = next
+                    }
+                }
+                .stroke(Color.sr.chartSeries1, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                ForEach(Array(series.enumerated()), id: \.offset) { index, value in
+                    if let value {
+                        Circle()
+                            .fill(index == series.count - 1 ? Color.sr.accentEmber : Color.sr.chartSeries1)
+                            .frame(width: 6, height: 6)
+                            .position(point(index, value))
+                    }
+                }
             }
         }
-        .frame(height: 64, alignment: .bottom)
+        .frame(height: 64)
+        .accessibilityHidden(true)
     }
 }
 
@@ -274,7 +299,8 @@ struct SRButton: View {
         Button(action: action) {
             HStack(spacing: SR.Space.s8) {
                 if let icon { SRIcon(name: icon) }
-                Text(title).srFont(.labelMD).lineLimit(1)
+                Text(title).srFont(.labelMD).multilineTextAlignment(.center)
+                    .padding(.vertical, SR.Space.s4)
             }
             .foregroundStyle(style == .primary ? Color.sr.actionPrimaryFg : Color.sr.textPrimary)
             .padding(.horizontal, SR.Space.s20)

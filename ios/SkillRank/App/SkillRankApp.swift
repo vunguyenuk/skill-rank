@@ -3,6 +3,7 @@ import UserNotifications
 
 @main
 struct SkillRankApp: App {
+    @AppStorage("appearance") private var appearance = "dark"
     @State private var store = BoardStore()
     @State private var saved = SavedSkills()
 
@@ -18,7 +19,7 @@ struct SkillRankApp: App {
                 .environment(store)
                 .environment(saved)
                 // Teera tối là mặc định (Vu chốt 21/12). Chế độ sáng đã có đủ màu, bật ở bước Settings.
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark))
                 .task { await store.refresh() }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { await BackgroundRefresh.run() }

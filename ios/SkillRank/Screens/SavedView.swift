@@ -6,6 +6,8 @@ struct SavedView: View {
     @Environment(SavedSkills.self) private var saved
     @State private var openSkill: BoardSkill?
     @State private var undo: (item: SavedSkill, index: Int)?
+    @State private var undoTask: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     @State private var field: SkillField?
     @State private var comparing = false
@@ -88,7 +90,7 @@ struct SavedView: View {
         }
         .overlay {
             if saved.items.isEmpty {
-                EmptyState(illustration: "Illustration-CloudBackup-Dark",
+                EmptyState(illustration: "Illustration-SavedSkills",
                            icon: "teera-library",
                            title: "Save skills to compare them later",
                            message: "Tap Save at the bottom of any skill. Saved skills stay on this phone, even offline.")
@@ -97,8 +99,10 @@ struct SavedView: View {
         .overlay(alignment: .bottom) {
             if let undo {
                 SRToast(message: "Removed \(undo.item.name)", actionTitle: "Undo") {
+                    undoTask?.cancel()
                     saved.restore(undo.item, at: undo.index)
-                    withAnimation(.easeOut(duration: 0.2)) { self.undo = nil }
+                    UIAccessibility.post(notification: .announcement, argument: "Restored \(undo.item.name)")
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { self.undo = nil }
                 }
                 .padding(.horizontal, SR.Space.s20)
                 .padding(.bottom, SR.Space.s12)
@@ -146,10 +150,12 @@ struct SavedView: View {
     private func remove(_ item: SavedSkill) {
         guard let removed = saved.remove(item.key) else { return }
         UISelectionFeedbackGenerator().selectionChanged()
-        withAnimation(.easeOut(duration: 0.2)) { undo = removed }
-        Task {
-            try? await Task.sleep(for: .seconds(4))
-            if undo?.item.key == removed.item.key { withAnimation(.easeOut(duration: 0.2)) { undo = nil } }
+        undoTask?.cancel()
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { undo = removed }
+        UIAccessibility.post(notification: .announcement, argument: "Removed \(removed.item.name). Undo available.")
+        undoTask = Task {
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { undo = nil }
         }
     }
 
@@ -236,6 +242,7 @@ struct SearchField: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
+                .accessibilityLabel(placeholder)
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill")
@@ -247,7 +254,7 @@ struct SearchField: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: SR.Size.controlLg)
+        .frame(minHeight: SR.Size.controlLg)
         .background(Color.sr.bgSubtle, in: RoundedRectangle(cornerRadius: SR.Radius.lg))
         .overlay(RoundedRectangle(cornerRadius: SR.Radius.lg).stroke(Color.sr.borderDefault, lineWidth: 1))
     }
@@ -300,10 +307,12 @@ struct FilterChip: View {
             }
             .padding(.leading, 12)
             .padding(.trailing, 14)
-            .frame(height: 36)
+            .padding(.vertical, SR.Space.s4)
+            .frame(minHeight: 36)
             .background(isOn ? Color.sr.bgSubtle : Color.sr.bgCanvas, in: Capsule())
             .overlay(Capsule().strokeBorder(isOn ? Color.sr.borderDefault : Color.sr.borderSubtle, lineWidth: 1))
-            .contentShape(Capsule())
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])

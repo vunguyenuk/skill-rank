@@ -4,6 +4,7 @@ import UIKit
 /// Màn chi tiết skill (bước B2), mở dạng sheet từ Today. Theo khung "Skill detail" trên Figma 22/12.
 /// Mọi số lấy thẳng từ latest.json của bộ gom; số nào bộ gom chưa có thì ghi "—".
 struct SkillDetailView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let skill: BoardSkill
     let board: Board
 
@@ -224,7 +225,7 @@ struct SkillDetailView: View {
     private var actionBar: some View {
         HStack(spacing: SR.Space.s8) {
             if !installBlocked {
-                SRButton(title: copied == .install ? "Copied · Paste into Claude" : "Copy Install Prompt",
+                SRButton(title: copied == .install ? "Copied — paste prompt" : "Copy Install Prompt",
                          icon: "teera-copy-01", style: .primary) { copy(.install) }
             }
             SRButton(title: saved.contains(skill.key) ? "Saved" : "Save",
@@ -244,11 +245,11 @@ struct SkillDetailView: View {
         guard prompt != .install || !installBlocked else { return }
         UIPasteboard.general.string = prompt == .install ? installPrompt : removePrompt
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        withAnimation(.easeOut(duration: 0.2)) { copied = prompt }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { copied = prompt }
         UIAccessibility.post(notification: .announcement, argument: "Copied. Paste it into Claude or Codex.")
         Task {
             try? await Task.sleep(for: .seconds(SR.Motion.toastDuration))
-            if copied == prompt { withAnimation(.easeOut(duration: 0.2)) { copied = nil } }
+            if copied == prompt { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { copied = nil } }
         }
     }
 
@@ -256,12 +257,12 @@ struct SkillDetailView: View {
         let wasSaved = saved.contains(skill.key)
         saved.toggle(skill)
         UISelectionFeedbackGenerator().selectionChanged()
-        guard showToast else { withAnimation { toast = nil }; return }
+        guard showToast else { withAnimation(reduceMotion ? nil : .default) { toast = nil }; return }
         let message = wasSaved ? "Removed \(skill.name)" : "Saved \(skill.name)"
-        withAnimation(.easeOut(duration: 0.2)) { toast = message }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { toast = message }
         Task {
             try? await Task.sleep(for: .seconds(SR.Motion.toastDuration))
-            if toast == message { withAnimation(.easeOut(duration: 0.2)) { toast = nil } }
+            if toast == message { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { toast = nil } }
         }
     }
 }

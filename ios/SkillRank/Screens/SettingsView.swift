@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage(SavedWatch.enabledKey) private var savedWatchOn = true
     @State private var notificationsOn: Bool?
     @State private var pickingTime = false
+    @AppStorage("appearance") private var appearance = "dark"
 
     private var selected: Set<String> {
         Set(selectedFieldsRaw.split(separator: ",").map(String.init).filter { !$0.isEmpty })
@@ -51,6 +52,22 @@ struct SettingsView: View {
                     }
                 }
 
+                section("APPEARANCE", footnote: "Choose how SkillRank looks.") {
+                    HStack {
+                        Text("Appearance").srFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
+                        Spacer()
+                        Picker("Appearance", selection: $appearance) {
+                            Text("System").tag("system")
+                            Text("Light").tag("light")
+                            Text("Dark").tag("dark")
+                        }
+                        .pickerStyle(.menu)
+                        .tint(Color.sr.textSecondary)
+                    }
+                    .frame(minHeight: 52)
+                    .padding(.horizontal, SR.Space.s16)
+                }
+
                 section("ABOUT", footnote: "Read how SkillRank handles data or get help.") {
                     VStack(spacing: 0) {
                         SettingsRow(label: "Privacy Policy", value: "") {
@@ -74,8 +91,8 @@ struct SettingsView: View {
         }
         .onChange(of: dailyBoardMinutes) { _, _ in Task { await DailyNotification.schedule() } }
         .sheet(isPresented: $pickingTime) {
-            TimePickerSheet(minutes: $dailyBoardMinutes)
-                .presentationDetents([.height(320)])
+            NotifyTimeSheet(minutes: $dailyBoardMinutes)
+                .presentationDetents([.large])
                 .presentationBackground(Color.sr.bgRaised)
         }
     }
@@ -102,7 +119,7 @@ struct SettingsView: View {
     }
 
     private var timeText: String {
-        String(format: "%d:%02d", dailyBoardMinutes / 60, dailyBoardMinutes % 60)
+        DailyNotification.label(dailyBoardMinutes)
     }
 
     private var notificationText: String {
@@ -233,14 +250,14 @@ struct TimePickerSheet: View {
                 Spacer()
                 Button("Done") {
                     let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-                    minutes = (c.hour ?? 8) * 60 + (c.minute ?? 0)
+                    minutes = DailyNotification.clamped((c.hour ?? 8) * 60 + (c.minute ?? 0))
                     dismiss()
                 }
                 .srFont(.titleMD)
                 .foregroundStyle(Color.sr.accentEmberText)
                 .frame(minHeight: SR.Size.controlLg)
             }
-            DatePicker("Time", selection: $date, in: earliestToday..., displayedComponents: .hourAndMinute)
+            DatePicker("Time", selection: $date, in: earliestToday...(Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: Date()) ?? earliestToday), displayedComponents: .hourAndMinute)
                 .datePickerStyle(.wheel)
                 .labelsHidden()
         }

@@ -6,6 +6,9 @@ struct TodayView: View {
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     @State private var filter: Filter = .forYou
     @State private var query = ""
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var retrying = false
     @State private var openSkill: BoardSkill?
     @State private var showsSettings = false
     @State private var showsScoreHelp = false
@@ -61,15 +64,16 @@ struct TodayView: View {
 
                 if store.board != nil, !notificationsOn, !offNoteHidden {
                     NotificationsOffCard(minutes: dailyBoardMinutes, onTurnOn: turnOnNotifications) {
-                        withAnimation(.easeOut(duration: 0.2)) { offNoteHidden = true }
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { offNoteHidden = true }
                     }
                 }
 
                 // Figma 2436391950409595772: lúc đang tải và lúc bảng hôm nay chưa ra cũng có ô tìm kiếm và hàng chip.
                 if store.phase != .failedNothingSaved {
                     controls
-                        .opacity(controlsPinned ? 0 : 1)
-                        .accessibilityHidden(controlsPinned)
+                        .opacity(controlsPinned && !dynamicTypeSize.isAccessibilitySize ? 0 : 1)
+                        .accessibilityHidden(controlsPinned && !dynamicTypeSize.isAccessibilitySize)
+                        .allowsHitTesting(!controlsPinned || dynamicTypeSize.isAccessibilitySize)
                         .onGeometryChange(for: Bool.self) { proxy in
                             // Ô tìm kiếm chạm chỗ của nó trong thanh neo (dưới tiêu đề nhỏ 44, đệm trên 4).
                             proxy.frame(in: .named(Self.scrollSpace)).minY <= Self.barHeight + SR.Space.s4
@@ -80,6 +84,18 @@ struct TodayView: View {
                     SRBanner(message: banner.message, tone: banner.tone)
                 }
 
+                if store.board != nil && (store.isStale || store.isOffline) {
+                    Button {
+                        retrying = true
+                        Task { await store.refresh(force: true); retrying = false }
+                    } label: {
+                        HStack {
+                            if retrying { ProgressView() }
+                            Text(retrying ? "Refreshing…" : "Try Again").srFont(.labelMD)
+                        }.frame(minHeight: 44)
+                    }.disabled(retrying)
+                    .foregroundStyle(Color.sr.accentEmberText)
+                }
                 content
             }
             .padding(.horizontal, SR.Space.s20)
@@ -90,7 +106,7 @@ struct TodayView: View {
         .coordinateSpace(name: Self.scrollSpace)
         .background(Color.sr.bgCanvas)
         .overlay(alignment: .top) {
-            if titleOut && store.phase != .failedNothingSaved { pinnedHeader }
+            if titleOut && !dynamicTypeSize.isAccessibilitySize && store.phase != .failedNothingSaved { pinnedHeader }
         }
         .task { notificationsOn = await DailyNotification.isOn() }
         .onChange(of: scenePhase) { _, phase in
@@ -129,18 +145,7 @@ struct TodayView: View {
                     .presentationBackground(Color.sr.bgRaised)
             }
         }
-        .overlay {
-            if store.phase == .failedNothingSaved {
-                EmptyState(illustration: "Illustration-ConnectivityHub-Dark",
-                           icon: "teera-alert-circle",
-                           title: "Can’t load today’s board",
-                           message: "Connect to the internet and try again. Your saved skills are still on the Saved tab.",
-                           actionTitle: "Try Again") {
-                    Task { await store.refresh(force: true) }
-                }
-                .background(Color.sr.bgCanvas)
-            }
-        }
+
     }
 
     /// Ô tìm kiếm và hàng chip, cách nhau 12.
@@ -202,13 +207,13 @@ struct TodayView: View {
                         .foregroundStyle(Color.sr.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, SR.Space.s20)
-                } else {
+               } else {
                     EmptyState(icon: "teera-information-circle",
                                title: "Nothing in this field today",
                                message: "Switch to All to see the whole board.")
                         .frame(minHeight: 320)
                 }
-            } else {
+           } else {
                 VStack(spacing: 0) {
                     let firstUnchecked = visibleRows.firstIndex(where: \.isUnchecked)
                     ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, skill in
@@ -240,7 +245,17 @@ struct TodayView: View {
             }
             .padding(.horizontal, SR.Space.s16)
             .srCard()
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel("Loading today’s board")
+        } else {
+            EmptyState(illustration: "Illustration-ConnectivityHub-Dark",
+                       icon: "teera-alert-circle",
+                       title: "Can’t load today’s board",
+                       message: "Connect to the internet and try again. Your saved skills are still on the Saved tab.",
+                       actionTitle: "Try Again") {
+                Task { await store.refresh(force: true) }
+            }
+            .frame(minHeight: 420)
         }
     }
 
@@ -283,7 +298,7 @@ struct TodayView: View {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                     await UIApplication.shared.open(url)
                 }
-            } else {
+           } else {
                 notificationsOn = await DailyNotification.requestAndSchedule()
             }
         }
@@ -316,6 +331,14 @@ struct TodayView: View {
 
     // MARK: - Chữ trên đầu màn
 
+    private static var boardLocalDateString: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .gmt
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: Date())
+    }
+
     private var summaryLine: String? {
         guard let board = store.board else {
             return store.phase == .loading ? "Loading today’s board…" : "No board on this phone yet."
@@ -324,6 +347,8 @@ struct TodayView: View {
         let base: String
         if store.isStale {
             base = "Board from \(board.date) · \(total) skills"
+        } else if board.date != Self.boardLocalDateString {
+            base = "Latest board: \(board.date) · \(total) skills"
         } else if board.firstDay {
             base = "First board today · \(total) skills"
         } else {
@@ -339,7 +364,8 @@ struct TodayView: View {
         var list: [(message: String, tone: SRBanner.Tone)] = []
         if store.isStale {
             list.append(("A newer board is due. Showing the last available board from \(board.date). Safety results may be out of date.", .warning))
-        } else if store.isOffline {
+        }
+        if store.isOffline {
             list.append(("Couldn’t refresh. Showing the board from \(board.date) saved on this phone.", .neutral))
         }
         if !board.missing.isEmpty {

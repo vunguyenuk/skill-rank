@@ -6,6 +6,7 @@ struct OnboardingView: View {
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     @AppStorage("onboarded") private var onboarded = false
     @State private var step = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(DailyNotification.minutesKey) private var dailyBoardMinutes = 8 * 60
     @State private var pickingTime = false
 
@@ -18,7 +19,7 @@ struct OnboardingView: View {
             }
         }
         .background(Color.sr.bgCanvas)
-        .animation(.easeOut(duration: 0.2), value: step)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: step)
     }
 
     // MARK: Giới thiệu
@@ -74,6 +75,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SR.Space.s20) {
+                    BackButton(title: "Back") { step = 0 }
                     stepHeader("STEP 1 OF 2", title: "What do you work on?",
                                body: "“For you” on Today puts these fields first. You can switch to All any time.")
                     VStack(spacing: 0) {
@@ -92,7 +94,7 @@ struct OnboardingView: View {
             }
             VStack(spacing: SR.Space.s8) {
                 SRButton(title: "Continue") { step = 2 }
-                SRButton(title: "Skip", style: .ghost) { step = 2 }
+                SRButton(title: "Skip", style: .ghost) { selectedFieldsRaw = ""; step = 2 }
             }
             .padding(.bottom, SR.Space.s20)
         }
@@ -110,7 +112,9 @@ struct OnboardingView: View {
 
     private var notifications: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: SR.Space.s20) {
+            ScrollView {
+              VStack(alignment: .leading, spacing: SR.Space.s20) {
+                BackButton(title: "Back") { step = 1 }
                 stepHeader("STEP 2 OF 2", title: "Choose a notification time",
                            body: "Get an alert when a new skill enters the global Top 10. Delivery depends on iOS background refresh. Safety alerts for saved skills are optional in Settings.")
                 NotificationPreview(minutes: dailyBoardMinutes)
@@ -119,14 +123,19 @@ struct OnboardingView: View {
                     pickingTime = true
                 }
                 .srCard()
-            }
-            Spacer(minLength: SR.Space.s20)
-            if UIImage(named: "Illustration-Smartwatch-Dark") != nil {
-                Image("Illustration-Smartwatch-Dark")
-                    .resizable().scaledToFit().frame(height: 240)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityHidden(true)
-                Spacer(minLength: SR.Space.s20)
+                if UIImage(named: "Illustration-DailyRanking") != nil {
+                    Image("Illustration-DailyRanking")
+                        .resizable().scaledToFit().frame(height: 220)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: "bell.badge")
+                        .font(.system(size: 80)).foregroundStyle(Color.sr.accentEmber)
+                        .frame(maxWidth: .infinity, minHeight: 160)
+                        .accessibilityHidden(true)
+                }
+              }
+              .padding(.bottom, SR.Space.s20)
             }
             VStack(spacing: SR.Space.s8) {
                 SRButton(title: "Turn On Notifications") {
@@ -142,7 +151,7 @@ struct OnboardingView: View {
         .padding(.horizontal, SR.Space.s20)
         .sheet(isPresented: $pickingTime) {
             NotifyTimeSheet(minutes: $dailyBoardMinutes)
-                .presentationDetents([.height(400)])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.hidden)
                 .presentationCornerRadius(SR.Radius.sheet)
                 .presentationBackground(Color.sr.bgRaised)
@@ -179,7 +188,7 @@ struct NotificationPreview: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text("Today’s SkillRank board is ready")
-                        .srFont(.labelMD).foregroundStyle(Color.sr.textPrimary).lineLimit(1)
+                        .srFont(.labelMD).foregroundStyle(Color.sr.textPrimary)
                     Spacer(minLength: SR.Space.s8)
                     Text(timeText).srFont(.bodySM).foregroundStyle(Color.sr.textTertiary)
                 }
@@ -201,6 +210,7 @@ struct NotifyTimeSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// Giờ được chọn theo múi giờ của máy (chỉ từ lúc bảng hôm nay đã ra).
     private let options = DailyNotification.presets()
+    @State private var choosingCustom = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
@@ -215,7 +225,9 @@ struct NotifyTimeSheet: View {
                         .frame(minHeight: SR.Size.controlLg)
                 }
             }
-            Text("Notify me at")
+            ScrollView {
+              VStack(alignment: .leading, spacing: SR.Space.s12) {
+               Text("Notify me at")
                 .srFont(.titleLG)
                 .foregroundStyle(Color.sr.textPrimary)
                 .accessibilityAddTraits(.isHeader)
@@ -256,8 +268,17 @@ struct NotifyTimeSheet: View {
             Text("You can change this later in Settings.")
                 .srFont(.bodySM)
                 .foregroundStyle(Color.sr.textSecondary)
-            Spacer(minLength: 0)
+            SettingsRow(label: "Custom time", value: options.contains(minutes) ? "" : DailyNotification.label(minutes), showsDivider: false) {
+                choosingCustom = true
+            }.srCard()
+              }
+            }
         }
         .padding(.horizontal, SR.Space.s20)
+        .sheet(isPresented: $choosingCustom) {
+            TimePickerSheet(minutes: $minutes)
+                .presentationDetents([.large])
+                .presentationBackground(Color.sr.bgRaised)
+        }
     }
 }
