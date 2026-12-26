@@ -2,11 +2,11 @@
 // fileStore dùng khi chạy thử trên máy; nơi lưu thật trên mạng (bước A5) chỉ cần làm đủ 5 hàm này.
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Board } from './board.ts';
+import type { Board, SafetyWatchEntry } from './board.ts';
 import type { Previous } from './score.ts';
 import type { History } from './history.ts';
 
-export interface DayRecord { board: Board; snapshot: Previous }
+export interface DayRecord { board: Board; snapshot: Previous; safetyWatch?: SafetyWatchEntry[] }
 
 export interface BoardStore {
   /** Các ngày đã lưu, "YYYY-MM-DD", tăng dần. */

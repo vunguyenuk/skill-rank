@@ -63,7 +63,7 @@ export interface SafetyStats {
   considered: number;
   keptChecked: number;
   keptUnchecked: number;
-  /** Có bên kiểm ghi warn hoặc fail. */
+  /** Có cảnh báo warn/fail mới hoặc cảnh báo trước đó chưa được gỡ. */
   droppedFlagged: number;
   /** Có dấu hiệu bơm số mà không qua đủ 3 lần kiểm (hoặc vừa burst vừa cluster). */
   droppedPattern: number;
@@ -71,24 +71,35 @@ export interface SafetyStats {
   auditErrors: number;
 }
 
-export interface Screenable { skillsShId?: string; burst: boolean; cluster: boolean; webSource: boolean }
+export interface Screenable { key?: string; skillsShId?: string; burst: boolean; cluster: boolean; webSource: boolean }
 
 /** Đi theo thứ tự điểm, giữ skill qua lọc cho tới khi đủ size; hỏi tối đa maxAudits trang kiểm. */
-export async function screen<T extends Screenable>(fetcher: Fetcher, oidcToken: string | undefined, ranked: T[], size: number, maxAudits = 150):
-  Promise<{ kept: (T & { safety: SafetyLabel; audit?: SkillAudit })[]; stats: SafetyStats }> {
+export type AuditObservation = Awaited<ReturnType<typeof readAudit>>;
+
+export async function screen<T extends Screenable>(fetcher: Fetcher, oidcToken: string | undefined, ranked: T[], size: number, maxAudits = 150,
+  knownFlags: ReadonlySet<string> = new Set()):
+  Promise<{ kept: (T & { safety: SafetyLabel; audit?: SkillAudit })[]; stats: SafetyStats; observations: Map<string, AuditObservation> }> {
   const stats: SafetyStats = { considered: 0, keptChecked: 0, keptUnchecked: 0, droppedFlagged: 0, droppedPattern: 0, auditErrors: 0 };
   const kept: (T & { safety: SafetyLabel; audit?: SkillAudit })[] = [];
-  let asked = 0;
+  const observations = new Map<string, AuditObservation>();
   for (const s of ranked) {
     if (kept.length >= size) break;
     stats.considered++;
     const pattern = s.burst || s.cluster || s.webSource;
     let v: AuditVerdict = 'not-audited';
     let audit: SkillAudit | undefined;
-    if (s.skillsShId && oidcToken && asked < maxAudits) { asked++; ({ verdict: v, audit } = await readAudit(fetcher, oidcToken, s.skillsShId)); }
-    else if (s.skillsShId && pattern) { stats.droppedPattern++; continue; } // không hỏi được trang kiểm thì không cho dòng nghi ngờ qua
+    if (s.skillsShId && oidcToken) {
+      if (!observations.has(s.skillsShId) && observations.size < maxAudits) {
+        observations.set(s.skillsShId, await readAudit(fetcher, oidcToken, s.skillsShId));
+      }
+      const result = observations.get(s.skillsShId);
+      if (result) ({ verdict: v, audit } = result);
+    }
     if (v === 'error') stats.auditErrors++;
-    if (v === 'flagged') { stats.droppedFlagged++; continue; }
+    // Không cho skill đã có cảnh báo quay lại vì thiếu dữ liệu/lỗi mạng. Chỉ đủ 3 pass mới gỡ.
+    if (v === 'flagged' || (v !== 'pass' && ((s.key && knownFlags.has(s.key)) || (s.skillsShId && knownFlags.has(s.skillsShId))))) {
+      stats.droppedFlagged++; continue;
+    }
     if (v === 'pass') {
       if (s.burst && s.cluster) { stats.droppedPattern++; continue; }
       kept.push({ ...s, safety: 'checked', ...(audit ? { audit } : {}) }); stats.keptChecked++; continue;
@@ -96,5 +107,5 @@ export async function screen<T extends Screenable>(fetcher: Fetcher, oidcToken: 
     if (pattern) { stats.droppedPattern++; continue; }
     kept.push({ ...s, safety: 'unchecked', ...(audit ? { audit } : {}) }); stats.keptUnchecked++;
   }
-  return { kept, stats };
+  return { kept, stats, observations };
 }
