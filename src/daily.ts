@@ -37,7 +37,13 @@ export async function runDaily(fetcher: Fetcher, store: BoardStore, o: Omit<Buil
   const prev = prevDate ? await store.read(prevDate).catch(() => undefined) : undefined;
   const days = prevDate ? dayNumber(today) - dayNumber(prevDate) : 1;
 
-  const { board, snapshot } = await buildDay(fetcher, { ...o, previous: prev?.snapshot, previousDays: days });
+  // Rerun trong ngày phải giữ cảnh báo đã phát hiện ở lần chạy trước.
+  const safetyBase = await store.read(today).catch(() => undefined) ?? prev;
+  const lastBoard = safetyBase?.board ?? await store.latest().catch(() => undefined);
+  const { board, snapshot, safetyWatch } = await buildDay(fetcher, {
+    ...o, previous: prev?.snapshot, previousDays: days,
+    previousSafety: { notices: lastBoard?.safetyNotices, watch: safetyBase?.safetyWatch, listedKeys: lastBoard?.skills.map((s) => s.key) },
+  });
   const hasPrevBoard = !!prev && prev.board.skills.length > 0;
   if (hasPrevBoard && prevDate) {
     board.comparedTo = prevDate;
@@ -56,7 +62,7 @@ export async function runDaily(fetcher: Fetcher, store: BoardStore, o: Omit<Buil
   const screenedSome = (board.safety?.considered ?? 0) > 0;
   if ((board.skills.length === 0 && !screenedSome) || (missing.has('skills.sh') && missing.has('github'))) return board;
 
-  await store.write(today, { board, snapshot: carryForward(prev?.snapshot ?? {}, snapshot, today) });
+  await store.write(today, { board, snapshot: carryForward(prev?.snapshot ?? {}, snapshot, today), safetyWatch });
   await store.publish(board);
   const keep = o.keepDays ?? 30;
   for (const d of await store.dates()) if (dayNumber(today) - dayNumber(d) >= keep) await store.remove(d);

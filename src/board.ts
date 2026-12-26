@@ -5,7 +5,7 @@ import { mergeSkills } from './merge.ts';
 import { rankSkills, type GainBasis, type Previous } from './score.ts';
 import { readPrActivity } from './sources/prs.ts';
 import type { Field } from './fields.ts';
-import { screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
+import { readAudit, screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
 import { readSkillSizes, type SkillSize } from './sources/skillsize.ts';
 
 export interface BoardSkill {
@@ -41,6 +41,30 @@ export interface BoardSkill {
   size?: SkillSize;
 }
 
+/** Cảnh báo đã quan sát thật, tách khỏi bảng xếp hạng. observedAt là thời điểm hỏi nguồn, không phải thời điểm audit. */
+export interface SafetyNotice {
+  key: string;
+  name: string;
+  skillsShId: string;
+  observedAt: string;
+  audit: SkillAudit;
+}
+
+/** Danh sách nội bộ của các skill từng lên bảng; không chứa dữ liệu Saved của người dùng. */
+export interface SafetyWatchEntry {
+  key: string;
+  name: string;
+  skillsShId: string;
+  lastListed: string;
+  lastAttemptedAt?: string;
+}
+
+export interface PreviousSafety {
+  notices?: SafetyNotice[];
+  watch?: SafetyWatchEntry[];
+  listedKeys?: string[];
+}
+
 export interface Board {
   /** Ngày của bảng theo giờ Việt Nam. */
   date: string;
@@ -54,18 +78,28 @@ export interface Board {
   missing: { source: string; error: string }[];
   /** Lọc an toàn: bao nhiêu skill bị bỏ vì dấu hiệu bơm số, chưa được kiểm, hoặc không qua đủ 3 lần kiểm của skills.sh. */
   safety?: SafetyStats;
+  /** Cảnh báo từ nguồn kiểm thật, kể cả skill không còn trong Top 50. Không đồng nghĩa kiểm tra liên tục. */
+  safetyNotices?: SafetyNotice[];
 }
 
 export const boardDate = (now: Date) => now.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number; maxAudits?: number; measureSize?: boolean }
+const SAFETY_WINDOW_DAYS = 30;
+const WATCH_AUDITS_PER_RUN = 12;
+const withinSafetyWindow = (at: string, now: Date) => {
+  const age = now.getTime() - Date.parse(at);
+  return Number.isFinite(age) && age >= 0 && age < SAFETY_WINDOW_DAYS * 86_400_000;
+};
+
+export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number; maxAudits?: number; measureSize?: boolean; previousSafety?: PreviousSafety; maxWatchAudits?: number }
 
 export async function buildBoard(fetcher: Fetcher, o: BuildOptions): Promise<Board> {
   return (await buildDay(fetcher, o)).board;
 }
 
 /** Bảng của ngày kèm số liệu của mọi skill đã gộp (để mai tính mức tăng, kể cả skill hôm nay chưa lên bảng). */
-export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ board: Board; snapshot: Previous }> {
+export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ board: Board; snapshot: Previous; safetyWatch: SafetyWatchEntry[] }> {
+  const startedAt = Date.now();
   const { results, missing } = await collectAll(fetcher, o);
   const merged = mergeSkills(results);
   const prTop = o.prTop ?? 30;
@@ -79,7 +113,60 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
   // Skill mới, chưa có lượt cài hay số nào, vẫn được xét như thường (Vu, 22/12): chưa đủ số thì mức tăng để trống.
   const candidates = rankSkills(merged, { previous: o.previous, previousDays: o.previousDays, today, prActivity });
   // Lọc an toàn (safety.ts).
-  const { kept: ranked, stats: safety } = await screen(fetcher, o.vercelOidcToken, candidates, size, o.maxAudits);
+  const observedAt = o.now.toISOString();
+  const maxAudits = o.maxAudits ?? 150;
+  const notices = new Map((o.previousSafety?.notices ?? [])
+    .filter((n) => withinSafetyWindow(n.observedAt, o.now)).map((n) => [n.key, n]));
+  const knownFlags = new Set([...notices.values()].flatMap((n) => [n.key, n.skillsShId]));
+  const { kept, stats: safety, observations } = await screen(fetcher, o.vercelOidcToken, candidates, size, maxAudits, knownFlags);
+
+  // Theo dõi thêm các skill từng lên bảng 30 ngày gần đây, luân phiên theo lần hỏi cũ nhất.
+  // Không gửi danh sách Saved lên server. Dùng cùng ngân sách audit, tối đa 12 lượt bổ sung mỗi lần chạy.
+  const watch = new Map((o.previousSafety?.watch ?? [])
+    .filter((w) => withinSafetyWindow(w.lastListed, o.now)).map((w) => [w.key, w]));
+  const remember = (s: { key: string; name: string; skillsShId?: string }, lastListed: string) => {
+    if (!s.skillsShId) return;
+    const old = watch.get(s.key);
+    watch.set(s.key, { key: s.key, name: s.name, skillsShId: s.skillsShId, lastListed,
+      ...(old?.skillsShId === s.skillsShId ? { lastAttemptedAt: old.lastAttemptedAt } : {}) });
+  };
+  // Hỗ trợ migration: khôi phục ID chính xác từ nguồn thu thập cho khóa của bảng cũ, không đoán ID từ tên.
+  const listed = new Set(o.previousSafety?.listedKeys ?? []);
+  for (const s of candidates) if (listed.has(s.key) && !watch.has(s.key)) remember(s, observedAt);
+  for (const s of kept) remember(s, observedAt);
+  // Giữ cả các cảnh báo chưa được gỡ trong danh sách kiểm lại (khi vẫn trong cửa sổ 30 ngày).
+  for (const n of notices.values()) if (!watch.has(n.key)) remember(n, n.observedAt);
+  if (o.vercelOidcToken && safety.auditErrors === 0) {
+    const todo = [...watch.values()].sort((a, b) => (a.lastAttemptedAt ?? '').localeCompare(b.lastAttemptedAt ?? '') || a.key.localeCompare(b.key));
+    const ids = [...new Set(todo.map((w) => w.skillsShId).filter((id) => !observations.has(id)))]
+      .slice(0, Math.max(0, Math.min(o.maxWatchAudits ?? WATCH_AUDITS_PER_RUN, maxAudits - observations.size)));
+    // Nhóm nhỏ để không tăng không giới hạn số lượt gọi song song.
+    for (let i = 0; i < ids.length && Date.now() - startedAt < 200_000; i += 4) {
+      const group = ids.slice(i, i + 4);
+      const results = await Promise.all(group.map((id) => readAudit(fetcher, o.vercelOidcToken!, id)));
+      group.forEach((id, j) => observations.set(id, results[j]));
+    }
+  }
+  for (const w of watch.values()) if (observations.has(w.skillsShId)) w.lastAttemptedAt = observedAt;
+  // Chỉ gỡ cảnh báo khi có đủ 3 pass thật. Mất mạng/404/partial không thể chứng minh an toàn.
+  for (const [key, n] of notices) if (observations.get(n.skillsShId)?.verdict === 'pass') notices.delete(key);
+  for (const s of [...candidates, ...watch.values()]) {
+    const result = s.skillsShId ? observations.get(s.skillsShId) : undefined;
+    if (s.skillsShId && result?.verdict === 'flagged' && result.audit) {
+      notices.set(s.key, { key: s.key, name: s.name, skillsShId: s.skillsShId, observedAt, audit: result.audit });
+    }
+  }
+  // Một skill có thể mất ID nguồn trong lần thu thập này, nhưng vẫn được recheck qua watchlist.
+  // Không để cảnh báo mới và một mục được đề nghị xuất hiện đồng thời.
+  const blockedIds = new Set([...notices.values()].map((n) => n.skillsShId));
+  const ranked = kept.filter((s) => {
+    if (!notices.has(s.key) && (!s.skillsShId || !blockedIds.has(s.skillsShId))) return true;
+    safety.droppedFlagged++;
+    if (s.safety === 'checked') safety.keptChecked--; else safety.keptUnchecked--;
+    return false;
+  });
+  const safetyWatch = [...watch.values()];
+  const safetyNotices = [...notices.values()].sort((a, b) => b.observedAt.localeCompare(a.observedAt) || a.key.localeCompare(b.key));
   if (!o.vercelOidcToken) missing.push({ source: 'skills.sh-audit', error: 'missing Vercel OIDC token: no skill could be checked' });
   // Độ dài SKILL.md cho các skill lên bảng (sources/skillsize.ts).
   const sizes = o.measureSize === false ? new Map<string, SkillSize>()
@@ -108,6 +195,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
     })),
     missing,
     safety,
+    safetyNotices,
   };
-  return { board, snapshot };
+  return { board, snapshot, safetyWatch };
 }
