@@ -3,22 +3,44 @@ import UserNotifications
 
 @main
 struct SkillRankApp: App {
+    @AppStorage("appearance") private var appearance = "dark"
+    @AppStorage(L10n.key) private var language = "system"
     @State private var store = BoardStore()
     @State private var saved = SavedSkills()
 
     init() {
         FontRegistrar.registerBundledFonts()
+        #if DEBUG
+        if BoardStore.uiTestMode != nil {
+            let e = ProcessInfo.processInfo.environment
+            UserDefaults.standard.set(e["SKILLRANK_UI_ONBOARDED"] == "yes", forKey: "onboarded")
+            UserDefaults.standard.set(e["SKILLRANK_UI_APPEARANCE"] ?? "dark", forKey: "appearance")
+            UserDefaults.standard.set(e["SKILLRANK_UI_LANGUAGE"] ?? "en", forKey: L10n.key)
+            UserDefaults.standard.set("Design,Engineering", forKey: "selectedFields")
+            UserDefaults.standard.set(8 * 60, forKey: DailyNotification.minutesKey)
+            UserDefaults.standard.set(true, forKey: "todayTipsSeen")
+            UserDefaults.standard.set(true, forKey: "notificationsOffNoteHidden")
+        } else {
+            SettingsSync.shared.start()
+        }
+        #else
         SettingsSync.shared.start()
+        #endif
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                .id(language) // Rebuild navigation labels consistently on a language change.
+                .environment(\.locale, L10n.locale)
                 .environment(store)
                 .environment(saved)
+                #if DEBUG
+                .modifier(QATextSizeModifier())
+                #endif
                 // Teera tối là mặc định (Vu chốt 21/12). Chế độ sáng đã có đủ màu, bật ở bước Settings.
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark))
                 .task { await store.refresh() }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { await BackgroundRefresh.run() }
@@ -62,10 +84,10 @@ struct RootView: View {
     private var tabs: some View {
         // Icon của Teera: tab đang chọn dùng bản tô đặc, như trong Figma.
         TabView(selection: $selection) {
-            Tab("Today", image: selection == .today ? "teera-sun-03-solid" : "teera-sun-03", value: AppTab.today) {
+            Tab(L10n.t("Today"), image: selection == .today ? "teera-sun-03-solid" : "teera-sun-03", value: AppTab.today) {
                 TodayView()
             }
-            Tab("Saved", image: selection == .saved ? "teera-library-solid" : "teera-library", value: AppTab.saved) {
+            Tab(L10n.t("Saved"), image: selection == .saved ? "teera-library-solid" : "teera-library", value: AppTab.saved) {
                 SavedView()
             }
         }
@@ -84,17 +106,26 @@ struct RootView: View {
         }
         // Có bảng mới: đặt thông báo hằng ngày theo bảng này và xin lượt chạy nền tiếp theo.
         .onChange(of: store.board?.date, initial: true) { _, _ in
+            #if DEBUG
+            if BoardStore.uiTestMode != nil { return }
+            #endif
             guard let board = store.board else { return }
             Task { await DailyNotification.prepare(for: board) }
             BackgroundRefresh.submit(after: board.generatedAt)
         }
         // Cảnh báo có thể thay đổi khi bộ gom chạy lại trong cùng ngày, hoặc khi iCloud thêm Saved.
         .onChange(of: store.board, initial: true) { _, board in
+            #if DEBUG
+            if BoardStore.uiTestMode != nil { return }
+            #endif
             guard let board else { return }
             let keys = saved.keys
             Task { await SavedWatch.run(board: board, savedKeys: keys) }
         }
         .onChange(of: saved.keys) { _, keys in
+            #if DEBUG
+            if BoardStore.uiTestMode != nil { return }
+            #endif
             guard let board = store.board else { return }
             Task { await SavedWatch.run(board: board, savedKeys: keys) }
         }
@@ -111,3 +142,14 @@ struct RootView: View {
         }
     }
 }
+
+
+#if DEBUG
+private struct QATextSizeModifier: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if ProcessInfo.processInfo.environment["SKILLRANK_UI_LARGE_TEXT"] == "yes" {
+            content.dynamicTypeSize(.accessibility3)
+        } else { content }
+    }
+}
+#endif

@@ -4,6 +4,7 @@ import UIKit
 /// Màn chi tiết skill (bước B2), mở dạng sheet từ Today. Theo khung "Skill detail" trên Figma 22/12.
 /// Mọi số lấy thẳng từ latest.json của bộ gom; số nào bộ gom chưa có thì ghi "—".
 struct SkillDetailView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let skill: BoardSkill
     let board: Board
 
@@ -31,21 +32,21 @@ struct SkillDetailView: View {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
                 titleBlock
                 if installBlocked {
-                    SRBanner(message: "A safety check reported Warn or Fail. The install prompt is unavailable. Review the latest check before use.",
+                    SRBanner(message: L10n.t("A safety check reported Warn or Fail. The install prompt is unavailable. Review the latest check before use."),
                              tone: .warning)
                 } else if skill.isUnchecked {
-                    SRBanner(message: "Not fully safety-checked. SkillRank has no current result showing all three required checks passed.",
+                    SRBanner(message: L10n.t("Not fully safety-checked. SkillRank has no current result showing all three required checks passed."),
                              tone: .warning)
                 }
                 DetailPanel {
-                    SectionTitle(title: "Before you install")
+                    SectionTitle(title: L10n.t("Before you install"))
                     StatGrid(stats: stats)
                     if let audit = currentNotice?.audit ?? skill.audit { SafetyChecks(audit: audit) }
                 }
                 whyItsHot
                 if let description = skill.description, !description.isEmpty {
                     VStack(alignment: .leading, spacing: SR.Space.s8) {
-                        SectionTitle(title: "How it works")
+                        SectionTitle(title: L10n.t("How it works"))
                         Text(description)
                             .srFont(.bodyLG)
                             .foregroundStyle(Color.sr.textSecondary)
@@ -53,12 +54,12 @@ struct SkillDetailView: View {
                     }
                 }
                 if !installBlocked {
-                    PromptBlock(title: "Install · Claude or Codex", prompt: installPrompt,
+                    PromptBlock(title: L10n.t("Install · Claude or Codex"), prompt: installPrompt,
                                 copied: copied == .install) { copy(.install) }
                 }
-                PromptBlock(title: "Remove · Claude or Codex", prompt: removePrompt,
+                PromptBlock(title: L10n.t("Remove · Claude or Codex"), prompt: removePrompt,
                             copied: copied == .remove) { copy(.remove) }
-                Text("SkillRank never installs anything. You paste the prompt into Claude or Codex.")
+                Text(L10n.t("SkillRank never installs anything. You paste the prompt into Claude or Codex."))
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textTertiary)
             }
@@ -70,7 +71,7 @@ struct SkillDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
         .overlay(alignment: .bottom) {
             if let toast {
-                SRToast(message: toast, actionTitle: "Undo") { toggleSave(showToast: false) }
+                SRToast(message: toast, actionTitle: L10n.t("Undo")) { toggleSave(showToast: false) }
                     .padding(.horizontal, SR.Space.s20)
                     .padding(.bottom, 104)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -93,17 +94,17 @@ struct SkillDetailView: View {
                 // Ảnh chia sẻ dựng sẵn khi mở trang (ShareCard), gửi qua bảng chia sẻ của iPhone.
                 if let shareImage {
                     ShareLink(item: shareImage,
-                              preview: SharePreview("\(skill.name) on SkillRank", image: shareImage)) {
-                        Text("Share")
+                              preview: SharePreview(L10n.choose("\(skill.name) on SkillRank", "\(skill.name) trên SkillRank"), image: shareImage)) {
+                        Text(L10n.t("Share"))
                             .srFont(.labelMD)
                             .foregroundStyle(Color.sr.textPrimary)
                             .padding(.horizontal, SR.Space.s20)
                             .frame(minHeight: SR.Size.controlLg)
                     }
-                    .accessibilityHint("Shares an image with \(skill.name)’s hot score and rank")
+                    .accessibilityHint(L10n.choose("Shares an image with \(skill.name)’s hot score and rank", "Chia sẻ ảnh điểm xu hướng và thứ hạng của \(skill.name)"))
                 }
                 Spacer()
-                Button("Done") { dismiss() }
+                Button(L10n.t("Done")) { dismiss() }
                     .srFont(.labelMD)
                     .foregroundStyle(Color.sr.textPrimary)
                     .padding(.horizontal, SR.Space.s20)
@@ -132,9 +133,9 @@ struct SkillDetailView: View {
 
     private var whyItsHot: some View {
         DetailPanel(glow: true) {
-            SectionTitle(title: "Why it’s hot")
+            SectionTitle(title: L10n.t("Why it’s hot"))
             VStack(alignment: .leading, spacing: SR.Space.s4) {
-                Text("HOT SCORE · \(board.date)")
+                Text(L10n.choose("HOT SCORE · \(board.date)", "ĐIỂM XU HƯỚNG · \(board.date)"))
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                 Text(ScoreText.number(skill.score, places: 3))
@@ -145,7 +146,7 @@ struct SkillDetailView: View {
             .accessibilityElement(children: .combine)
             ScoreBreakdown(skill: skill, board: board)
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
-            DailyChart(series: chart.series, subtitle: chart.subtitle, note: chart.note)
+            DailyChart(series: chart.series, dates: chart.dates, subtitle: chart.subtitle, note: chart.note)
         }
     }
 
@@ -154,11 +155,11 @@ struct SkillDetailView: View {
 
     /// Có history.json của bộ gom thì dùng nó: số ngày skill có trên bảng trong 30 ngày, từ 23/12.
     /// Chưa có thì dùng các bảng máy này đã tải, và nói rõ là "trên máy này".
-    private var chart: (series: [Double?], subtitle: String, note: String?) {
+    private var chart: (series: [Double?], dates: [String], subtitle: String, note: String?) {
         let dates = ScoreHistory.dates(endingAt: board.date)
         // Khung 30 ngày còn chạm tới trước 23/12 thì bỏ các ngày đó và ghi chú dưới biểu đồ.
         let cutsOld = dates.contains { $0 < Self.scoreFormulaSince }
-        let note = cutsOld ? "Scores before Dec 23 used an older formula, so they are left out." : nil
+        let note = cutsOld ? L10n.t("Scores before Dec 23 used an older formula, so they are left out.") : nil
         let series: [Double?]
         let onThisPhone: Bool
         if let history = store.historyForBoard {
@@ -171,26 +172,26 @@ struct SkillDetailView: View {
             onThisPhone = true
         }
         let days = series.compactMap { $0 }.count
-        return (series, Self.chartSubtitle(days: days, onThisPhone: onThisPhone, hasNote: note != nil), note)
+        return (series, dates, Self.chartSubtitle(days: days, onThisPhone: onThisPhone, hasNote: note != nil), note)
     }
 
     /// Dòng phụ của thẻ "Hot score per day" (Figma Daily Chart). Khi đã có dòng ghi chú về công thức cũ
     /// thì chỉ nói số ngày, như biến thể Under 7 Days.
     static func chartSubtitle(days: Int, onThisPhone: Bool, hasNote: Bool = false) -> String {
-        if days >= ScoreHistory.window { return "Last 30 days" }
-        let count = "\(days) day\(days == 1 ? "" : "s")"
-        let base = onThisPhone ? "Scores from \(count) on this phone" : "On the board for \(count)"
-        return days < 7 && !hasNote ? "\(base) · fills in as days are added" : base
+        if days >= ScoreHistory.window { return L10n.t("Last 30 days") }
+        let count = L10n.choose("\(days) day\(days == 1 ? "" : "s")", "\(days) ngày")
+        let base = onThisPhone ? L10n.choose("Scores from \(count) on this phone", "Điểm trong \(count) trên máy này") : L10n.choose("On the board for \(count)", "Có mặt trong bảng \(count)")
+        return days < 7 && !hasNote ? L10n.choose("\(base) · fills in as days are added", "\(base) · thêm dữ liệu theo ngày") : base
     }
 
     @ViewBuilder
     private var growthBadge: some View {
         if skill.gainBasis == "none" {
-            SRBadge(label: "Not enough data", tone: .neutral, showsDot: false)
+            SRBadge(label: L10n.t("Not enough data"), tone: .neutral, showsDot: false)
         } else if skill.gain > 0 {
-            SRBadge(label: "+\(ScoreText.grouped(Int(skill.gain))) since yesterday", tone: .success)
+            SRBadge(label: L10n.choose("+\(ScoreText.grouped(Int(skill.gain))) since yesterday", "+\(ScoreText.grouped(Int(skill.gain))) so với hôm qua"), tone: .success)
         } else {
-            SRBadge(label: "No growth since yesterday", tone: .neutral, showsDot: false)
+            SRBadge(label: L10n.t("No growth since yesterday"), tone: .neutral, showsDot: false)
         }
     }
 
@@ -199,10 +200,10 @@ struct SkillDetailView: View {
     private var stats: [(icon: String, value: String, label: String, isEmpty: Bool)] {
         [
             // Bộ gom chưa đo độ dài skill khi nạp, nên để trống, không ước tính.
-            ("teera-file-01", skill.size.map { "\(ScoreText.grouped($0.words)) words" } ?? "—", "Length when loaded", skill.size == nil),
-            ("teera-download-04", skill.installs.map(ScoreText.grouped) ?? "—", "Total installs", skill.installs == nil),
-            ("teera-github-fill", skill.stars.map(ScoreText.grouped) ?? "—", "GitHub stars", skill.stars == nil),
-            ("teera-git-compare", ScoreText.grouped(skill.prs7d), "Pull requests, last 7 days", false),
+            ("teera-file-01", skill.size.map { L10n.choose("\(ScoreText.grouped($0.words)) words", "\(ScoreText.grouped($0.words)) từ") } ?? "—", L10n.t("Length when loaded"), skill.size == nil),
+            ("teera-download-04", skill.installs.map(ScoreText.grouped) ?? "—", L10n.t("Total installs"), skill.installs == nil),
+            ("teera-github-fill", skill.stars.map(ScoreText.grouped) ?? "—", L10n.t("GitHub stars"), skill.stars == nil),
+            ("teera-git-compare", ScoreText.grouped(skill.prs7d), L10n.t("Pull requests, last 7 days"), false),
         ]
     }
 
@@ -224,10 +225,10 @@ struct SkillDetailView: View {
     private var actionBar: some View {
         HStack(spacing: SR.Space.s8) {
             if !installBlocked {
-                SRButton(title: copied == .install ? "Copied · Paste into Claude" : "Copy Install Prompt",
+                SRButton(title: copied == .install ? L10n.t("Copied — paste prompt") : L10n.t("Copy Install Prompt"),
                          icon: "teera-copy-01", style: .primary) { copy(.install) }
             }
-            SRButton(title: saved.contains(skill.key) ? "Saved" : "Save",
+            SRButton(title: saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save"),
                      icon: "teera-library", style: .secondary) { toggleSave(showToast: true) }
         }
         .padding(.horizontal, SR.Space.s20)
@@ -244,11 +245,11 @@ struct SkillDetailView: View {
         guard prompt != .install || !installBlocked else { return }
         UIPasteboard.general.string = prompt == .install ? installPrompt : removePrompt
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        withAnimation(.easeOut(duration: 0.2)) { copied = prompt }
-        UIAccessibility.post(notification: .announcement, argument: "Copied. Paste it into Claude or Codex.")
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { copied = prompt }
+        UIAccessibility.post(notification: .announcement, argument: L10n.t("Copied. Paste it into Claude or Codex."))
         Task {
             try? await Task.sleep(for: .seconds(SR.Motion.toastDuration))
-            if copied == prompt { withAnimation(.easeOut(duration: 0.2)) { copied = nil } }
+            if copied == prompt { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { copied = nil } }
         }
     }
 
@@ -256,12 +257,12 @@ struct SkillDetailView: View {
         let wasSaved = saved.contains(skill.key)
         saved.toggle(skill)
         UISelectionFeedbackGenerator().selectionChanged()
-        guard showToast else { withAnimation { toast = nil }; return }
-        let message = wasSaved ? "Removed \(skill.name)" : "Saved \(skill.name)"
-        withAnimation(.easeOut(duration: 0.2)) { toast = message }
+        guard showToast else { withAnimation(reduceMotion ? nil : .default) { toast = nil }; return }
+        let message = wasSaved ? L10n.choose("Removed \(skill.name)", "Đã xóa \(skill.name)") : L10n.choose("Saved \(skill.name)", "Đã lưu \(skill.name)")
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { toast = message }
         Task {
             try? await Task.sleep(for: .seconds(SR.Motion.toastDuration))
-            if toast == message { withAnimation(.easeOut(duration: 0.2)) { toast = nil } }
+            if toast == message { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { toast = nil } }
         }
     }
 }
@@ -287,31 +288,31 @@ enum ScoreText {
     static func note(for skill: BoardSkill, board: Board) -> String {
         var parts: [String] = []
         if skill.sources.count > 1 {
-            parts.append("Listed on \(skill.sources.count) sources")
+            parts.append(L10n.choose("Listed on \(skill.sources.count) sources", "Xuất hiện ở \(skill.sources.count) nguồn"))
         }
         if skill.gainBasis != "none" && skill.gain > 0 {
-            parts.append("\(grouped(Int(skill.gain))) new installs since yesterday")
+            parts.append(L10n.choose("\(grouped(Int(skill.gain))) new installs since yesterday", "\(grouped(Int(skill.gain))) lượt cài mới từ hôm qua"))
         }
         if skill.prDays7d > 0 {
-            let days = skill.prDays7d == 7 ? "all of the last 7 days" : "\(skill.prDays7d) of the last 7 days"
-            parts.append("pull requests on \(days)")
+            let days = skill.prDays7d == 7 ? L10n.t("all of the last 7 days") : L10n.choose("\(skill.prDays7d) of the last 7 days", "\(skill.prDays7d) trong 7 ngày vừa qua")
+            parts.append(L10n.choose("pull requests on \(days)", "pull request trong \(days)"))
         }
         if skill.discussion > 0 {
-            parts.append("talked about online")
+            parts.append(L10n.t("talked about online"))
         }
         var text: String
         switch parts.count {
-        case 0: text = "No growth, discussion or pull requests yet."
+        case 0: text = L10n.t("No growth, discussion or pull requests yet.")
         case 1: text = parts[0].prefix(1).uppercased() + parts[0].dropFirst() + "."
         default:
             let head = parts.dropLast().joined(separator: ", ")
-            text = head.prefix(1).uppercased() + head.dropFirst() + ", with " + parts.last! + "."
+            text = head.prefix(1).uppercased() + head.dropFirst() + L10n.t(", with ") + parts.last! + "."
         }
         if skill.gainBasis == "none" {
             if board.firstDay, let next = nextDay(after: board.date) {
-                text += " Install growth counts from \(next)."
+                text += L10n.choose(" Install growth counts from \(next).", " Tăng lượt cài tính từ \(next).")
             } else {
-                text += " Install growth counts once there is an earlier day to compare."
+                text += L10n.t(" Install growth counts once there is an earlier day to compare.")
             }
         }
         return text

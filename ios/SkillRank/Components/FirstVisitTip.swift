@@ -64,19 +64,19 @@ struct NotificationsOffCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
-            Text("Notifications are off")
+            Text(L10n.t("Notifications are off"))
                 .srFont(.labelMD)
                 .foregroundStyle(Color.sr.textPrimary)
-            Text("Turn them on to get the top skill for your field at \(DailyNotification.label(minutes)).")
+            Text(L10n.choose("Turn them on to get the top skill for your field at \(DailyNotification.label(minutes)).", "Bật để nhận skill hàng đầu trong lĩnh vực của bạn lúc \(DailyNotification.label(minutes))."))
                 .srFont(.bodySM)
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: SR.Space.s20) {
-                Button("Turn On", action: onTurnOn)
+                Button(L10n.t("Turn On"), action: onTurnOn)
                     .srFont(.bodySMMedium)
                     .foregroundStyle(Color.sr.accentEmberText)
                     .frame(minHeight: SR.Size.controlLg)
-                Button("Not now", action: onNotNow)
+                Button(L10n.t("Not now"), action: onNotNow)
                     .srFont(.bodySMMedium)
                     .foregroundStyle(Color.sr.textSecondary)
                     .frame(minHeight: SR.Size.controlLg)

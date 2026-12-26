@@ -73,38 +73,58 @@ struct StatCell: View {
     var isEmpty = false
 
     var body: some View {
-        // "SkillRank/Stat": icon 20 màu icon/secondary, số, nhãn; cách 4.
+        // Leading icon and metric share one row; accessibility sizes can wrap
+        // without shrinking the value or truncating the label.
         VStack(alignment: .leading, spacing: SR.Space.s4) {
-            Image(icon)
-                .resizable()
-                .frame(width: 20, height: 20)
-                .foregroundStyle(Color.sr.iconSecondary)
-            Text(value)
-                .srFont(.statValue)
-                .foregroundStyle(Color.sr.textPrimary)
-                .monospacedDigit()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: SR.Space.s6) {
+                    statIcon
+                    statValue.fixedSize(horizontal: true, vertical: false)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: SR.Space.s6) {
+                    statIcon
+                    statValue.fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Text(label)
                 .srFont(.bodySM)
                 .foregroundStyle(Color.sr.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isEmpty ? "\(label): no number" : "\(label): \(value)")
+        .accessibilityLabel(isEmpty ? L10n.choose("\(label): no number", "\(label): không có số liệu") : "\(label): \(value)")
+    }
+
+    private var statIcon: some View {
+        Image(icon)
+            .resizable()
+            .frame(width: 20, height: 20)
+            .foregroundStyle(Color.sr.iconSecondary)
+            .accessibilityHidden(true)
+    }
+
+    private var statValue: some View {
+        Text(value)
+            .srFont(.statValue)
+            .foregroundStyle(Color.sr.textPrimary)
+            .monospacedDigit()
     }
 }
 
 /// "SkillRank/Stat Grid": 2 cột, cách 8 ngang và 12 dọc.
 struct StatGrid: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let stats: [(icon: String, value: String, label: String, isEmpty: Bool)]
 
     var body: some View {
+        let columns = dynamicTypeSize.isAccessibilitySize ? 1 : 2
         Grid(alignment: .leading, horizontalSpacing: SR.Space.s8, verticalSpacing: SR.Space.s12) {
-            ForEach(Array(stride(from: 0, to: stats.count, by: 2)), id: \.self) { i in
+            ForEach(Array(stride(from: 0, to: stats.count, by: columns)), id: \.self) { i in
                 GridRow {
                     StatCell(icon: stats[i].icon, value: stats[i].value, label: stats[i].label, isEmpty: stats[i].isEmpty)
-                    if i + 1 < stats.count {
+                    if columns == 2 && i + 1 < stats.count {
                         StatCell(icon: stats[i + 1].icon, value: stats[i + 1].value, label: stats[i + 1].label, isEmpty: stats[i + 1].isEmpty)
-                    } else {
+                    } else if columns == 2 {
                         Color.clear.frame(height: 0)
                     }
                 }
@@ -125,12 +145,12 @@ struct SafetyChecks: View {
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
                 .padding(.top, SR.Space.s4)
             VStack(alignment: .leading, spacing: 10) {
-                Text("SAFETY CHECKS · SKILLS.SH")
+                Text(L10n.t("SAFETY CHECKS · SKILLS.SH"))
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                     .accessibilityAddTraits(.isHeader)
                 if audit.results.isEmpty {
-                    Text("Not checked yet")
+                    Text(L10n.t("Not checked yet"))
                         .srFont(.bodySM)
                         .foregroundStyle(Color.sr.textSecondary)
                 } else {
@@ -154,9 +174,9 @@ struct SafetyChecks: View {
 
     static func label(_ status: String) -> String {
         switch status.lowercased() {
-        case "pass": return "Pass"
-        case "warn": return "Warn"
-        case "fail": return "Fail"
+        case "pass": return L10n.t("Pass")
+        case "warn": return L10n.t("Warn")
+        case "fail": return L10n.t("Fail")
         default: return status
         }
     }
@@ -185,13 +205,13 @@ struct PromptBlock: View {
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button(copied ? "Copied" : "Copy", action: onCopy)
+                Button(copied ? L10n.t("Copied") : L10n.t("Copy"), action: onCopy)
                     .srFont(.bodySMMedium)
                     .foregroundStyle(Color.sr.textPrimary)
                     .padding(.horizontal, SR.Space.s8)
                     .frame(minWidth: 48, minHeight: SR.Size.controlLg)
                     .contentShape(Rectangle())
-                    .accessibilityLabel("Copy \(title) prompt")
+                    .accessibilityLabel(L10n.choose("Copy \(title) prompt", "Sao chép prompt \(title)"))
             }
             Text(prompt)
                 .srFont(.monoBody)
@@ -207,55 +227,123 @@ struct PromptBlock: View {
     }
 }
 
-/// "SkillRank/Daily Chart": 30 cột cao tối đa 64, cách 3, hôm nay màu ember, ngày không có số cao 1.
+/// A daily trend line. Missing observations are gaps, not zero scores.
 struct DailyChart: View {
     /// 30 ô, ô cuối là hôm nay; nil là ngày không có số.
     let series: [Double?]
+    let dates: [String]
     let subtitle: String
     /// Câu ghi chú dưới cột (ví dụ điểm trước 23/12 bị bỏ vì công thức cũ).
     var note: String?
 
+    private var window: ScorePlotWindow { ScorePlotWindow(series) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
             VStack(alignment: .leading, spacing: SR.Space.s4) {
-                Text("Hot score per day")
+                Text(L10n.t("Hot score per day"))
                     .srFont(.labelMD)
                     .foregroundStyle(Color.sr.textPrimary)
                 Text(subtitle)
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
             }
-            bars
+            if window.values.isEmpty {
+                Text(L10n.choose("No score history yet.", "Chưa có lịch sử điểm."))
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+            } else {
+                trendLine
+                axisLabels
+                if window.values.contains(where: { $0 == nil }) {
+                    Text(L10n.t("Gaps indicate days with no available score."))
+                        .srFont(.captionRegular)
+                        .foregroundStyle(Color.sr.textSecondary)
+                }
+            }
             if let note {
                 Text(note)
                     .srFont(.captionRegular)
                     .foregroundStyle(Color.sr.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                Text("30d ago")
-                Spacer()
-                Text("Today")
-            }
-            .srFont(.captionRegular)
-            .foregroundStyle(Color.sr.textTertiary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Hot score per day. \(subtitle).\(note.map { " \($0)" } ?? "")")
+        .accessibilityLabel(accessibleSummary)
     }
 
-    private var bars: some View {
-        let top = max(series.compactMap { $0 }.max() ?? 0, 0.0001)
-        return HStack(alignment: .bottom, spacing: 3) {
-            ForEach(Array(series.enumerated()), id: \.offset) { index, value in
-                let isToday = index == series.count - 1
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(isToday ? Color.sr.accentEmber : Color.sr.chartSeries1)
-                    .frame(height: value.map { max(1, 64 * $0 / top) } ?? 1)
-                    .frame(maxWidth: .infinity)
+    private var accessibleSummary: String {
+        let count = window.values.compactMap { $0 }.count
+        let gap = window.values.contains { $0 == nil }
+        let base = L10n.choose("Hot score per day. \(subtitle). \(count) of the displayed \(window.values.count) days have a score.", "Điểm xu hướng theo ngày. \(subtitle). Có điểm trong \(count)/\(window.values.count) ngày hiển thị.")
+        return base + (gap ? " " + L10n.t("Gaps indicate days with no available score.") : "") + (note.map { " " + $0 } ?? "")
+    }
+
+    private func dateLabel(_ date: String) -> String {
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.timeZone = .gmt
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let parsed = parser.date(from: date) else { return date }
+        let formatter = DateFormatter()
+        formatter.locale = L10n.locale
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        return formatter.string(from: parsed)
+    }
+
+    private var axisLabels: some View {
+        HStack {
+            if let start = window.startIndex, dates.indices.contains(start), let last = dates.last {
+                if window.values.count == 1 {
+                    Spacer()
+                    Text(dateLabel(last))
+                    Spacer()
+                } else {
+                    Text(dateLabel(dates[start]))
+                    Spacer()
+                    Text(dateLabel(last))
+                }
             }
         }
-        .frame(height: 64, alignment: .bottom)
+        .srFont(.captionRegular)
+        .foregroundStyle(Color.sr.textTertiary)
+    }
+
+    private var trendLine: some View {
+        let values = window.values
+        let top = max(values.compactMap { $0 }.max() ?? 0, 0.0001)
+        return GeometryReader { geometry in
+            let width = max(0, geometry.size.width - 8)
+            let height = max(0, geometry.size.height - 8)
+            let step = width / CGFloat(max(1, values.count - 1))
+            let point: (Int, Double) -> CGPoint = { index, value in
+                CGPoint(x: values.count == 1 ? geometry.size.width / 2 : 4 + CGFloat(index) * step, y: 4 + height * (1 - CGFloat(max(0, value) / top)))
+            }
+            ZStack {
+                Path { path in
+                    var previous: CGPoint?
+                    for (index, value) in values.enumerated() {
+                        guard let value else { previous = nil; continue }
+                        let next = point(index, value)
+                        if let previous { path.move(to: previous); path.addLine(to: next) }
+                        previous = next
+                    }
+                }
+                .stroke(Color.sr.chartSeries1, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                    if let value {
+                        Circle()
+                            .fill(index == values.count - 1 ? Color.sr.accentEmber : Color.sr.chartSeries1)
+                            .frame(width: 6, height: 6)
+                            .position(point(index, value))
+                    }
+                }
+            }
+        }
+        .frame(height: 64)
+        .accessibilityHidden(true)
     }
 }
 
@@ -274,7 +362,8 @@ struct SRButton: View {
         Button(action: action) {
             HStack(spacing: SR.Space.s8) {
                 if let icon { SRIcon(name: icon) }
-                Text(title).srFont(.labelMD).lineLimit(1)
+                Text(title).srFont(.labelMD).multilineTextAlignment(.center)
+                    .padding(.vertical, SR.Space.s4)
             }
             .foregroundStyle(style == .primary ? Color.sr.actionPrimaryFg : Color.sr.textPrimary)
             .padding(.horizontal, SR.Space.s20)

@@ -27,11 +27,11 @@ enum ScoreParts {
         let kept = Double(min(7, max(0, skill.prDays7d))) / 7
         let listed = 0.25 * Double(max(0, skill.sources.count - 1))
         return [
-            ScorePart(id: "growth", label: "Install growth", detail: growthDetail(skill), points: growth),
-            ScorePart(id: "talk", label: "Talked about", detail: talkDetail(skill), points: talk),
-            ScorePart(id: "kept", label: "Kept up to date", detail: "\(min(7, skill.prDays7d)) of 7 days", points: kept),
-            ScorePart(id: "listed", label: "Listed in many places",
-                      detail: "\(skill.sources.count) of \(sourceCount) lists", points: listed),
+            ScorePart(id: "growth", label: L10n.t("Install growth"), detail: growthDetail(skill), points: growth),
+            ScorePart(id: "talk", label: L10n.t("Talked about"), detail: talkDetail(skill), points: talk),
+            ScorePart(id: "kept", label: L10n.t("Kept up to date"), detail: L10n.choose("\(min(7, skill.prDays7d)) of 7 days", "\(min(7, skill.prDays7d))/7 ngày"), points: kept),
+            ScorePart(id: "listed", label: L10n.t("Listed in many places"),
+                      detail: L10n.choose("\(skill.sources.count) of \(sourceCount) lists", "\(skill.sources.count)/\(sourceCount) danh sách"), points: listed),
         ]
     }
 
@@ -47,18 +47,18 @@ enum ScoreParts {
     }
 
     private static func growthDetail(_ skill: BoardSkill) -> String {
-        guard skill.gainBasis != "none" else { return "No data yet" }
-        let unit = skill.installs == nil ? "new stars" : "new installs"
+        guard skill.gainBasis != "none" else { return L10n.t("No data yet") }
+        let unit = skill.installs == nil ? L10n.t("new stars") : L10n.t("new installs")
         return "\(ScoreText.grouped(Int(skill.gain))) \(unit)"
     }
 
     private static func talkDetail(_ skill: BoardSkill) -> String {
-        if let n = skill.mentionCount { return "\(n) post\(n == 1 ? "" : "s") today" }
+        if let n = skill.mentionCount { return L10n.choose("\(n) post\(n == 1 ? "" : "s") today", "\(n) bài viết hôm nay") }
         let n = skill.mentions?.count ?? 0
         // Bảng cũ chỉ giữ 3 bài đầu: có đủ 3 thì chỉ biết là từ 3 bài trở lên.
-        if n >= 3 { return "3+ posts today" }
-        if n == 0 && skill.discussion > 0 { return "Posts today" }
-        return "\(n) post\(n == 1 ? "" : "s") today"
+        if n >= 3 { return L10n.t("3+ posts today") }
+        if n == 0 && skill.discussion > 0 { return L10n.t("Posts today") }
+        return L10n.choose("\(n) post\(n == 1 ? "" : "s") today", "\(n) bài viết hôm nay")
     }
 
     private static func shortDate(_ date: String) -> String? {
@@ -85,7 +85,7 @@ struct ScoreBreakdown: View {
         let parts = ScoreParts.parts(for: skill, board: board)
         let values = ScoreParts.rounded(parts, total: skill.score)
         VStack(alignment: .leading, spacing: 10) {
-            Text("HOW THE SCORE ADDS UP")
+            Text(L10n.t("HOW THE SCORE ADDS UP"))
                 .srFont(.monoLabel)
                 .foregroundStyle(Color.sr.textSecondary)
                 .accessibilityAddTraits(.isHeader)
@@ -122,35 +122,35 @@ struct HotScoreExplainer: View {
     @Environment(\.dismiss) private var dismiss
 
     private let parts: [(label: String, weight: String, detail: String)] = [
-        ("Install growth", "Biggest", "New installs on skills.sh since the day before. This part counts the most."),
-        ("Talked about", "Half as much", "Posts on Hacker News and Stack Overflow in the last 24 hours, with more for upvotes and comments."),
-        ("Kept up to date", "Up to +1", "How many of the last 7 days the skill’s code got changes. 7 of 7 days adds 1."),
-        ("Listed in many places", "+0.25 each", "How many of 10 skill lists include it. Each list after the first adds 0.25."),
+        (L10n.t("Install growth"), L10n.t("Biggest"), L10n.t("New installs on skills.sh since the day before. This part counts the most.")),
+        (L10n.t("Talked about"), L10n.t("Half as much"), L10n.t("Posts on Hacker News and Stack Overflow in the last 24 hours, with more for upvotes and comments.")),
+        (L10n.t("Kept up to date"), L10n.t("Up to +1"), L10n.t("How many of the last 7 days the skill’s code got changes. 7 of 7 days adds 1.")),
+        (L10n.t("Listed in many places"), L10n.t("+0.25 each"), L10n.t("How many of 10 skill lists include it. Each list after the first adds 0.25.")),
     ]
     private let notes = [
-        "Very large install and post counts are scaled down, so one huge skill can’t take over the board.",
-        "A source that fails that morning adds nothing. SkillRank never guesses a number.",
-        "Open any skill to see exactly how its score adds up.",
+        L10n.t("Very large install and post counts are scaled down, so one huge skill can’t take over the board."),
+        L10n.t("A source that fails that morning adds nothing. SkillRank never guesses a number."),
+        L10n.t("Open any skill to see exactly how its score adds up."),
     ]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
                 VStack(alignment: .leading, spacing: SR.Space.s8) {
-                    Text("How the hot score works")
+                    Text(L10n.t("How the hot score works"))
                         .srFont(.headingH3)
                         .foregroundStyle(Color.sr.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Updated every morning at 7:00 from public sources")
+                    Text(L10n.t("Updated every morning at 7:00 from public sources"))
                         .srFont(.bodyMD)
                         .foregroundStyle(Color.sr.textSecondary)
                 }
-                Text("The hot score shows which skills people are picking up right now. Each morning SkillRank adds up 4 parts, all counted from public sources. A higher score means more is happening around the skill today.")
+                Text(L10n.t("The hot score shows which skills people are picking up right now. Each morning SkillRank adds up 4 parts, all counted from public sources. A higher score means more is happening around the skill today."))
                     .srFont(.bodyLG)
                     .foregroundStyle(Color.sr.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: SR.Space.s16) {
-                    Text("THE 4 PARTS")
+                    Text(L10n.t("THE 4 PARTS"))
                         .srFont(.monoLabel)
                         .foregroundStyle(Color.sr.textSecondary)
                     ForEach(parts, id: \.label) { part in
@@ -192,7 +192,7 @@ struct HotScoreExplainer: View {
                     .accessibilityHidden(true)
                 HStack {
                     Spacer()
-                    Button("Done") { dismiss() }
+                    Button(L10n.t("Done")) { dismiss() }
                         .srFont(.labelMD)
                         .foregroundStyle(Color.sr.textPrimary)
                         .padding(.horizontal, SR.Space.s20)

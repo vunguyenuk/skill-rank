@@ -26,7 +26,8 @@ struct SRFilter<Option: Hashable>: View {
                                     .shadow(color: .black.opacity(0.08), radius: 2, x: 0, y: 1)
                             }
                         }
-                        .contentShape(Capsule())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])

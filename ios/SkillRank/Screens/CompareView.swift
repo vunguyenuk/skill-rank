@@ -21,9 +21,9 @@ struct CompareView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
-                BackButton(title: "Saved") { dismiss() }
-                ScreenHeader(title: "Compare",
-                             summary: "Both cover \(Overlap.list(shared)). Keep one so they don’t give clashing advice.")
+                BackButton(title: L10n.t("Saved")) { dismiss() }
+                ScreenHeader(title: L10n.t("Compare"),
+                             summary: L10n.choose("Both cover \(Overlap.list(shared)). Keep one so they don’t give clashing advice.", "Cả hai đề cập \(Overlap.list(shared)). Giữ một skill để tránh hướng dẫn mâu thuẫn."))
                 VStack(alignment: .leading, spacing: SR.Space.s16) {
                     scoreCard
                     headToHead
@@ -89,7 +89,7 @@ struct CompareView: View {
                     .foregroundStyle(isA ? Color.sr.accentEmberText : Color.sr.textSecondary)
                     .monospacedDigit()
             } else {
-                Text("Not on today’s board")
+                Text(L10n.t("Not on today’s board"))
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textTertiary)
                     .frame(minHeight: 32)
@@ -122,22 +122,22 @@ struct CompareView: View {
         guard let a, let b else { return [] }
         var out: [Row] = []
         if a.gainBasis != "none", b.gainBasis != "none" {
-            out.append(Row(id: "gain", label: "Install growth today", a: a.gain, b: b.gain,
+            out.append(Row(id: "gain", label: L10n.t("Install growth today"), a: a.gain, b: b.gain,
                            textA: signed(Int(a.gain)), textB: signed(Int(b.gain))))
         }
         if let ia = a.installs, let ib = b.installs {
-            out.append(Row(id: "installs", label: "Total installs", a: Double(ia), b: Double(ib),
+            out.append(Row(id: "installs", label: L10n.t("Total installs"), a: Double(ia), b: Double(ib),
                            textA: ScoreText.grouped(ia), textB: ScoreText.grouped(ib)))
         }
-        out.append(Row(id: "sources", label: "Listed in sources", a: Double(a.sources.count), b: Double(b.sources.count),
+        out.append(Row(id: "sources", label: L10n.t("Listed in sources"), a: Double(a.sources.count), b: Double(b.sources.count),
                        textA: "\(a.sources.count)", textB: "\(b.sources.count)"))
         if let ra = a.rankChange, let rb = b.rankChange {
-            out.append(Row(id: "moved", label: "Places moved up", a: Double(ra), b: Double(rb),
+            out.append(Row(id: "moved", label: L10n.t("Places moved up"), a: Double(ra), b: Double(rb),
                            textA: signed(ra), textB: signed(rb)))
         }
         if let wa = a.size?.words, let wb = b.size?.words {
-            out.append(Row(id: "length", label: "Length when loaded", a: Double(wa), b: Double(wb),
-                           textA: "\(ScoreText.grouped(wa)) words", textB: "\(ScoreText.grouped(wb)) words", scored: false))
+            out.append(Row(id: "length", label: L10n.t("Length when loaded"), a: Double(wa), b: Double(wb),
+                           textA: L10n.choose("\(ScoreText.grouped(wa)) words", "\(ScoreText.grouped(wa)) từ"), textB: L10n.choose("\(ScoreText.grouped(wb)) words", "\(ScoreText.grouped(wb)) từ"), scored: false))
         }
         return out
     }
@@ -151,7 +151,7 @@ struct CompareView: View {
         let rows = self.rows
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: SR.Space.s16) {
-                Text("HEAD TO HEAD")
+                Text(L10n.t("HEAD TO HEAD"))
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                     .accessibilityAddTraits(.isHeader)
@@ -257,13 +257,13 @@ struct CompareView: View {
         }
     }
 
-    private static let dayLabel: DateFormatter = {
+    private static var dayLabel: DateFormatter {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
+        f.locale = L10n.locale
         f.timeZone = .gmt
-        f.dateFormat = "MMM d"
+        f.setLocalizedDateFormatFromTemplate("MMMd")
         return f
-    }()
+    }
 
     @ViewBuilder
     private var chartCard: some View {
@@ -273,7 +273,7 @@ struct CompareView: View {
             let lo = values.min() ?? 0
             let hi = values.max() ?? 0
             VStack(alignment: .leading, spacing: SR.Space.s16) {
-                Text("HOT SCORE PER DAY")
+                Text(L10n.t("HOT SCORE PER DAY"))
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                     .accessibilityAddTraits(.isHeader)
@@ -333,8 +333,8 @@ struct CompareView: View {
 
     private func dayAccessibility(_ day: Day) -> String {
         let date = Self.dayLabel.string(from: day.id)
-        let a = day.a.map { "\(first.name) \(ScoreText.number($0, places: 3))" } ?? "\(first.name) not on the board"
-        let b = day.b.map { "\(second.name) \(ScoreText.number($0, places: 3))" } ?? "\(second.name) not on the board"
+        let a = day.a.map { "\(first.name) \(ScoreText.number($0, places: 3))" } ?? L10n.choose("\(first.name) not on the board", "\(first.name) không có trong bảng")
+        let b = day.b.map { "\(second.name) \(ScoreText.number($0, places: 3))" } ?? L10n.choose("\(second.name) not on the board", "\(second.name) không có trong bảng")
         return "\(date): \(a), \(b)"
     }
 
@@ -364,7 +364,7 @@ struct CompareView: View {
             onKeep(item, drop)
             dismiss()
         } label: {
-            Text("Keep \(item.name)")
+            Text(L10n.choose("Keep \(item.name)", "Giữ \(item.name)"))
                 .srFont(.bodySMMedium)
                 .foregroundStyle(Color.sr.textPrimary)
                 .lineLimit(1)
@@ -376,7 +376,7 @@ struct CompareView: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(PressableStyle())
-        .accessibilityHint("Removes \(drop.name) from Saved")
+        .accessibilityHint(L10n.choose("Removes \(drop.name) from Saved", "Xóa \(drop.name) khỏi Đã lưu"))
     }
 }
 
@@ -388,11 +388,11 @@ struct CompareHint: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
-            Text("\(first.name) and \(second.name) give similar advice.")
+            Text(L10n.choose("\(first.name) and \(second.name) give similar advice.", "\(first.name) và \(second.name) có hướng dẫn tương tự."))
                 .srFont(.bodyMD)
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            SRButton(title: "Compare the Two", icon: "teera-git-compare", style: .secondary, action: action)
+            SRButton(title: L10n.t("Compare the Two"), icon: "teera-git-compare", style: .secondary, action: action)
         }
         .padding(SR.Space.s16)
         .frame(maxWidth: .infinity, alignment: .leading)

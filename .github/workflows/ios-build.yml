@@ -5,6 +5,9 @@ on:
   push:
     branches: ["ios-*"]
     paths: ["ios/**", ".github/workflows/ios-build.yml"]
+  pull_request:
+    branches: ["ios-b1-today"]
+    paths: ["ios/**", ".github/workflows/ios-build.yml"]
   workflow_dispatch:
 
 jobs:
@@ -46,14 +49,14 @@ jobs:
           set -o pipefail
           swift test --skip testTodaysRealFilesDecode 2>&1 | tee test.log | tail -50
           echo "::notice title=Unit tests::$(grep -E 'Executed [0-9]+ tests' test.log | tail -1)"
-      - name: Decode live board and history (optional)
+      - name: Decode live board and history (required)
         working-directory: ios
         run: |
           mkdir -p fixtures
-          if ! curl -sSf -o fixtures/latest.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json \
-            || ! curl -sSf -o fixtures/history.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json; then
-            echo "::warning title=Live data check not run::Could not download latest.json/history.json from Blob."
-            exit 0
+          if ! curl --retry 3 --retry-all-errors -sSf -o fixtures/latest.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json \
+            || ! curl --retry 3 --retry-all-errors -sSf -o fixtures/history.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json; then
+            echo "::error title=Live data check failed::Could not download latest.json/history.json from Blob."
+            exit 1
           fi
           set -o pipefail
           FIXTURE_DIR="$PWD/fixtures" swift test --filter testTodaysRealFilesDecode 2>&1 | tee live-test.log | tail -30
@@ -72,7 +75,10 @@ jobs:
       - name: Run on iPhone simulator and screenshot
         working-directory: ios
         run: |
+          set -euo pipefail
           DEVICE=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ Pro \(" | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          test -n "$DEVICE"
+          echo "SIMULATOR_UDID=$DEVICE" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
           APP=$(find build/Build/Products -name "SkillRank.app" -maxdepth 3 | head -1)
@@ -129,8 +135,54 @@ jobs:
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-share-card
           sleep 8
           xcrun simctl io "$DEVICE" screenshot shots/share-card.png
-          for f in compare-dark compare-bottom-dark share-card; do
+          for f in welcome-dark today-dark skill-detail-dark saved-compare-hint-dark compare-dark compare-bottom-dark share-card; do
             sips -Z 900 -s format jpeg -s formatOptions 70 "shots/$f.png" --out "/tmp/$f.jpg" >/dev/null
+            echo "=====BEGIN $f====="; base64 -i "/tmp/$f.jpg" | tr -d '\n'; echo; echo "=====END $f====="
+          done
+      - name: Run required XCTest UI interactions on iPhone simulator
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          status=0
+          xcodebuild -project SkillRank.xcodeproj -scheme SkillRank \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -configuration Debug -derivedDataPath build-ui \
+            -resultBundlePath ui-tests.xcresult \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+            test 2>&1 | tee ui-tests.log | tail -100 || status=$?
+          # Preserve failure assertions even when a later test fills the tail.
+          grep -E 'Test Case .* (passed|failed|skipped)|error:|Executed [0-9]+ tests' ui-tests.log || true
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
+          grep -q 'TEST SUCCEEDED' ui-tests.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          log = Path('ui-tests.log').read_text()
+          expected = {
+              'testOnboardingBackSkipAndNativeTimeSheet', 'testSavedEmptyLightAndSettingsAppearance',
+              'testTodaySearchKeyboardAndDetailSave', 'testRepeatedUndoRestoresBothSavedItems',
+              'testCompareKeepAndUndo', 'testColdOfflineRetryAndCachedBoard',
+              'testVietnameseLanguageAndLegalSettings', 'testLoadingAndAccessibilityTextSize',
+          }
+          pattern = r"Test Case '-\[SkillRankUITests\.SkillRankUITests (test\w+)\]' (passed|failed|skipped)"
+          results = re.findall(pattern, log)
+          assert len(results) == len(expected) and set(results) == {(m, 'passed') for m in expected}, results
+          print('Verified all 8 required XCTest methods passed without skips.')
+          PY
+      - name: Export and validate simulator screenshots
+        if: always()
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          test -d ui-tests.xcresult
+          mkdir -p ui-shots
+          xcrun xcresulttool export attachments --path ui-tests.xcresult --output-path ui-shots
+          swift scripts/validate-screenshots.swift shots/*.png
+          python3 scripts/collect-ui-screenshots.py ui-shots shots
+          swift scripts/validate-screenshots.swift shots/ui-*.png
+          for img in shots/ui-*.png; do
+            f=$(basename "$img" .png)
+            sips -Z 640 -s format jpeg -s formatOptions 65 "$img" --out "/tmp/$f.jpg" >/dev/null
             echo "=====BEGIN $f====="; base64 -i "/tmp/$f.jpg" | tr -d '\n'; echo; echo "=====END $f====="
           done
       - uses: actions/upload-artifact@v4
@@ -140,3 +192,8 @@ jobs:
           path: |
             ios/build.log
             ios/shots/
+            ios/test.log
+            ios/live-test.log
+            ios/ui-tests.log
+            ios/ui-tests.xcresult/
+            ios/ui-shots/
