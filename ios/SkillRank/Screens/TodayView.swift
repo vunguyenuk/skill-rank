@@ -220,7 +220,6 @@ struct TodayView: View {
                         Button { openSkill = skill } label: {
                             SkillRow(skill: skill,
                                      position: index + 1,
-                                     isTop: skill.rank == 1,
                                      showsDivider: index < visibleRows.count - 1,
                                      firstDay: board.firstDay,
                                      scoreTip: index == 0 ? $showScoreTip : nil,

@@ -52,7 +52,7 @@ struct OnboardingView: View {
             if let board = store.board {
                 let top = Array(board.skills.prefix(3))
                 ForEach(Array(top.enumerated()), id: \.element.id) { i, skill in
-                    SkillRow(skill: skill, position: i + 1, isTop: skill.rank == 1, showsDivider: i < top.count - 1, firstDay: board.firstDay, showsChange: false)
+                    SkillRow(skill: skill, position: i + 1, showsDivider: i < top.count - 1, firstDay: board.firstDay, showsChange: false)
                 }
             } else {
                 ForEach(0..<3, id: \.self) { _ in SkillRowPlaceholder() }

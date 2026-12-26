@@ -6,7 +6,6 @@ struct SkillRow: View {
     let skill: BoardSkill
     /// Vị trí trong danh sách đang xem (01, 02…).
     let position: Int
-    var isTop = false
     var showsDivider = true
     /// Bảng đầu tiên: chưa có hôm qua để so hạng.
     var firstDay = false
@@ -138,7 +137,8 @@ struct SkillRow: View {
     private var numbers: some View {
         VStack(alignment: .trailing, spacing: SR.Space.s4) {
             Text(ScoreText.number(skill.score, places: 3))
-                .srFont(isTop ? .headingH3 : .titleMD)
+                .srFont(.titleMD)
+                .monospacedDigit()
                 .foregroundStyle(Color.sr.textPrimary)
                 .frame(height: nameLine)
                 .accessibilityLabel("Hot score \(ScoreText.number(skill.score, places: 3))")
