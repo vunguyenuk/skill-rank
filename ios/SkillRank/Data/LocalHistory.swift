@@ -240,3 +240,20 @@ final class SavedSkills {
         if let data = try? JSONEncoder().encode(removed) { cloud.set(data, forKey: removedKey) }
     }
 }
+
+
+/// Visible chart domain: start at the first real score, keep every subsequent day,
+/// including gaps and missing days at the latest end. Never interpolate missing data.
+struct ScorePlotWindow {
+    let startIndex: Int?
+    let values: [Double?]
+
+    init(_ series: [Double?]) {
+        startIndex = series.firstIndex { $0 != nil }
+        if let startIndex {
+            values = Array(series[startIndex...])
+        } else {
+            values = []
+        }
+    }
+}

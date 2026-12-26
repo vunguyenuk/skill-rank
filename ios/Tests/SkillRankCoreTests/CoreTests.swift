@@ -370,3 +370,26 @@ final class LanguagePreferenceTests: XCTestCase {
         XCTAssertEqual(L10n.t("Today", language: "en"), "Today")
     }
 }
+
+
+final class ScorePlotWindowTests: XCTestCase {
+    func testShortHistoryFillsPlotWithoutFabricatingPoints() {
+        let inputs: [Double?] = Array(repeating: nil, count: 26) + [9.1, 9.2, 9.05, 9.23]
+        let window = ScorePlotWindow(inputs)
+        XCTAssertEqual(window.startIndex, 26)
+        XCTAssertEqual(window.values, [9.1, 9.2, 9.05, 9.23])
+    }
+
+    func testKeepsInteriorAndLatestMissingDays() {
+        let window = ScorePlotWindow([nil, nil, 7, nil, 8, nil])
+        XCTAssertEqual(window.startIndex, 2)
+        XCTAssertEqual(window.values, [7, nil, 8, nil])
+    }
+
+    func testSingleAndNoScore() {
+        XCTAssertEqual(ScorePlotWindow([nil, 3]).values, [3])
+        XCTAssertNil(ScorePlotWindow([nil, nil]).startIndex)
+        XCTAssertTrue(ScorePlotWindow([nil, nil]).values.isEmpty)
+        XCTAssertTrue(ScorePlotWindow([]).values.isEmpty)
+    }
+}

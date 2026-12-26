@@ -231,9 +231,12 @@ struct PromptBlock: View {
 struct DailyChart: View {
     /// 30 ô, ô cuối là hôm nay; nil là ngày không có số.
     let series: [Double?]
+    let dates: [String]
     let subtitle: String
     /// Câu ghi chú dưới cột (ví dụ điểm trước 23/12 bị bỏ vì công thức cũ).
     var note: String?
+
+    private var window: ScorePlotWindow { ScorePlotWindow(series) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
@@ -245,11 +248,19 @@ struct DailyChart: View {
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
             }
-            trendLine
-            if series.contains(where: { $0 == nil }) {
-                Text(L10n.t("Gaps indicate days with no available score."))
-                    .srFont(.captionRegular)
+            if window.values.isEmpty {
+                Text(L10n.choose("No score history yet.", "Chưa có lịch sử điểm."))
+                    .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+            } else {
+                trendLine
+                axisLabels
+                if window.values.contains(where: { $0 == nil }) {
+                    Text(L10n.t("Gaps indicate days with no available score."))
+                        .srFont(.captionRegular)
+                        .foregroundStyle(Color.sr.textSecondary)
+                }
             }
             if let note {
                 Text(note)
@@ -257,31 +268,63 @@ struct DailyChart: View {
                     .foregroundStyle(Color.sr.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                Text(L10n.t("30d ago"))
-                Spacer()
-                Text(L10n.t("Today"))
-            }
-            .srFont(.captionRegular)
-            .foregroundStyle(Color.sr.textTertiary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.choose("Hot score per day. \(subtitle). \(series.compactMap { $0 }.count) of \(series.count) days have a score. Gaps indicate missing data.\(note.map { " \($0)" } ?? "")", "Điểm xu hướng theo ngày. \(subtitle). Có điểm trong \(series.compactMap { $0 }.count)/\(series.count) ngày. Khoảng trống là thiếu dữ liệu.\(note.map { " \($0)" } ?? "")"))
+        .accessibilityLabel(accessibleSummary)
+    }
+
+    private var accessibleSummary: String {
+        let count = window.values.compactMap { $0 }.count
+        let gap = window.values.contains { $0 == nil }
+        let base = L10n.choose("Hot score per day. \(subtitle). \(count) of the displayed \(window.values.count) days have a score.", "Điểm xu hướng theo ngày. \(subtitle). Có điểm trong \(count)/\(window.values.count) ngày hiển thị.")
+        return base + (gap ? " " + L10n.t("Gaps indicate days with no available score.") : "") + (note.map { " " + $0 } ?? "")
+    }
+
+    private func dateLabel(_ date: String) -> String {
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.timeZone = .gmt
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let parsed = parser.date(from: date) else { return date }
+        let formatter = DateFormatter()
+        formatter.locale = L10n.locale
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        return formatter.string(from: parsed)
+    }
+
+    private var axisLabels: some View {
+        HStack {
+            if let start = window.startIndex, dates.indices.contains(start), let last = dates.last {
+                if window.values.count == 1 {
+                    Spacer()
+                    Text(dateLabel(last))
+                    Spacer()
+                } else {
+                    Text(dateLabel(dates[start]))
+                    Spacer()
+                    Text(dateLabel(last))
+                }
+            }
+        }
+        .srFont(.captionRegular)
+        .foregroundStyle(Color.sr.textTertiary)
     }
 
     private var trendLine: some View {
-        let top = max(series.compactMap { $0 }.max() ?? 0, 0.0001)
+        let values = window.values
+        let top = max(values.compactMap { $0 }.max() ?? 0, 0.0001)
         return GeometryReader { geometry in
             let width = max(0, geometry.size.width - 8)
             let height = max(0, geometry.size.height - 8)
-            let step = width / CGFloat(max(1, series.count - 1))
+            let step = width / CGFloat(max(1, values.count - 1))
             let point: (Int, Double) -> CGPoint = { index, value in
-                CGPoint(x: 4 + CGFloat(index) * step, y: 4 + height * (1 - CGFloat(max(0, value) / top)))
+                CGPoint(x: values.count == 1 ? geometry.size.width / 2 : 4 + CGFloat(index) * step, y: 4 + height * (1 - CGFloat(max(0, value) / top)))
             }
             ZStack {
                 Path { path in
                     var previous: CGPoint?
-                    for (index, value) in series.enumerated() {
+                    for (index, value) in values.enumerated() {
                         guard let value else { previous = nil; continue }
                         let next = point(index, value)
                         if let previous { path.move(to: previous); path.addLine(to: next) }
@@ -289,10 +332,10 @@ struct DailyChart: View {
                     }
                 }
                 .stroke(Color.sr.chartSeries1, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                ForEach(Array(series.enumerated()), id: \.offset) { index, value in
+                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
                     if let value {
                         Circle()
-                            .fill(index == series.count - 1 ? Color.sr.accentEmber : Color.sr.chartSeries1)
+                            .fill(index == values.count - 1 ? Color.sr.accentEmber : Color.sr.chartSeries1)
                             .frame(width: 6, height: 6)
                             .position(point(index, value))
                     }

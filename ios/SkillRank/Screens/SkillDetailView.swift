@@ -146,7 +146,7 @@ struct SkillDetailView: View {
             .accessibilityElement(children: .combine)
             ScoreBreakdown(skill: skill, board: board)
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
-            DailyChart(series: chart.series, subtitle: chart.subtitle, note: chart.note)
+            DailyChart(series: chart.series, dates: chart.dates, subtitle: chart.subtitle, note: chart.note)
         }
     }
 
@@ -155,7 +155,7 @@ struct SkillDetailView: View {
 
     /// Có history.json của bộ gom thì dùng nó: số ngày skill có trên bảng trong 30 ngày, từ 23/12.
     /// Chưa có thì dùng các bảng máy này đã tải, và nói rõ là "trên máy này".
-    private var chart: (series: [Double?], subtitle: String, note: String?) {
+    private var chart: (series: [Double?], dates: [String], subtitle: String, note: String?) {
         let dates = ScoreHistory.dates(endingAt: board.date)
         // Khung 30 ngày còn chạm tới trước 23/12 thì bỏ các ngày đó và ghi chú dưới biểu đồ.
         let cutsOld = dates.contains { $0 < Self.scoreFormulaSince }
@@ -172,7 +172,7 @@ struct SkillDetailView: View {
             onThisPhone = true
         }
         let days = series.compactMap { $0 }.count
-        return (series, Self.chartSubtitle(days: days, onThisPhone: onThisPhone, hasNote: note != nil), note)
+        return (series, dates, Self.chartSubtitle(days: days, onThisPhone: onThisPhone, hasNote: note != nil), note)
     }
 
     /// Dòng phụ của thẻ "Hot score per day" (Figma Daily Chart). Khi đã có dòng ghi chú về công thức cũ
