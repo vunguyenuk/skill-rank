@@ -16,11 +16,13 @@ struct Board: Codable, Equatable {
     let skills: [BoardSkill]
     let missing: [MissingSource]
     let safety: SafetyStats?
+    /// Cảnh báo thật từ bộ gom, độc lập với danh sách skill đang xếp hạng.
+    let safetyNotices: [SafetyNotice]
 
     init(date: String, generatedAt: String, firstDay: Bool, comparedTo: String?, skills: [BoardSkill],
-         missing: [MissingSource], safety: SafetyStats?) {
+         missing: [MissingSource], safety: SafetyStats?, safetyNotices: [SafetyNotice] = []) {
         self.date = date; self.generatedAt = generatedAt; self.firstDay = firstDay; self.comparedTo = comparedTo
-        self.skills = skills; self.missing = missing; self.safety = safety
+        self.skills = skills; self.missing = missing; self.safety = safety; self.safetyNotices = safetyNotices
     }
 
     init(from decoder: Decoder) throws {
@@ -32,6 +34,23 @@ struct Board: Codable, Equatable {
         comparedTo = c.value(.comparedTo, default: nil)
         missing = (try? c.decode(Lossy<MissingSource>.self, forKey: .missing).items) ?? []
         safety = c.value(.safety, default: nil)
+        safetyNotices = (try? c.decode(Lossy<SafetyNotice>.self, forKey: .safetyNotices).items) ?? []
+    }
+
+    func safetyNotice(for key: String) -> SafetyNotice? {
+        safetyNotices.first { $0.key == key && !$0.riskyResults.isEmpty }
+    }
+}
+
+struct SafetyNotice: Codable, Equatable {
+    let key: String
+    let name: String
+    let skillsShId: String
+    let observedAt: String
+    let audit: SkillAudit
+
+    var riskyResults: [AuditResult] {
+        audit.results.filter { ["warn", "fail"].contains($0.status.lowercased()) }
     }
 }
 

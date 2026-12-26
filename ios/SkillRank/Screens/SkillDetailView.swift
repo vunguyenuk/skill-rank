@@ -16,18 +16,31 @@ struct SkillDetailView: View {
 
     enum Prompt { case install, remove }
 
+    // Nếu bảng cập nhật khi sheet đang mở, chặn copy từ snapshot cũ đã có cảnh báo.
+    private var currentNotice: SafetyNotice? {
+        (store.board ?? board).safetyNotice(for: skill.key)
+    }
+
+    private var installBlocked: Bool {
+        currentNotice != nil || (store.board?.skills.first { $0.key == skill.key } ?? skill)
+            .audit?.results.contains { ["warn", "fail"].contains($0.status.lowercased()) } == true
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
                 titleBlock
-                if skill.isUnchecked {
-                    SRBanner(message: "Not safety-checked yet. skills.sh hasn’t run its 3 security checks on this skill.",
+                if installBlocked {
+                    SRBanner(message: "A safety check reported Warn or Fail. The install prompt is unavailable. Review the latest check before use.",
+                             tone: .warning)
+                } else if skill.isUnchecked {
+                    SRBanner(message: "Not fully safety-checked. SkillRank has no current result showing all three required checks passed.",
                              tone: .warning)
                 }
                 DetailPanel {
                     SectionTitle(title: "Before you install")
                     StatGrid(stats: stats)
-                    if let audit = skill.audit { SafetyChecks(audit: audit) }
+                    if let audit = currentNotice?.audit ?? skill.audit { SafetyChecks(audit: audit) }
                 }
                 whyItsHot
                 if let description = skill.description, !description.isEmpty {
@@ -39,8 +52,10 @@ struct SkillDetailView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                PromptBlock(title: "Install · Claude or Codex", prompt: installPrompt,
-                            copied: copied == .install) { copy(.install) }
+                if !installBlocked {
+                    PromptBlock(title: "Install · Claude or Codex", prompt: installPrompt,
+                                copied: copied == .install) { copy(.install) }
+                }
                 PromptBlock(title: "Remove · Claude or Codex", prompt: removePrompt,
                             copied: copied == .remove) { copy(.remove) }
                 Text("SkillRank never installs anything. You paste the prompt into Claude or Codex.")
@@ -119,7 +134,7 @@ struct SkillDetailView: View {
         DetailPanel(glow: true) {
             SectionTitle(title: "Why it’s hot")
             VStack(alignment: .leading, spacing: SR.Space.s4) {
-                Text("HOT SCORE · TODAY")
+                Text("HOT SCORE · \(board.date)")
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                 Text(ScoreText.number(skill.score, places: 3))
@@ -208,8 +223,10 @@ struct SkillDetailView: View {
     /// "SkillRank/Action Bar · Primary and Secondary": đệm 12/20/34/20, viền trên subtle.
     private var actionBar: some View {
         HStack(spacing: SR.Space.s8) {
-            SRButton(title: copied == .install ? "Copied · Paste into Claude" : "Copy Install Prompt",
-                     icon: "teera-copy-01", style: .primary) { copy(.install) }
+            if !installBlocked {
+                SRButton(title: copied == .install ? "Copied · Paste into Claude" : "Copy Install Prompt",
+                         icon: "teera-copy-01", style: .primary) { copy(.install) }
+            }
             SRButton(title: saved.contains(skill.key) ? "Saved" : "Save",
                      icon: "teera-library", style: .secondary) { toggleSave(showToast: true) }
         }
@@ -224,6 +241,7 @@ struct SkillDetailView: View {
     }
 
     private func copy(_ prompt: Prompt) {
+        guard prompt != .install || !installBlocked else { return }
         UIPasteboard.general.string = prompt == .install ? installPrompt : removePrompt
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation(.easeOut(duration: 0.2)) { copied = prompt }

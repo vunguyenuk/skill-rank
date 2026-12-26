@@ -4,6 +4,7 @@ import UserNotifications
 /// Màn Settings (Figma 197:15262): chọn lĩnh vực cho "For you", giờ nhận bảng, trạng thái thông báo.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     /// Giờ nhận bảng, tính bằng phút từ 0:00 giờ máy. Mặc định 8:00 như Figma.
@@ -38,14 +39,25 @@ struct SettingsView: View {
                     .padding(.trailing, SR.Space.s12)
                 }
 
-                section("NOTIFICATIONS", footnote: "Safety alerts tell you when a skills.sh check on a saved skill changes to Warn or Fail. Turning notifications off happens in iPhone Settings.") {
+                section("NOTIFICATIONS", footnote: "Safety alerts report Warn or Fail found during daily checks of recently ranked skills. They aren't continuous monitoring, and delivery depends on iOS. Manage notification permission in iPhone Settings.") {
                     VStack(spacing: 0) {
-                        SettingsRow(label: "Daily board at", value: timeText) { pickingTime = true }
+                        SettingsRow(label: "Preferred alert time", value: timeText) { pickingTime = true }
                         SettingsToggleRow(label: "Safety alerts for saved skills", isOn: $savedWatchOn)
                         SettingsRow(label: "Notifications", value: notificationText, showsDivider: false) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                                 UIApplication.shared.open(url)
                             }
+                        }
+                    }
+                }
+
+                section("ABOUT", footnote: "Read how SkillRank handles data or get help.") {
+                    VStack(spacing: 0) {
+                        SettingsRow(label: "Privacy Policy", value: "") {
+                            if let url = URL(string: "https://skill-rank-ecru.vercel.app/privacy") { openURL(url) }
+                        }
+                        SettingsRow(label: "Support", value: "", showsDivider: false) {
+                            if let url = URL(string: "https://skill-rank-ecru.vercel.app/support") { openURL(url) }
                         }
                     }
                 }

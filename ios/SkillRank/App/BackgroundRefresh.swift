@@ -35,15 +35,21 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationDelegate()
 
     /// Mã skill chờ mở khi giao diện chưa sẵn sàng (app vừa mở từ thông báo).
-    private var pendingKey: String?
-    var onOpenSkill: ((String) -> Void)? {
-        didSet { if let key = pendingKey, let onOpenSkill { pendingKey = nil; onOpenSkill(key) } }
+    private var pending: (key: String, safetyAlert: Bool)?
+    var onOpenSkill: ((String, Bool) -> Void)? {
+        didSet {
+            if let pending, let onOpenSkill {
+                self.pending = nil
+                onOpenSkill(pending.key, pending.safetyAlert)
+            }
+        }
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         guard let key = response.notification.request.content.userInfo["skillKey"] as? String else { return }
+        let safetyAlert = response.notification.request.identifier.hasPrefix("skillrank.saved-watch.")
         await MainActor.run {
-            if let onOpenSkill { onOpenSkill(key) } else { pendingKey = key }
+            if let onOpenSkill { onOpenSkill(key, safetyAlert) } else { pending = (key, safetyAlert) }
         }
     }
 

@@ -25,7 +25,7 @@ enum IntentBoard {
     }
 
     static func visible(_ board: Board) -> [BoardSkill] {
-        board.skills.filter { !$0.hasFailedAudit }.sorted { $0.rank < $1.rank }
+        board.skills.filter { !$0.hasFailedAudit && board.safetyNotice(for: $0.key) == nil }.sorted { $0.rank < $1.rank }
     }
 
     static func score(_ x: Double) -> String { String(format: "%.3f", x) }
@@ -45,14 +45,14 @@ struct SkillEntity: AppEntity {
     }
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(name)", subtitle: "#\(rank) today · hot score \(IntentBoard.score(score))")
+        DisplayRepresentation(title: "\(name)", subtitle: "#\(rank) · hot score \(IntentBoard.score(score))")
     }
 }
 
 struct SkillQuery: EntityStringQuery {
     func entities(for identifiers: [SkillEntity.ID]) async throws -> [SkillEntity] {
         guard let board = await IntentBoard.load() else { return [] }
-        return board.skills.filter { identifiers.contains($0.key) }.map(SkillEntity.init)
+        return IntentBoard.visible(board).filter { identifiers.contains($0.key) }.map(SkillEntity.init)
     }
 
     func entities(matching string: String) async throws -> [SkillEntity] {
@@ -76,10 +76,14 @@ struct WhatsHotIntent: AppIntent {
         guard let board = await IntentBoard.load() else {
             return .result(dialog: "I couldn’t load today’s board. Open SkillRank and try again.")
         }
+        let stale = await BoardStore.isBoardStale(generatedAt: board.generatedAt)
         let top = IntentBoard.visible(board).prefix(3)
-        guard !top.isEmpty else { return .result(dialog: "Today’s board has no skills yet.") }
+        guard !top.isEmpty else { return .result(dialog: "The latest available board has no skills.") }
         let lines = top.enumerated().map { i, s in "\(i + 1). \(s.name), hot score \(IntentBoard.score(s.score))" }
-        return .result(dialog: "Top skills on SkillRank today: \(lines.joined(separator: ". ")).")
+        if stale {
+            return .result(dialog: "A newer board is due. Top skills on the last available board from \(board.date): \(lines.joined(separator: ". ")).")
+        }
+        return .result(dialog: "Top skills on SkillRank’s latest board: \(lines.joined(separator: ". ")).")
     }
 }
 

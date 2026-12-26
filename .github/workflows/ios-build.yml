@@ -40,22 +40,24 @@ jobs:
           sudo xcode-select -s "$X"
           xcodebuild -version
           echo "::notice title=Xcode::$(xcodebuild -version | tr '\n' ' ') SDK $(xcrun --sdk iphonesimulator --show-sdk-version)"
-      - name: Unit tests (board reading, saved-list merge, fetch decision, notification times)
+      - name: Unit tests (including safety notices; no network required)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          swift test --skip testTodaysRealFilesDecode 2>&1 | tee test.log | tail -50
+          echo "::notice title=Unit tests::$(grep -E 'Executed [0-9]+ tests' test.log | tail -1)"
+      - name: Decode live board and history (optional)
         working-directory: ios
         run: |
           mkdir -p fixtures
-          # Nếu kho Blob chặn máy kiểm (ví dụ trang kiểm bot trả 429), báo rõ rồi bỏ qua bước này
-          # để bước dựng app vẫn chạy; không được coi là đã qua kiểm thử.
           if ! curl -sSf -o fixtures/latest.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json \
             || ! curl -sSf -o fixtures/history.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json; then
-            echo "::warning title=Unit tests not run::Could not download latest.json/history.json from Blob (blocked or down)."
+            echo "::warning title=Live data check not run::Could not download latest.json/history.json from Blob."
             exit 0
           fi
           set -o pipefail
-          FIXTURE_DIR="$PWD/fixtures" swift test 2>&1 | tee test.log | tail -40
-          echo "::notice title=Unit tests::$(grep -E 'Executed [0-9]+ tests' test.log | tail -1)"
-          echo "::notice title=History file::$(jq -r '"date \(.date), \(.days|length) days (\(.days|join(", "))), \([.skills[]|select(length>=2)]|length) of \(.skills|length) skills have 2+ days"' fixtures/history.json)"
-          ! grep -q "skipped" test.log || grep "skipped" test.log
+          FIXTURE_DIR="$PWD/fixtures" swift test --filter testTodaysRealFilesDecode 2>&1 | tee live-test.log | tail -30
+          echo "::notice title=History file::$(jq -r '"date \(.date), \(.days|length) days, \(.skills|length) skills"' fixtures/history.json)"
       - name: Build for simulator
         working-directory: ios
         run: |
