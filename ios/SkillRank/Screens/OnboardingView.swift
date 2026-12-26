@@ -31,7 +31,7 @@ struct OnboardingView: View {
                         .srFont(.headingH2)
                         .foregroundStyle(Color.sr.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Every morning at 8:00, the few agent skills worth trying for your field. See why each one is popular, how much room it takes up in Claude, and copy a prompt to install it in Claude or Codex.")
+                    Text("Discover trending agent skills every day in the fields you choose. See why each one is popular, how much room it takes up in Claude, and copy a prompt for Claude or Codex.")
                         .srFont(.bodyLG)
                         .foregroundStyle(Color.sr.textSecondary)
                     preview
@@ -111,8 +111,8 @@ struct OnboardingView: View {
     private var notifications: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
-                stepHeader("STEP 2 OF 2", title: "Get the board at \(DailyNotification.label(dailyBoardMinutes))",
-                           body: "One notification a day when the new board is ready. Nothing else.")
+                stepHeader("STEP 2 OF 2", title: "Choose a notification time",
+                           body: "Get an alert when a new skill enters the global Top 10. Delivery depends on iOS background refresh. Safety alerts for saved skills are optional in Settings.")
                 NotificationPreview(minutes: dailyBoardMinutes)
                     .onAppear { dailyBoardMinutes = DailyNotification.clamped(dailyBoardMinutes) }
                 SettingsRow(label: "Notify me at", value: DailyNotification.label(dailyBoardMinutes), showsDivider: false) {
@@ -183,7 +183,7 @@ struct NotificationPreview: View {
                     Spacer(minLength: SR.Space.s8)
                     Text(timeText).srFont(.bodySM).foregroundStyle(Color.sr.textTertiary)
                 }
-                Text("See which agent skills are hot in your fields today.")
+                Text("See what is new in the global Top 10.")
                     .srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
             }
         }

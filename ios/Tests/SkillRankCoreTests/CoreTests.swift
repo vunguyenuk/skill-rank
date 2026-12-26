@@ -93,6 +93,13 @@ final class FetchDecisionTests: XCTestCase {
         XCTAssertNil(BoardStore.nextBoardExpected(after: "not a date"))
     }
 
+    func testStaleBoardUsesGenerationTimeNotLastDownload() {
+        let made = "2026-12-23T00:02:11.123Z"
+        XCTAssertFalse(BoardStore.isBoardStale(generatedAt: made, now: utc("2026-12-24T00:14:59Z")))
+        XCTAssertTrue(BoardStore.isBoardStale(generatedAt: made, now: utc("2026-12-24T00:15:00Z")))
+        XCTAssertTrue(BoardStore.isBoardStale(generatedAt: "", now: utc("2026-12-24T00:15:00Z")))
+    }
+
     func testAsksOnlyWhenANewBoardCanExist() {
         let made = "2026-12-23T00:02:11.123Z"
         XCTAssertFalse(BoardStore.shouldAsk(force: false, generatedAt: made, isOffline: false, now: utc("2026-12-23T12:00:00Z")))
@@ -287,7 +294,7 @@ final class SavedWatchTests: XCTestCase {
         let r = SavedWatch.check(board: b, savedKeys: ["a#skill"], seen: seen)
         let a = try XCTUnwrap(r.alerts.first)
         XCTAssertEqual(a.title, "Safety check changed: my-skill")
-        XCTAssertEqual(a.body, "Socket (and 1 more) now says Fail on skills.sh. Check the details before you use it.")
+        XCTAssertEqual(a.body, "Socket (and 1 more) now says Fail on skills.sh. Review the warning in Saved before you use it.")
         XCTAssertEqual(a.skillKey, "a#skill")
     }
 
@@ -297,5 +304,55 @@ final class SavedWatchTests: XCTestCase {
         let r = SavedWatch.check(board: b, savedKeys: [], seen: ["a#skill": ["Snyk": "pass"]])
         XCTAssertTrue(r.alerts.isEmpty)
         XCTAssertTrue(r.seen.isEmpty)
+    }
+}
+
+
+
+final class SafetyNoticeContractTests: XCTestCase {
+    // Cùng contract backend: skill warn/fail không còn ở skills, chỉ ở safetyNotices.
+    private func board(_ date: String = "2026-12-26", status: String = "warn") throws -> Board {
+        try JSONDecoder().decode(Board.self, from: Data("""
+        {"date":"\(date)","skills":[],"safetyNotices":[
+          {"key":"figma-tools/figma-auto-layout-pro#figma-auto-layout-pro","name":"figma-auto-layout-pro",
+           "skillsShId":"figma-tools/figma-auto-layout-pro/figma-auto-layout-pro",
+           "observedAt":"2026-12-26T00:10:05.000Z",
+           "audit":{"state":"audited","results":[{"provider":"Snyk","status":"\(status)"}]}}]}
+        """.utf8))
+    }
+
+    private let key = "figma-tools/figma-auto-layout-pro#figma-auto-layout-pro"
+
+    func testWarnFromSeparateFeedAlertsEvenWhenSkillIsMissing() throws {
+        let b = try board()
+        XCTAssertTrue(b.skills.isEmpty)
+        XCTAssertNotNil(b.safetyNotice(for: key))
+        let result = SavedWatch.check(board: b, savedKeys: [key], seen: [key: ["Snyk": "pass"]])
+        XCTAssertEqual(result.alerts.first?.skillKey, key)
+        XCTAssertEqual(result.seen[key]?["Snyk"], "warn")
+        let cached = try JSONDecoder().decode(Board.self, from: JSONEncoder().encode(b))
+        XCTAssertEqual(cached.safetyNotices, b.safetyNotices)
+    }
+
+    func testFirstWarningForSavedSkillAlertsAndRetainedWarningDoesNotRepeat() throws {
+        let b = try board()
+        let first = SavedWatch.check(board: b, savedKeys: [key], seen: [:])
+        XCTAssertEqual(first.alerts.count, 1)
+        XCTAssertTrue(SavedWatch.check(board: try board("2026-12-27"), savedKeys: [key], seen: first.seen).alerts.isEmpty)
+    }
+
+    func testWarningToFailAlertsAndUnsavedNeverAlerts() throws {
+        let b = try board(status: "fail")
+        let result = SavedWatch.check(board: b, savedKeys: [key], seen: [key: ["Snyk": "warn"]])
+        XCTAssertEqual(result.alerts.count, 1)
+        XCTAssertTrue(SavedWatch.check(board: b, savedKeys: [], seen: [:]).alerts.isEmpty)
+        XCTAssertTrue(SavedWatch.check(board: try board(), savedKeys: [key], seen: result.seen).alerts.isEmpty)
+    }
+
+    func testOlderBoardWithoutFeedStillDecodesAndKeepsSeen() throws {
+        let b = try JSONDecoder().decode(Board.self, from: Data(#"{"date":"2026-12-25","skills":[]}"#.utf8))
+        XCTAssertTrue(b.safetyNotices.isEmpty)
+        let seen = [key: ["Snyk": "pass"]]
+        XCTAssertEqual(SavedWatch.check(board: b, savedKeys: [key], seen: seen).seen, seen)
     }
 }

@@ -56,14 +56,18 @@ struct SavedView: View {
                     } else {
                     VStack(spacing: 0) {
                         ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+                            let notice = store.board?.safetyNotice(for: item.key)
                             let onBoard = store.board?.skills.first { $0.key == item.key }
-                            Button { openSkill = onBoard } label: {
-                                SavedRow(item: item, opens: onBoard != nil, showsDivider: index < shown.count - 1)
+                            let canOpen = onBoard != nil && notice == nil
+                            Button { if canOpen { openSkill = onBoard } } label: {
+                                SavedRow(item: item, opens: canOpen, showsDivider: index < shown.count - 1,
+                                         safetyNotice: notice, missingFromBoard: onBoard == nil)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(PressableStyle())
-                            .disabled(onBoard == nil)
-                            .accessibilityHint(onBoard == nil ? "Not on today’s board" : "Opens the skill’s details")
+                            .disabled(!canOpen)
+                            .accessibilityHint(notice != nil ? "Safety warning; installation is not recommended" :
+                                            (onBoard == nil ? "Not on the latest board; current safety status unknown" : "Opens the skill’s details"))
                             .contextMenu {
                                 Button(role: .destructive) { remove(item) } label: {
                                     Label("Remove from Saved", systemImage: "trash")
@@ -160,6 +164,8 @@ struct SavedRow: View {
     let item: SavedSkill
     var opens = true
     var showsDivider = true
+    var safetyNotice: SafetyNotice? = nil
+    var missingFromBoard = false
 
     var body: some View {
         HStack(spacing: SR.Space.s12) {
@@ -188,6 +194,20 @@ struct SavedRow: View {
                         .srFont(.captionRegular)
                         .foregroundStyle(Color.sr.textSecondary)
                 }
+            }
+            if let notice = safetyNotice {
+                Label("Safety warning · \(notice.riskyResults.map { "\($0.provider): \($0.status.uppercased())" }.joined(separator: ", "))",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.statusWarningText)
+                    .multilineTextAlignment(.leading)
+                Text("Last reported \(String(notice.observedAt.prefix(10))) · Review before use.")
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
+            } else if missingFromBoard {
+                Text("Not on the latest board · Current safety status unknown")
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
             }
             if let summary = item.summary, !summary.isEmpty {
                 Text(summary)

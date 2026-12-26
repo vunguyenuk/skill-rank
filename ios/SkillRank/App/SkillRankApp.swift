@@ -85,18 +85,28 @@ struct RootView: View {
         // Có bảng mới: đặt thông báo hằng ngày theo bảng này và xin lượt chạy nền tiếp theo.
         .onChange(of: store.board?.date, initial: true) { _, _ in
             guard let board = store.board else { return }
-            let keys = saved.keys
-            Task {
-                await DailyNotification.prepare(for: board)
-                // Skill đã lưu: báo khi một bên kiểm an toàn đổi sang warn hoặc fail.
-                await SavedWatch.run(board: board, savedKeys: keys)
-            }
+            Task { await DailyNotification.prepare(for: board) }
             BackgroundRefresh.submit(after: board.generatedAt)
         }
+        // Cảnh báo có thể thay đổi khi bộ gom chạy lại trong cùng ngày, hoặc khi iCloud thêm Saved.
+        .onChange(of: store.board, initial: true) { _, board in
+            guard let board else { return }
+            let keys = saved.keys
+            Task { await SavedWatch.run(board: board, savedKeys: keys) }
+        }
+        .onChange(of: saved.keys) { _, keys in
+            guard let board = store.board else { return }
+            Task { await SavedWatch.run(board: board, savedKeys: keys) }
+        }
         .task {
-            NotificationDelegate.shared.onOpenSkill = { key in
-                selection = .today
-                store.pendingSkillKey = key
+            NotificationDelegate.shared.onOpenSkill = { key, safetyAlert in
+                if safetyAlert {
+                    selection = .saved
+                    store.pendingSkillKey = nil
+                } else {
+                    selection = .today
+                    store.pendingSkillKey = key
+                }
             }
         }
     }

@@ -81,6 +81,17 @@ final class BoardStore {
         return utc.date(byAdding: .minute, value: 24 * 60 + 15, to: day)
     }
 
+    /// Một phản hồi HTTP 200/304 không chứng minh rằng bộ gom đã tạo bảng mới.
+    static func isBoardStale(generatedAt: String, now: Date = Date()) -> Bool {
+        guard let expected = nextBoardExpected(after: generatedAt) else { return true }
+        return now >= expected
+    }
+
+    var isStale: Bool {
+        guard let board else { return false }
+        return Self.isBoardStale(generatedAt: board.generatedAt)
+    }
+
     /// Có nên hỏi máy chủ không. Chưa có bảng, vừa mất mạng, hay người dùng kéo để tải lại thì hỏi;
     /// còn lại chỉ hỏi khi đã tới giờ bảng mới có thể ra.
     static func shouldAsk(force: Bool, generatedAt: String?, isOffline: Bool, now: Date) -> Bool {
@@ -173,8 +184,13 @@ final class BoardStore {
             Self.logRequest("history", response, data.count)
             #endif
             let http = response as? HTTPURLResponse
-            guard http?.statusCode == 200 else { return }
-            published = try JSONDecoder().decode(BoardHistory.self, from: data)
+            guard http?.statusCode == 200 else {
+                if historyForBoard == nil { historyTask = nil }
+                return
+            }
+            let fresh = try JSONDecoder().decode(BoardHistory.self, from: data)
+            guard fresh.date == board?.date else { historyTask = nil; return }
+            published = fresh
             try? data.write(to: historyCacheURL, options: .atomic)
             meta.historyETag = http?.value(forHTTPHeaderField: "ETag")
             meta.historyLastModified = http?.value(forHTTPHeaderField: "Last-Modified")

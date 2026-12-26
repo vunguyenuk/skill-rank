@@ -322,7 +322,9 @@ struct TodayView: View {
         }
         let total = board.skills.count
         let base: String
-        if board.firstDay {
+        if store.isStale {
+            base = "Board from \(board.date) · \(total) skills"
+        } else if board.firstDay {
             base = "First board today · \(total) skills"
         } else {
             let newCount = board.skills.filter(\.isNew).count
@@ -335,12 +337,10 @@ struct TodayView: View {
     private var banners: [(message: String, tone: SRBanner.Tone)] {
         guard let board = store.board else { return [] }
         var list: [(message: String, tone: SRBanner.Tone)] = []
-        if store.isOffline {
-            if let savedAt = store.savedAt {
-                list.append(("You’re offline. Showing the board saved at \(savedAt.formatted(date: .omitted, time: .shortened)).", .neutral))
-            } else {
-                list.append(("You’re offline. Showing the last board saved on this phone.", .neutral))
-            }
+        if store.isStale {
+            list.append(("A newer board is due. Showing the last available board from \(board.date). Safety results may be out of date.", .warning))
+        } else if store.isOffline {
+            list.append(("Couldn’t refresh. Showing the board from \(board.date) saved on this phone.", .neutral))
         }
         if !board.missing.isEmpty {
             let names = board.missing.map { SourceInfo.displayName[$0.source] ?? $0.source }
