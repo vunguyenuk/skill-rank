@@ -12,6 +12,7 @@ struct SavedView: View {
     @State private var query = ""
     @State private var field: SkillField?
     @State private var comparing = false
+    @State private var selectedPair: (SavedSkill, SavedSkill, shared: [String])?
 
     /// Hai skill đã lưu có nhiều từ chung nhất (Data/Overlap.swift); không có cặp nào thì không hiện gợi ý.
     private var overlap: (SavedSkill, SavedSkill, shared: [String])? { Overlap.bestPair(in: saved.items) }
@@ -31,7 +32,7 @@ struct SavedView: View {
             list
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(isPresented: $comparing) {
-                    if let pair = overlap {
+                    if let pair = selectedPair {
                         CompareView(first: pair.0, second: pair.1, shared: pair.shared) { _, drop in
                             remove(drop)
                         }
@@ -54,7 +55,10 @@ struct SavedView: View {
                     SearchField(text: $query, placeholder: L10n.t("Search saved skills"))
                     FieldChips(selected: $field)
                     if let pair = overlap {
-                        CompareHint(first: pair.0, second: pair.1) { comparing = true }
+                        CompareHint(first: pair.0, second: pair.1) {
+                            selectedPair = pair
+                            comparing = true
+                        }
                     }
                     if shown.isEmpty {
                         Text(L10n.t("No saved skills match."))
@@ -159,6 +163,8 @@ struct SavedView: View {
         guard opensCompare, overlap != nil else { return }
         Task {
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            guard let pair = overlap else { return }
+            selectedPair = pair
             comparing = true
         }
     }
@@ -203,6 +209,7 @@ struct SavedView: View {
 
 /// "SkillRank/Saved Row": tên Mono/Body, mô tả Body/MD chữ phụ, đệm 16 trên dưới, vạch ngăn subtle.
 struct SavedRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let item: SavedSkill
     var opens = true
     var showsDivider = true
@@ -256,6 +263,9 @@ struct SavedRow: View {
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
                     .multilineTextAlignment(.leading)
+                    // Figma's compact list previews; keep the entire description
+                    // where detail is unavailable or accessibility sizes need it.
+                    .lineLimit(opens && !dynamicTypeSize.isAccessibilitySize ? 2 : nil)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

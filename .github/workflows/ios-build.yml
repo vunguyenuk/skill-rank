@@ -15,6 +15,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  trace-preflight:
+    name: Architecture traceability preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify source map, inventory, capture ownership and PR SHA
+        env:
+          QA_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          QA_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: python3 ios/scripts/traceability.py validate --verify-checkout
+      - name: Test fail-closed traceability rules
+        run: python3 -m unittest discover -s ios/scripts -p 'test_traceability.py' -v
   measure:
     # Đo cỡ tệp bảng và lịch sử như máy chủ trả về, và thử hỏi lại có điều kiện (304).
     runs-on: ubuntu-latest
@@ -35,11 +50,14 @@ jobs:
             echo "::notice title=$f::raw=${raw}B compressed=${gz}B encoding=${enc:-none} etag=${etag:-none} last-modified=${lm:-none} cache-control=${cc:-none} if-none-match=>${c1} if-modified-since=>${c2} local-gzip=$(gzip -9 -c raw.bin | wc -c)B"
           done
   build:
+    needs: trace-preflight
     # Apple chỉ nhận bản dựng bằng Xcode 26 (iOS 26 SDK) từ 28/4/2026.
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact tested checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Xcode
         id: xcode
         run: |
@@ -254,6 +272,14 @@ jobs:
           QA_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           QA_BASE: ${{ github.event.pull_request.base.sha || '' }}
         run: python3 scripts/qa-report.py report
+      - name: Generate requirement-level traceability and dashboard
+        id: trace_report
+        if: always()
+        working-directory: ios
+        env:
+          QA_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          QA_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: python3 scripts/traceability.py report
       - uses: actions/upload-artifact@v4
         id: upload
         if: always()
@@ -278,11 +304,12 @@ jobs:
   qa-gate:
     name: Required iOS QA
     if: always()
-    needs: [measure, build]
+    needs: [trace-preflight, measure, build]
     runs-on: ubuntu-latest
     steps:
       - name: Summarize required jobs and fail closed
         env:
+          PREFLIGHT: ${{ needs.trace-preflight.result }}
           MEASURE: ${{ needs.measure.result }}
           BUILD: ${{ needs.build.result }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -292,8 +319,9 @@ jobs:
             echo "## iOS QA gate"
             echo "HEAD: $HEAD"
             echo "BASE: $BASE"
+            echo "Architecture traceability preflight: $PREFLIGHT"
             echo "Measure: $MEASURE"
             echo "Build / test / image / artifact gates: $BUILD"
             echo "A green automated gate is necessary, not sufficient: visual Figma review and owner approval remain required."
           } >> "$GITHUB_STEP_SUMMARY"
-          test "$MEASURE" = success && test "$BUILD" = success
+          test "$PREFLIGHT" = success && test "$MEASURE" = success && test "$BUILD" = success

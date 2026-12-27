@@ -1,0 +1,92 @@
+"""Regression tests for the gate; fixture statuses below are simulated, not CI evidence."""
+import copy
+import unittest
+import traceability as t
+from qa_contract import UI_TESTS, UI_SHOTS, SMOKE_SHOTS
+
+
+class TraceabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.manifest = t.load_manifest()
+
+    def test_current_source_trace_is_complete(self):
+        self.assertEqual(t.validate_manifest(self.manifest), [])
+
+    def test_missing_mapping_is_blocked(self):
+        changed = copy.deepcopy(self.manifest)
+        changed["requirements"] = [r for r in changed["requirements"] if r["id"] != "SR-04"]
+        errors = t.validate_manifest(changed)
+        self.assertTrue(any("Unmapped" in e for e in errors), errors)
+
+    def test_nonexistent_source_is_blocked(self):
+        changed = copy.deepcopy(self.manifest)
+        changed["requirements"][0]["sources"][0]["path"] = "ios/does-not-exist.swift"
+        self.assertTrue(any("source/symbol missing" in e for e in t.validate_manifest(changed)))
+
+    def test_moving_capture_to_wrong_test_is_blocked(self):
+        changed = copy.deepcopy(self.manifest)
+        changed["ui_cases"]["testCompareKeepAndUndo"].append("saved-restored-dark")
+        self.assertTrue(any("test-to-capture" in e for e in t.validate_manifest(changed)))
+
+    def test_unknown_design_node_is_blocked(self):
+        changed = copy.deepcopy(self.manifest)
+        changed["requirements"][0]["figma"] = ["999999:1"]
+        self.assertTrue(any("unknown design node" in e for e in t.validate_manifest(changed)))
+
+    def test_duplicate_requirement_is_blocked(self):
+        changed = copy.deepcopy(self.manifest)
+        changed["requirements"].append(changed["requirements"][0])
+        self.assertTrue(any("duplicate requirement" in e for e in t.validate_manifest(changed)))
+
+    def test_changed_hot_score_invariant_is_blocked(self):
+        changed = copy.deepcopy(self.manifest)
+        changed["invariants"][1]["pattern"] = "nonexistent-typography-token"
+        self.assertTrue(any("source invariant failed" in e for e in t.validate_manifest(changed)))
+
+    def fixture_results(self):
+        raw = {"head": "expected", "base": "base", "checkout": "merge",
+               "event": "pull_request", "run_id": "1", "attempt": "1",
+               "stages": {key: {"outcome": "success"} for key in t.EXPECTED_STAGES},
+               "ui_tests": {n: "passed" for n in UI_TESTS},
+               "unexpected_ui_tests": [],
+               "ui_images": {"shots/ui-" + n + ".png": {"status": "PASS"} for n in UI_SHOTS},
+               "smoke_images": {"shots/" + n + ".png": {"status": "PASS"} for n in SMOKE_SHOTS}}
+        offline = {n: "passed" for n in self.manifest["unit_cases"]["offline"]}
+        live = {n: "passed" for n in self.manifest["unit_cases"]["live"]}
+        return raw, offline, live
+
+    def test_green_automation_does_not_approve_figma(self):
+        raw, offline, live = self.fixture_results()
+        data = t.make_report(self.manifest, raw, offline, live, {"head": "expected"})
+        self.assertEqual(data["automated_status"], "PASS")
+        self.assertEqual(data["release_review"], "BLOCKED")
+        self.assertEqual(next(r for r in data["requirements"] if r["id"] == "SR-09")["visual_review"], "BLOCKED")
+
+    def test_wrong_sha_blocks_even_green_evidence(self):
+        raw, offline, live = self.fixture_results()
+        data = t.make_report(self.manifest, raw, offline, live, {"head": "different"})
+        self.assertNotEqual(data["automated_status"], "PASS")
+
+    def test_failed_image_blocks_requirement(self):
+        raw, offline, live = self.fixture_results()
+        raw["smoke_images"]["shots/compare-bottom-dark.png"] = {"status": "FAIL"}
+        data = t.make_report(self.manifest, raw, offline, live)
+        self.assertEqual(data["automated_status"], "FAIL")
+        self.assertEqual(next(r for r in data["requirements"] if r["id"] == "SR-05")["automated_status"], "FAIL")
+
+    def test_missing_unit_evidence_fails_closed(self):
+        raw, offline, live = self.fixture_results()
+        offline.pop(next(iter(offline)))
+        self.assertNotEqual(t.make_report(self.manifest, raw, offline, live)["automated_status"], "PASS")
+
+    def test_missing_artifact_report_cannot_pass(self):
+        self.assertNotEqual(t.make_report(self.manifest, {}, {}, {})["automated_status"], "PASS")
+
+    def test_missing_stage_cannot_pass(self):
+        raw, offline, live = self.fixture_results()
+        raw["stages"].pop("BUILD")
+        self.assertNotEqual(t.make_report(self.manifest, raw, offline, live)["automated_status"], "PASS")
+
+
+if __name__ == "__main__":
+    unittest.main()
