@@ -19,27 +19,37 @@ struct CompareView: View {
     private var b: BoardSkill? { store.board?.skills.first { $0.key == second.key } }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: SR.Space.s20) {
-                BackButton(title: L10n.t("Saved")) { dismiss() }
-                ScreenHeader(title: L10n.t("Compare"),
-                             summary: L10n.choose("Both cover \(Overlap.list(shared)). Keep one so they don’t give clashing advice.", "Cả hai đề cập \(Overlap.list(shared)). Giữ một skill để tránh hướng dẫn mâu thuẫn."))
-                VStack(alignment: .leading, spacing: SR.Space.s16) {
-                    scoreCard
-                    headToHead
-                    chartCard
-                    keepButtons
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: SR.Space.s20) {
+                    BackButton(title: L10n.t("Saved")) { dismiss() }
+                    ScreenHeader(title: L10n.t("Compare"),
+                                 summary: L10n.choose("Both cover \(Overlap.list(shared)). Keep one so they don’t give clashing advice.", "Cả hai đề cập \(Overlap.list(shared)). Giữ một skill để tránh hướng dẫn mâu thuẫn."))
+                    VStack(alignment: .leading, spacing: SR.Space.s16) {
+                        scoreCard
+                        headToHead
+                        chartCard.id("compare-history-chart")
+                        keepButtons
+                    }
+                }
+                .padding(.horizontal, SR.Space.s20)
+                .padding(.top, SR.Space.s8)
+                .padding(.bottom, SR.Space.s20)
+            }
+            .background(Color.sr.bgCanvas)
+            .toolbar(.hidden, for: .navigationBar)
+            .task { await store.loadHistoryIfNeeded() }
+            // Wait for actual history-driven content rather than anchoring an empty chart.
+            // This affects only the explicit simulator smoke capture launch.
+            .onChange(of: days.count, initial: true) { _, count in
+                guard count > 0, ProcessInfo.processInfo.arguments.contains("-ci-compare-bottom") else { return }
+                Task { @MainActor in
+                    // Give SwiftUI a layout pass after the history data changes.
+                    do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+                    proxy.scrollTo("compare-history-chart", anchor: .top)
                 }
             }
-            .padding(.horizontal, SR.Space.s20)
-            .padding(.top, SR.Space.s8)
-            .padding(.bottom, SR.Space.s20)
         }
-        // Chỉ dùng cho ảnh chụp trên máy kiểm: mở sẵn ở cuối màn để thấy thẻ cột điểm.
-        .defaultScrollAnchor(ProcessInfo.processInfo.arguments.contains("-ci-compare-bottom") ? .bottom : .top)
-        .background(Color.sr.bgCanvas)
-        .toolbar(.hidden, for: .navigationBar)
-        .task { await store.loadHistoryIfNeeded() }
     }
 
     // MARK: - Thẻ điểm hôm nay

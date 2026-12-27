@@ -53,7 +53,8 @@ struct RootView: View {
     @Environment(BoardStore.self) private var store
     @Environment(SavedSkills.self) private var saved
     @State private var selection: AppTab =
-        ProcessInfo.processInfo.arguments.contains("-ci-saved-compare") ? .saved : .today
+        (ProcessInfo.processInfo.arguments.contains("-ci-saved-compare") ||
+         ProcessInfo.processInfo.arguments.contains("-ci-saved-hint")) ? .saved : .today
     @AppStorage("onboarded") private var onboarded = false
 
     enum AppTab: Hashable { case today, saved }
@@ -63,6 +64,7 @@ struct RootView: View {
         ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill")
             || ProcessInfo.processInfo.arguments.contains("-ci-skip-onboarding")
             || ProcessInfo.processInfo.arguments.contains("-ci-saved-compare")
+            || ProcessInfo.processInfo.arguments.contains("-ci-saved-hint")
     }
 
     var body: some View {

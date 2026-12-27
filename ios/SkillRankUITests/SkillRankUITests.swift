@@ -120,7 +120,7 @@ final class SkillRankUITests: XCTestCase {
             tap(app.buttons["saved-actions-qa/demo/\(key)"], in: app)
             tap(app.buttons["Remove from Saved"], in: app)
         }
-        XCTAssertTrue(app.staticTexts["2 skills removed"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["2 skills removed"].waitForExistence(timeout: 5), "Two consecutive removes must remain available for LIFO Undo")
         capture("saved-multi-undo-dark", app: app)
         tap(app.buttons["Undo"], in: app)
         tap(app.buttons["Undo"], in: app)

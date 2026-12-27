@@ -9,7 +9,7 @@ from qa_contract import UI_TESTS, UI_SHOTS, SMOKE_SHOTS
 
 QA = Path("qa")
 STAGES = [
-    ("XCODE", "Xcode / SDK"), ("UNIT", "Unit tests"),
+    ("XCODE", "Xcode / SDK"), ("BOOT", "Start simulator boot"), ("UNIT", "Unit tests"),
     ("LIVE", "Live board/history decode"), ("BUILD", "Simulator build"),
     ("CAPTURE", "Live smoke capture"), ("XCTEST", "8 XCTest interactions"),
     ("EXPORT", "Export XCTest attachments"), ("COLLECT", "Collect 20 UI screenshots"),
@@ -90,7 +90,9 @@ def report():
 if __name__ == "__main__":
     if sys.argv[1:] == ["validate-ui"]:
         paths = ["shots/ui-" + n + ".png" for n in UI_SHOTS]
-        raise SystemExit(subprocess.call(["swift", "scripts/validate-screenshots.swift", *paths]))
+        validator = os.getenv("QA_VALIDATOR")
+        command = [validator] if validator and Path(validator).is_file() else ["swift", "scripts/validate-screenshots.swift"]
+        raise SystemExit(subprocess.call([*command, *paths]))
     if sys.argv[1:] == ["report"]:
         report()
     else:

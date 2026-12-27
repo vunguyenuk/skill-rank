@@ -49,6 +49,15 @@ jobs:
           sudo xcode-select -s "$X"
           xcodebuild -version
           echo "::notice title=Xcode::$(xcodebuild -version | tr '\n' ' ') SDK $(xcrun --sdk iphonesimulator --show-sdk-version)"
+      - name: Start simulator boot while preparing tests and build
+        id: boot
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ Pro \(" | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          test -n "$DEVICE"
+          echo "SIMULATOR_UDID=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE"
+          # bootstatus waits later, after the unit tests and compilation.
       - name: Unit tests (including safety notices; no network required)
         id: unit
         working-directory: ios
@@ -74,10 +83,12 @@ jobs:
         working-directory: ios
         run: |
           set -o pipefail
+          status=0
           xcodebuild -project SkillRank.xcodeproj -scheme SkillRank \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -sdk iphonesimulator -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -configuration Debug -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD" || true
+            CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee build.log | grep -E "error:|warning:|BUILD" || status=$?
+          test "$status" -eq 0
           grep -q "BUILD SUCCEEDED" build.log
           APP=$(find build/Build/Products -name "SkillRank.app" -maxdepth 3 | head -1)
           echo "::notice title=Built app::encryption key=$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$APP/Info.plist" 2>&1) icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$APP/Info.plist" 2>&1) sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist" 2>&1)"
@@ -86,19 +97,35 @@ jobs:
         working-directory: ios
         run: |
           set -euo pipefail
-          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ Pro \(" | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
-          test -n "$DEVICE"
-          echo "SIMULATOR_UDID=$DEVICE" >> "$GITHUB_ENV"
-          xcrun simctl boot "$DEVICE"
+          DEVICE="$SIMULATOR_UDID"
           xcrun simctl bootstatus "$DEVICE" -b
+          swiftc scripts/validate-screenshots.swift -o "$RUNNER_TEMP/qa-validate"
+          echo "QA_VALIDATOR=$RUNNER_TEMP/qa-validate" >> "$GITHUB_ENV"
           APP=$(find build/Build/Products -name "SkillRank.app" -maxdepth 3 | head -1)
           xcrun simctl install "$DEVICE" "$APP"
           xcrun simctl status_bar "$DEVICE" override --time "8:01" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank
           sleep 15
-          mkdir -p shots
-          # Lần mở đầu hiện màn giới thiệu.
-          xcrun simctl io "$DEVICE" screenshot shots/welcome-dark.png
+          mkdir -p shots qa/smoke-attempts
+          capture_failed=0
+          capture_screen() {
+            local shot="$1" attempt evidence
+            for attempt in 1 2 3 4; do
+              evidence="qa/smoke-attempts/$(basename "$shot" .png)-attempt-$attempt"
+              rm -f "$shot"
+              if xcrun simctl io "$DEVICE" screenshot "$shot" && "$RUNNER_TEMP/qa-validate" --smoke "$shot" > "$evidence.log" 2>&1; then
+                cat "$evidence.log"
+                return 0
+              fi
+              if [ -f "$shot" ]; then cp "$shot" "$evidence.png"; fi
+              if [ -f "$evidence.log" ]; then sed 's/^::error /Readiness: /' "$evidence.log"; fi
+              sleep 4
+            done
+            echo "::error title=Live capture not ready::$shot did not pass after 4 attempts"
+            return 1
+          }
+          # Lần mở đầu hiện màn giới thiệu; preserve any failed real captures.
+          capture_screen shots/welcome-dark.png || capture_failed=1
           LOG="$(xcrun simctl get_app_container "$DEVICE" com.vunguyenuk.skillrank data)/Library/Caches/request-log.txt"
           echo "::notice title=Requests on first launch::$(tr '\n' ';' < "$LOG" 2>/dev/null)"
           : > "$LOG" || true
@@ -119,31 +146,28 @@ jobs:
           : > "$LOG" || true
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-skip-onboarding
-          sleep 10
-          xcrun simctl io "$DEVICE" screenshot shots/today-dark.png
+          capture_screen shots/today-dark.png || capture_failed=1
           # Mở lại app với skill đầu đã mở sẵn để chụp màn chi tiết.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-open-first-skill
-          sleep 20
-          xcrun simctl io "$DEVICE" screenshot shots/skill-detail-dark.png
+          capture_screen shots/skill-detail-dark.png || capture_failed=1
           echo "::notice title=Requests on launch into a skill page::none so far;$(tr '\n' ';' < "$LOG" 2>/dev/null)"
           # Tab Saved với hai skill lưu sẵn: gợi ý "Compare the Two", rồi màn Compare.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
+          xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-hint
+          capture_screen shots/saved-compare-hint-dark.png || capture_failed=1
+          xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-compare
-          sleep 5
-          xcrun simctl io "$DEVICE" screenshot shots/saved-compare-hint-dark.png
-          sleep 9
-          xcrun simctl io "$DEVICE" screenshot shots/compare-dark.png
+          capture_screen shots/compare-dark.png || capture_failed=1
           # Cùng màn Compare, mở ở cuối để thấy thẻ cột điểm theo ngày.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-compare -ci-compare-bottom
-          sleep 14
-          xcrun simctl io "$DEVICE" screenshot shots/compare-bottom-dark.png
+          capture_screen shots/compare-bottom-dark.png || capture_failed=1
           # Ảnh chia sẻ của skill đầu bảng.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-share-card
-          sleep 8
-          xcrun simctl io "$DEVICE" screenshot shots/share-card.png
+          capture_screen shots/share-card.png || capture_failed=1
+          test "$capture_failed" -eq 0
       - name: Run required XCTest UI interactions on iPhone simulator
         id: xctest
         if: ${{ !cancelled() && steps.build.outcome == 'success' && env.SIMULATOR_UDID != '' }}
@@ -153,14 +177,14 @@ jobs:
           status=0
           xcodebuild -project SkillRank.xcodeproj -scheme SkillRank \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -configuration Debug -derivedDataPath build-ui \
+            -configuration Debug -derivedDataPath build \
             -resultBundlePath ui-tests.xcresult \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
-            test 2>&1 | tee ui-tests.log | tail -100 || status=$?
+            test-without-building 2>&1 | tee ui-tests.log | tail -100 || status=$?
           # Preserve failure assertions even when a later test fills the tail.
           grep -E 'Test Case .* (passed|failed|skipped)|error:|Executed [0-9]+ tests' ui-tests.log || true
           if [ "$status" -ne 0 ]; then exit "$status"; fi
-          grep -q 'TEST SUCCEEDED' ui-tests.log
+          grep -Eq 'TEST( EXECUTE)? SUCCEEDED' ui-tests.log
           python3 - <<'PY'
           import re
           import sys
@@ -198,7 +222,8 @@ jobs:
         run: |
           mkdir -p qa
           set -o pipefail
-          swift scripts/validate-screenshots.swift --smoke \
+          if [ -x "${QA_VALIDATOR:-}" ]; then validator=("$QA_VALIDATOR"); else validator=(swift scripts/validate-screenshots.swift); fi
+          "${validator[@]}" --smoke \
             shots/welcome-dark.png shots/today-dark.png shots/skill-detail-dark.png \
             shots/saved-compare-hint-dark.png shots/compare-dark.png \
             shots/compare-bottom-dark.png shots/share-card.png 2>&1 | tee qa/smoke.log
@@ -216,6 +241,7 @@ jobs:
         working-directory: ios
         env:
           QA_XCODE: ${{ steps.xcode.outcome }}
+          QA_BOOT: ${{ steps.boot.outcome }}
           QA_UNIT: ${{ steps.unit.outcome }}
           QA_LIVE: ${{ steps.live.outcome }}
           QA_BUILD: ${{ steps.build.outcome }}

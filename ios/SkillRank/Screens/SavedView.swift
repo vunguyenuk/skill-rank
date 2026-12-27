@@ -143,7 +143,9 @@ struct SavedView: View {
     /// Chỉ bản dựng thử trên máy Mac của GitHub: lưu sẵn hai skill trên bảng có nhiều từ chung nhất,
     /// để chụp được gợi ý "Compare the Two" và màn Compare với số thật của bảng hôm nay.
     private func seedForCI() {
-        guard ProcessInfo.processInfo.arguments.contains("-ci-saved-compare"), !comparing,
+        let args = ProcessInfo.processInfo.arguments
+        let opensCompare = args.contains("-ci-saved-compare")
+        guard (opensCompare || args.contains("-ci-saved-hint")), !comparing,
               let board = store.board else { return }
         if saved.items.isEmpty {
             let asSaved = board.skills.map { SavedSkill(key: $0.key, name: $0.name, publisher: $0.publisher,
@@ -154,9 +156,9 @@ struct SavedView: View {
             }
         }
         // Lần mở sau (đã lưu sẵn từ lần trước) vẫn mở màn Compare để chụp phần dưới.
-        guard overlap != nil else { return }
+        guard opensCompare, overlap != nil else { return }
         Task {
-            try? await Task.sleep(for: .seconds(6))
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
             comparing = true
         }
     }
@@ -186,7 +188,9 @@ struct SavedView: View {
         undoTask?.cancel()
         guard !undoStack.isEmpty, !voiceOverEnabled else { return }
         undoTask = Task {
-            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            // A removal is destructive; leave enough time for another menu interaction,
+            // including users with slower motor input. VoiceOver retains Undo until dismissed.
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { undoStack.removeAll() }
         }
     }
