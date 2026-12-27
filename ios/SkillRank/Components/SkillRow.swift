@@ -92,7 +92,7 @@ struct SkillRow: View {
                 SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize()
                     .firstVisitTip(isPresented: badgeTip, onDismiss: onBadgeTipDismiss) {
                         FirstVisitTip(title: L10n.t("Not safety-checked"),
-                                      message: L10n.t("skills.sh hasn’t run its security checks on this skill yet. Read what it does before you install it."),
+                                      message: L10n.choose("SkillRank has no current result showing all required checks passed. Review a skill before installing it.", "SkillRank chưa có kết quả hiện tại cho thấy tất cả kiểm tra bắt buộc đã đạt. Xem kỹ skill trước khi cài đặt."),
                                       step: L10n.t("2 OF 2"), action: L10n.t("Got it"), onAction: onBadgeTip)
                     }
             } else {

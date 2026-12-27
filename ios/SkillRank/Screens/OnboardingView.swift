@@ -7,6 +7,7 @@ struct OnboardingView: View {
     @AppStorage("onboarded") private var onboarded = false
     @State private var step = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(DailyNotification.minutesKey) private var dailyBoardMinutes = 8 * 60
     @State private var pickingTime = false
 
@@ -28,10 +29,20 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SR.Space.s20) {
-                    Text("SkillRank")
-                        .srFont(.headingH2)
-                        .foregroundStyle(Color.sr.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: SR.Space.s12) {
+                        Text("SkillRank")
+                            .srFont(.headingH2)
+                            .foregroundStyle(Color.sr.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 0)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Image("SharePixelStrip")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(maxWidth: 190, maxHeight: 58)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     Text(L10n.t("Discover trending agent skills every day in the fields you choose. See why each one is popular, how much room it takes up in Claude, and copy a prompt for Claude or Codex."))
                         .srFont(.bodyLG)
                         .foregroundStyle(Color.sr.textSecondary)

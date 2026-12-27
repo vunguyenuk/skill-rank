@@ -12,6 +12,7 @@ struct CompareView: View {
     @Environment(BoardStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption) private var tickHeight: CGFloat = 16
 
     /// Ngày đổi công thức điểm: biểu đồ chỉ dùng các ngày từ đây.
     private let scoreFormulaSince = "2026-12-23"
@@ -207,15 +208,43 @@ struct CompareView: View {
                 .srFont(.captionRegular)
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            metricLine(fraction: fa, value: row.textA, color: Color.sr.accentEmber)
-            metricLine(fraction: fb, value: row.textB, color: Color.sr.chartSeries1)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: SR.Space.s4) {
+                    metricValue(row.textA)
+                    tickMeter(fraction: fa, color: Color.sr.accentEmber)
+                    metricValue(row.textB)
+                    tickMeter(fraction: fb, color: Color.sr.chartSeries1)
+                }
+            } else {
+                // One shared trailing value column: unequal digit counts cannot
+                // change either series' tick width or distort the comparison.
+                HStack(alignment: .top, spacing: SR.Space.s12) {
+                    VStack(spacing: SR.Space.s6) {
+                        tickMeter(fraction: fa, color: Color.sr.accentEmber)
+                        tickMeter(fraction: fb, color: Color.sr.chartSeries1)
+                    }
+                    VStack(alignment: .trailing, spacing: SR.Space.s6) {
+                        metricValue(row.textA).frame(height: tickHeight)
+                        metricValue(row.textB).frame(height: tickHeight)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.label): \(first.name) \(row.textA), \(second.name) \(row.textB)")
     }
 
-    private func metricLine(fraction: Double, value: String, color: Color) -> some View {
-        let meter = GeometryReader { g in
+    private func metricValue(_ value: String) -> some View {
+        Text(value)
+            .srFont(dynamicTypeSize.isAccessibilitySize ? .labelMD : .captionRegular)
+            .monospacedDigit()
+            .foregroundStyle(Color.sr.textPrimary)
+            .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+    }
+
+    private func tickMeter(fraction: Double, color: Color) -> some View {
+        GeometryReader { g in
             let count = 40
             let gap = min(CGFloat(4), max(0, g.size.width / CGFloat(count * 3)))
             let width = max(0, (g.size.width - CGFloat(count - 1) * gap) / CGFloat(count))
@@ -223,29 +252,12 @@ struct CompareView: View {
                 ForEach(0..<count, id: \.self) { i in
                     Rectangle()
                         .fill(i < Int((fraction * Double(count)).rounded()) ? color : Color.sr.borderSubtle)
-                        .frame(width: width, height: 16)
+                        .frame(width: width, height: tickHeight)
                 }
             }
         }
-        .frame(height: 16)
+        .frame(height: tickHeight)
         .accessibilityHidden(true)
-        return Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: SR.Space.s4) {
-                    Text(value).srFont(.labelMD).monospacedDigit()
-                    meter
-                }
-            } else {
-                HStack(spacing: SR.Space.s12) {
-                    meter
-                    Text(value)
-                        .srFont(.captionRegular)
-                        .monospacedDigit()
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-            }
-        }
-        .foregroundStyle(Color.sr.textPrimary)
     }
 
     // MARK: - Điểm theo ngày
@@ -313,30 +325,42 @@ struct CompareView: View {
         let lo = values.min() ?? 0
         let hi = values.max() ?? 0
         return VStack(alignment: .leading, spacing: SR.Space.s16) {
-            Text(L10n.choose("Hot score per day", "Điểm nóng theo ngày"))
-                .srFont(.titleMD)
-                .foregroundStyle(Color.sr.textPrimary)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: SR.Space.s8) {
+                SRIcon(name: "teera-analytics-01", size: 16)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .padding(6)
+                    .background(Color.sr.bgCanvas, in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityHidden(true)
+                Text(L10n.choose("Hot score per day", "Điểm nóng theo ngày"))
+                    .srFont(.titleMD)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if let latest = days.last {
                 let observedDays = days.filter { $0.a != nil || $0.b != nil }.count
                 Text(L10n.choose(observedDays == 1 ? "1 day of history" : "\(observedDays) days of history",
                                  "\(observedDays) ngày có lịch sử"))
                     .srFont(.bodyMD)
                     .foregroundStyle(Color.sr.textSecondary)
-                Text(Self.dayLabel.string(from: latest.id))
-                    .srFont(.captionRegular)
-                    .foregroundStyle(Color.sr.textSecondary)
                 if let value = latest.a {
-                    Text(ScoreText.number(value, places: 3))
-                        .srFont(.headingH3)
-                        .foregroundStyle(Color.sr.accentEmberText)
-                        .monospacedDigit()
-                        .accessibilityLabel("\(first.name): \(ScoreText.number(value, places: 3))")
+                    Text("\(first.name) · \(Self.dayLabel.string(from: latest.id))")
+                        .srFont(.captionRegular)
+                        .foregroundStyle(Color.sr.textSecondary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: SR.Space.s8) {
+                            historyScore(value)
+                            historyDelta(current: value, previous: days.dropLast().last?.a)
+                        }
+                        VStack(alignment: .leading, spacing: SR.Space.s4) {
+                            historyScore(value)
+                            historyDelta(current: value, previous: days.dropLast().last?.a)
+                        }
+                    }
                 }
                 GeometryReader { geometry in
                     ZStack {
                         seriesPath(days.map { $0.a },
-                                   size: geometry.size, lo: lo, hi: hi, color: Color.sr.accentEmber)
+                                   size: geometry.size, lo: lo, hi: hi, color: Color.sr.accentEmber, shaded: true)
                         seriesPath(days.map { $0.b },
                                    size: geometry.size, lo: lo, hi: hi, color: Color.sr.chartSeries1)
                     }
@@ -351,12 +375,9 @@ struct CompareView: View {
                 }
                 .srFont(.captionRegular)
                 .foregroundStyle(Color.sr.textSecondary)
-                seriesLegend
-                ForEach(days.suffix(1)) { day in
-                    Text(dayAccessibility(day))
-                        .srFont(.bodySM)
-                        .foregroundStyle(Color.sr.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: SR.Space.s8) {
+                    historyLegend(first.name, color: Color.sr.accentEmber, values: days.map { $0.a })
+                    historyLegend(second.name, color: Color.sr.chartSeries1, values: days.map { $0.b })
                 }
             } else {
                 Text(L10n.choose("No comparable history available yet.", "Chưa có lịch sử để so sánh."))
@@ -370,7 +391,53 @@ struct CompareView: View {
         .accessibilityIdentifier("compare-history-card")
     }
 
-    private func seriesPath(_ values: [Double?], size: CGSize, lo: Double, hi: Double, color: Color) -> some View {
+    private func historyScore(_ value: Double) -> some View {
+        Text(ScoreText.number(value, places: 3))
+            .srFont(.headingH3)
+            .foregroundStyle(Color.sr.accentEmberText)
+            .monospacedDigit()
+            .accessibilityLabel("\(first.name): \(ScoreText.number(value, places: 3))")
+    }
+
+    @ViewBuilder
+    private func historyDelta(current: Double, previous: Double?) -> some View {
+        // A day-over-day change is shown only when the preceding calendar day has a real value.
+        if let previous {
+            let delta = current - previous
+            let positive = delta > 0
+            let label = delta == 0 ? "0" : (positive ? "↑ " : "↓ ") + ScoreText.number(abs(delta), places: 3)
+            Text(label)
+                .srFont(.captionRegular)
+                .monospacedDigit()
+                .foregroundStyle(positive ? Color.sr.statusSuccessText : Color.sr.textSecondary)
+                .padding(.horizontal, SR.Space.s8)
+                .padding(.vertical, SR.Space.s4)
+                .background(positive ? Color.sr.statusSuccessBg : Color.sr.bgCanvas, in: Capsule())
+        }
+    }
+
+    private func historyLegend(_ name: String, color: Color, values: [Double?]) -> some View {
+        // Use the visible date-domain endpoints, not the first/last nonnil sample.
+        // Missing endpoints are explicit; no fabricated point or implied change.
+        let start = values.first.flatMap { $0 }.map { ScoreText.number($0, places: 3) } ?? "—"
+        let end = values.last.flatMap { $0 }.map { ScoreText.number($0, places: 3) } ?? "—"
+        let interval = values.count > 1 ? "\(start) → \(end)" : end
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: SR.Space.s8) {
+                legend(name, color)
+                Spacer(minLength: SR.Space.s8)
+                Text(interval).srFont(.captionRegular).monospacedDigit().fixedSize()
+            }
+            VStack(alignment: .leading, spacing: SR.Space.s4) {
+                legend(name, color)
+                Text(interval).srFont(.captionRegular).monospacedDigit()
+            }
+        }
+        .foregroundStyle(Color.sr.textSecondary)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func seriesPath(_ values: [Double?], size: CGSize, lo: Double, hi: Double, color: Color, shaded: Bool = false) -> some View {
         let inset: CGFloat = 5
         let width = max(0, size.width - 2 * inset)
         let height = max(0, size.height - 2 * inset)
@@ -382,6 +449,28 @@ struct CompareView: View {
             return CGPoint(x: x, y: y)
         }
         return ZStack {
+            if shaded {
+                // Each contiguous run is filled separately: no line or area across missing days.
+                Path { path in
+                    var segment: [CGPoint] = []
+                    func closeSegment() {
+                        guard segment.count > 1, let start = segment.first, let end = segment.last else {
+                            segment.removeAll(); return
+                        }
+                        path.move(to: CGPoint(x: start.x, y: size.height - inset))
+                        for point in segment { path.addLine(to: point) }
+                        path.addLine(to: CGPoint(x: end.x, y: size.height - inset))
+                        path.closeSubpath()
+                        segment.removeAll()
+                    }
+                    for point in points {
+                        if let point { segment.append(point) } else { closeSegment() }
+                    }
+                    closeSegment()
+                }
+                .fill(LinearGradient(colors: [color.opacity(0.26), color.opacity(0.02)],
+                                     startPoint: .top, endPoint: .bottom))
+            }
             Path { path in
                 var previousExists = false
                 for point in points {

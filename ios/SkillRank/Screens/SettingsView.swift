@@ -128,6 +128,8 @@ struct SettingsView: View {
         }
         .background(Color.sr.bgCanvas)
         .toolbar(.hidden, for: .navigationBar)
+        // Keep the native glass tab's scheme in sync even while this destination is pushed.
+        .toolbarColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark), for: .tabBar)
         .task { await readNotificationStatus() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await readNotificationStatus() } }

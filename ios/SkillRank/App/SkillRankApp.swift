@@ -18,7 +18,7 @@ struct SkillRankApp: App {
             UserDefaults.standard.set(e["SKILLRANK_UI_LANGUAGE"] ?? "en", forKey: L10n.key)
             UserDefaults.standard.set("Design,Engineering", forKey: "selectedFields")
             UserDefaults.standard.set(8 * 60, forKey: DailyNotification.minutesKey)
-            UserDefaults.standard.set(true, forKey: "todayTipsSeen")
+            UserDefaults.standard.set(e["SKILLRANK_UI_TIPS"] != "yes", forKey: "todayTipsSeen")
             UserDefaults.standard.set(true, forKey: "notificationsOffNoteHidden")
         } else {
             SettingsSync.shared.start()
@@ -56,6 +56,11 @@ struct RootView: View {
         (ProcessInfo.processInfo.arguments.contains("-ci-saved-compare") ||
          ProcessInfo.processInfo.arguments.contains("-ci-saved-hint")) ? .saved : .today
     @AppStorage("onboarded") private var onboarded = false
+    @AppStorage("appearance") private var tabAppearance = "dark"
+
+    private var tabColorScheme: ColorScheme? {
+        tabAppearance == "system" ? nil : (tabAppearance == "light" ? .light : .dark)
+    }
 
     enum AppTab: Hashable { case today, saved }
 
@@ -88,9 +93,11 @@ struct RootView: View {
         TabView(selection: $selection) {
             Tab(L10n.t("Today"), image: selection == .today ? "teera-sun-03-solid" : "teera-sun-03", value: AppTab.today) {
                 TodayView()
+                    .toolbarColorScheme(tabColorScheme, for: .tabBar)
             }
             Tab(L10n.t("Saved"), image: selection == .saved ? "teera-library-solid" : "teera-library", value: AppTab.saved) {
                 SavedView()
+                    .toolbarColorScheme(tabColorScheme, for: .tabBar)
             }
         }
         .tint(Color.sr.accentEmber)

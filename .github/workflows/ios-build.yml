@@ -214,7 +214,7 @@ jobs:
           pattern = r"Test Case '-\[SkillRankUITests\.SkillRankUITests (test\w+)\]' (passed|failed|skipped)"
           results = re.findall(pattern, log)
           assert len(results) == len(expected) and set(results) == {(m, 'passed') for m in expected}, results
-          print('Verified all 8 required XCTest methods passed without skips.')
+          print('Verified all 9 required XCTest methods passed without skips.')
           PY
       - name: Export XCTest attachments
         id: export
@@ -225,7 +225,7 @@ jobs:
           mkdir -p shots ui-shots qa
           test -d ui-tests.xcresult
           xcrun xcresulttool export attachments --path ui-tests.xcresult --output-path ui-shots
-      - name: Collect all 20 XCTest captures
+      - name: Collect all 29 XCTest captures
         id: collect
         if: always()
         working-directory: ios
@@ -245,7 +245,7 @@ jobs:
             shots/welcome-dark.png shots/today-dark.png shots/skill-detail-dark.png \
             shots/saved-compare-hint-dark.png shots/compare-dark.png \
             shots/compare-bottom-dark.png shots/share-card.png 2>&1 | tee qa/smoke.log
-      - name: Validate all 20 UI screenshots
+      - name: Validate all 29 UI screenshots
         id: ui_images
         if: always()
         working-directory: ios

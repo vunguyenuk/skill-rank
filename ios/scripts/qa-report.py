@@ -11,9 +11,9 @@ QA = Path("qa")
 STAGES = [
     ("XCODE", "Xcode / SDK"), ("BOOT", "Start simulator boot"), ("UNIT", "Unit tests"),
     ("LIVE", "Live board/history decode"), ("BUILD", "Simulator build"),
-    ("CAPTURE", "Live smoke capture"), ("XCTEST", "8 XCTest interactions"),
-    ("EXPORT", "Export XCTest attachments"), ("COLLECT", "Collect 20 UI screenshots"),
-    ("SMOKE", "Validate 7 live screenshots"), ("UI_IMAGES", "Validate 20 UI screenshots")
+    ("CAPTURE", "Live smoke capture"), ("XCTEST", "9 XCTest interactions"),
+    ("EXPORT", "Export XCTest attachments"), ("COLLECT", "Collect 29 UI screenshots"),
+    ("SMOKE", "Validate 7 live screenshots"), ("UI_IMAGES", "Validate 29 UI screenshots")
 ]
 
 def content(path):

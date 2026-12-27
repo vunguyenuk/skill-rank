@@ -60,8 +60,8 @@ flowchart TD
   M --> P{"Linux preflight · source, coverage, SHA"}
   P -- Fail --> Fix["Stop macOS run · fix exact contract"]
   P -- Pass --> B["Mac: boot early / build-for-testing once"]
-  B --> U["33 unit + 1 live decode / 8 XCTest"]
-  B --> S["7 live screenshots / 20 UI attachments"]
+  B --> U["33 unit + 1 live decode / 9 XCTest"]
+  B --> S["7 live screenshots / 29 UI attachments"]
   U --> E["Exact-SHA evidence: log + xcresult + PNG"]
   S --> E
   E --> G{"Automated QA gate"}
@@ -89,22 +89,22 @@ The Mac still runs every required check; no skip, fake image, or reuse of an ear
 |---|---|---|---|
 | SR-01 | Onboarding & native sheet | [292:5817](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=292-5817) | Notification unit tests; onboarding XCTest; 4 UI captures and Welcome smoke |
 | SR-02 | Today, Hot Score 16pt, detail | [197:14574](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14574) | Search/detail save XCTest, score window tests; live Today/detail/share |
-| SR-03 | Saved empty, Settings, light/dark | [197:15089](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15089) | Appearance and navigation XCTest; four UI captures |
-| SR-04 | Multiple Undo | [197:15209](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15209) | LIFO Undo XCTest; saved merge tests; two Undo captures |
+| SR-03 | Saved empty, Settings, light/dark | [197:15089](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15089) | Appearance and navigation XCTest; five UI captures |
+| SR-04 | Multiple Undo | [197:15209](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15209) | LIFO Undo XCTest; saved merge tests; six Undo/Keep captures |
 | SR-05 | Compare & real history | [347:8992](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=347-8992) | Compare/Keep/Undo XCTest; overlap tests; three live captures |
 | SR-06 | Loading/error/cached/retry | [197:14789](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14789) | Two UI scenarios; fetch decisions; three state captures |
 | SR-07 | English/Vietnamese & legal | [391:6892](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=391-6892) | Language test and XCTest; two UI captures |
 | SR-08 | Accessibility & Dynamic Type | [197:15159](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15159) | Accessibility and keyboard scenarios; large-text captures |
 | SR-09 | Tab bar alignment | [395:12](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=395-12) | Four interaction tests + actual tab screenshots; manual alignment blocker |
 | SR-10 | Live board/history contract | [104:257](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=104-257) | Decode tests including required live test |
-| SR-11 | Safety notices and Saved watch | [197:15287](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15287) | Safety/watch unit tests; explicit manual screenshot coverage gap |
+| SR-11 | Safety notices and Saved watch | [197:15287](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15287) | Safety/watch unit tests; dedicated fixture tip/detail screenshots; real-device gap |
 
 Traceability is **not** proof of design fidelity. Fourteen-point tab alignment drift was observed in multiple design frames by metadata, not a new visual audit. See FIG-01 in the manifest. A dedicated Vietnamese-layout frame, multi-remove design, some error/safety variants and real-device VoiceOver remain review gaps. Backend deployment, release signing, widget release and actual network reliability are outside this iOS gate.
 
 ## Keep the contract current
 
 1. New behavior: add/update a stable SR ID, verified Figma node (or document a gap), source symbols, explicit acceptance criteria and linked test/real capture.
-2. Update the manifest and qa_contract together when changing coverage. The current baseline is locked to 33 unit + 1 live, 8 UI cases and 27 images; changes require explicit review.
+2. Update the manifest and qa_contract together when changing coverage. The current baseline is locked to 33 unit + 1 live, 9 UI cases and 36 images; changes require explicit review.
 3. Run locally from repo root:
    ```sh
    python3 ios/scripts/traceability.py validate

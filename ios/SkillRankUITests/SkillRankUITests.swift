@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class SkillRankUITests: XCTestCase {
     private func launch(mode: String = "normal", onboarded: Bool = true,
-                        saved: Bool = false, appearance: String = "dark", largeText: Bool = false) -> XCUIApplication {
+                        saved: Bool = false, appearance: String = "dark", largeText: Bool = false, tips: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment = [
@@ -13,7 +13,8 @@ final class SkillRankUITests: XCTestCase {
             "SKILLRANK_UI_ONBOARDED": onboarded ? "yes" : "no",
             "SKILLRANK_UI_SAVED": saved ? "yes" : "no",
             "SKILLRANK_UI_APPEARANCE": appearance,
-            "SKILLRANK_UI_LARGE_TEXT": largeText ? "yes" : "no"
+            "SKILLRANK_UI_LARGE_TEXT": largeText ? "yes" : "no",
+            "SKILLRANK_UI_TIPS": tips ? "yes" : "no"
         ]
         app.launch()
         XCTAssertEqual(app.state, .runningForeground)
@@ -78,12 +79,20 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Save skills to compare them later"].waitForExistence(timeout: 5))
         capture("saved-empty-light", app: app)
         tap(tab("Today", app: app), in: app)
+        XCTAssertTrue(app.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
+        capture("today-light-matched", app: app)
         tap(app.buttons["Settings"], in: app)
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
         capture("settings-light", app: app)
         let picker = app.buttons["appearance-picker"]
         tap(picker, in: app)
         tap(app.buttons["Dark"], in: app)
+        // The native liquid-glass transition must settle before evidence is captured.
+        // The screenshot validator independently rejects the bright tab on a dark screen.
+        let settled = NSPredicate(format: "exists == true AND hittable == true")
+        expectation(for: settled, evaluatedWith: picker)
+        waitForExpectations(timeout: 5)
+        Thread.sleep(forTimeInterval: 2)
         capture("settings-dark", app: app)
         let back = app.buttons["Back to Today"]
         XCTAssertTrue(back.waitForExistence(timeout: 5) && back.isHittable, "Back must remain reachable when Settings is scrolled")
@@ -144,9 +153,13 @@ final class SkillRankUITests: XCTestCase {
             XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["saved-row-qa/demo/\(kept)"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["saved-row-qa/demo/\(removed)"].waitForNonExistence(timeout: 5))
+            if kept == "alpha" { capture("compare-keep-alpha", app: app) }
+            else { capture("compare-keep-beta", app: app) }
             tap(app.buttons["Undo"], in: app)
             XCTAssertTrue(app.buttons["saved-row-qa/demo/alpha"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["saved-row-qa/demo/beta"].waitForExistence(timeout: 5))
+            if kept == "alpha" { capture("compare-undo-alpha", app: app) }
+            else { capture("compare-undo-beta", app: app) }
         }
     }
 
@@ -191,6 +204,26 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(tab("Today", app: app).waitForExistence(timeout: 8))
     }
 
+    func testSafetyTipAndUncheckedDetail() {
+        let app = launch(tips: true)
+        let next = app.buttons["Next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 8))
+        tap(next, in: app)
+        let gotIt = app.buttons["Got it"]
+        XCTAssertTrue(gotIt.waitForExistence(timeout: 8))
+        capture("today-safety-tip-dark", app: app)
+        tap(gotIt, in: app)
+        tap(app.buttons["today-skill-qa/demo/gamma"], in: app)
+        XCTAssertTrue(app.staticTexts["Not fully safety-checked. SkillRank has no current result showing all three required checks passed."].waitForExistence(timeout: 5))
+        capture("skill-detail-unchecked-dark", app: app)
+        tap(app.buttons["Done"], in: app)
+        let field = app.textFields["Search skills"].firstMatch
+        tap(field, in: app)
+        field.typeText("no-matching-fixture")
+        XCTAssertTrue(app.staticTexts["No skills on today’s board match."].waitForExistence(timeout: 5))
+        capture("today-search-empty-dark", app: app)
+    }
+
     func testLoadingAndAccessibilityTextSize() {
         var app = launch(mode: "loading")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Loading today’s board")).firstMatch.waitForExistence(timeout: 5))
@@ -201,6 +234,10 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["Skip"], in: app)
         XCTAssertTrue(app.buttons["Not Now"].waitForExistence(timeout: 5))
         capture("onboarding-notifications-accessibility-large-light", app: app)
+        tap(app.buttons["notify-time-row"], in: app)
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
+        capture("notification-sheet-accessibility-large-light", app: app)
+        tap(app.buttons["Cancel"], in: app)
         tap(app.buttons["Not Now"], in: app)
         tap(tab("Saved", app: app), in: app)
         capture("saved-empty-accessibility-large-light", app: app)

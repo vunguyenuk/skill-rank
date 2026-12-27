@@ -68,8 +68,8 @@ def validate_manifest(manifest, root=ROOT):
     ids = [r["id"] for r in reqs]
     check(bool(ids) and len(ids) == len(set(ids)), "Missing/duplicate requirement ids")
     baseline = manifest.get("baseline", {})
-    check(baseline == {"ui_tests": 8, "ui_shots": 20, "smoke_shots": 7, "unit_tests": 33, "live_tests": 1}, "Current QA baseline changed; explicit review required")
-    for label, contract, count in (("UI test", UI_TESTS, 8), ("UI screenshot", UI_SHOTS, 20), ("smoke screenshot", SMOKE_SHOTS, 7)):
+    check(baseline == {"ui_tests": 9, "ui_shots": 29, "smoke_shots": 7, "unit_tests": 33, "live_tests": 1}, "Current QA baseline changed; explicit review required")
+    for label, contract, count in (("UI test", UI_TESTS, 9), ("UI screenshot", UI_SHOTS, 29), ("smoke screenshot", SMOKE_SHOTS, 7)):
         check(len(contract) == count and len(set(contract)) == count, f"{label} count/uniqueness differs from baseline")
     source = read_text(root / UI_SOURCE)
     try:
@@ -81,7 +81,7 @@ def validate_manifest(manifest, root=ROOT):
     check(expected_cases == cases, "UI test-to-capture mapping differs from actual XCTest source")
     check(set(cases) == set(UI_TESTS), "UI test methods differ from qa_contract.py")
     captured = [n for values in cases.values() for n in values]
-    check(Counter(captured) == Counter(UI_SHOTS), "Named UI capture declarations differ from required 20 screenshots")
+    check(Counter(captured) == Counter(UI_SHOTS), "Named UI capture declarations differ from required 29 screenshots")
     units = manifest.get("unit_cases", {})
     offline, live = units.get("offline", []), units.get("live", [])
     all_units = offline + live
@@ -132,7 +132,7 @@ def validate_manifest(manifest, root=ROOT):
         except re.error:
             matched = False
         check(matched, f"{invariant['id']}: source invariant failed: {invariant['description']}")
-    check(set(inv_ids) == {"INV-01", "INV-02", "INV-03", "INV-04"} and len(inv_ids) == 4, "Current source invariants changed; explicit review required")
+    check(set(inv_ids) == {"INV-01", "INV-02", "INV-03", "INV-04", "INV-05", "INV-06"} and len(inv_ids) == 6, "Current source invariants changed; explicit review required")
     check("continue-on-error: true" not in workflow, "Required pipeline permits failure")
     for marker in ("id: xctest", "id: trace_report", "needs: trace-preflight", "test-without-building", "if-no-files-found: error"):
         check(marker in workflow, f"Required workflow guard missing: {marker}")
@@ -318,11 +318,11 @@ def main():
                 print("::error title=Traceability SHA gate::" + str(exc))
                 return 1
             print("Verified checkout:", checkout)
-        print(f"Traceability preflight PASS: {len(manifest['requirements'])} requirements; 34 unit/live cases, 8 XCTest cases, 27 images.")
+        print(f"Traceability preflight PASS: {len(manifest['requirements'])} requirements; 34 unit/live cases, 9 XCTest cases, 36 images.")
         summary = os.getenv("GITHUB_STEP_SUMMARY")
         if summary:
             with open(summary, "a") as output:
-                output.write("## Traceability preflight PASS\n11 requirements; 34 unit/live cases, 8 XCTest cases, 27 images. Source references and exact PR checkout verified.\n")
+                output.write("## Traceability preflight PASS\n11 requirements; 34 unit/live cases, 9 XCTest cases, 36 images. Source references and exact PR checkout verified.\n")
         return 0
     qa = ROOT / "ios/qa"
     qa.mkdir(exist_ok=True)

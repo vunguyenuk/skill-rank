@@ -165,7 +165,7 @@
           "197:15031",
           "347:8992"
         ],
-        "description": "27 active screen overlays replaced by canonical aligned instances; legacy layers hidden. Representative design renders inspected; exact new app simulator parity still pending."
+        "description": "Run #66 visual review found no duplicate icon/label in captured states. Verify all new SHA images; native Settings Dark bright-tab regression is separately tracked in FIG-14."
       },
       {
         "id": "FIG-02",
@@ -177,7 +177,7 @@
           "197:15243",
           "197:15228"
         ],
-        "description": "All four Keep states now show exactly three rows; matching removed row absent; both Undo paths added to existing XCTest; new CI evidence pending."
+        "description": "Run #66 both Keep/Undo interaction paths passed and multi-Undo evidence matched. Four new dedicated post-Keep/Undo screenshots are required in the expanded contract."
       },
       {
         "id": "FIG-03",
@@ -187,7 +187,7 @@
           "347:8992",
           "404:7118"
         ],
-        "description": "Canonical tab position Y=861, Keep >=44pt and scrolled frame bottom Y=841. Heading 16pt. App tick meters and actual history line chart staged; new smoke and visual review required."
+        "description": "Run #66 confirmed real two-series history, safe top and reachable Keep. Shared-width tick meters and authentic endpoint/delta/gradient styling are repaired in the new source; exact new SHA screenshots pending."
       },
       {
         "id": "FIG-04",
@@ -197,7 +197,7 @@
           "197:14574",
           "197:14716"
         ],
-        "description": "Light retains Light tokens and matches Dark date, row names, scores, omitted category metadata, gear contrast and alignment. Verify equivalent real app state."
+        "description": "Run #66 showed different live and cached fixture states; matched Today Light/Dark fixture screenshots are now required."
       },
       {
         "id": "FIG-05",
@@ -208,7 +208,7 @@
           "292:5715",
           "411:530"
         ],
-        "description": "Corrected cautious safety copy and tip anchored to existing unchecked ponytail sample with explicit example header; actual Figma render inspected. Dedicated runtime safety-tip interaction screenshot still missing."
+        "description": "Run #66 Today showed unchecked badge but no tip/detail evidence. Corrected cautious runtime popover copy and required two dedicated captures; new QA pending."
       },
       {
         "id": "FIG-07",
@@ -218,7 +218,7 @@
           "402:7015",
           "410:454"
         ],
-        "description": "Canonical floating tab variant set including Light Saved replaces active manual overlays; app visual verification pending."
+        "description": "Run #66 native icons aligned for both tabs; Settings Dark bright tab requires new same-SHA visual evidence."
       },
       {
         "id": "FIG-08",
@@ -230,7 +230,7 @@
           "197:15262",
           "410:7342"
         ],
-        "description": "Editable Light Saved Empty candidate created; status bar is visible structurally but absent in its exported composite, so review is pending; further Light state designs incomplete."
+        "description": "Run #66 Light Saved empty appears readable; current Figma Light candidate status bar renders. Further Light-state references remain incomplete."
       },
       {
         "id": "FIG-09",
@@ -240,7 +240,7 @@
           "292:5817",
           "197:15159"
         ],
-        "description": "Native time sheet layout staged; native date/time picker library import denied by Figma permissions, custom-wheel and permission-denied design coverage remains open; device result pending."
+        "description": "Run #66 standard/native custom sheet visible; new large-text native sheet capture required. Native Figma library import blocked previously; permission-denied state/device coverage still open."
       },
       {
         "id": "FIG-10",
@@ -251,7 +251,7 @@
           "197:15089",
           "391:6892"
         ],
-        "description": "Accessibility, search-empty and locale design coverage remains incomplete; real device VoiceOver not exercised."
+        "description": "Run #66 Vietnamese and large-text visible frames fit; search-empty and large-text sheet added to contract. Real device VoiceOver/Reduce Transparency/narrow devices remain open."
       },
       {
         "id": "FIG-11",
@@ -262,7 +262,26 @@
           "197:14770",
           "197:14789"
         ],
-        "description": "Baseline #64 fixture tests and images passed. Figma empty descriptions adjusted and Retry switched to existing Secondary LG 44pt; exact staged SHA pending."
+        "description": "Run #66 loading/offline/retry/cached states inspected; not-ready and missing-source coverage still requires separate evidence."
+      },
+      {
+        "id": "FIG-13",
+        "requirement": "SR-01",
+        "status": "OPEN",
+        "nodes": [
+          "197:15124"
+        ],
+        "description": "Run #66 welcome missing ember art. Restore existing SharePixelStrip and enforce warm pixel region on new smoke; manual review pending."
+      },
+      {
+        "id": "FIG-14",
+        "requirement": "SR-09",
+        "status": "OPEN",
+        "nodes": [
+          "197:15262",
+          "402:7015"
+        ],
+        "description": "Run #66 Settings dark capture had a Light tab. Explicit native toolbar scheme, stable capture and dark tab luma gate added; verify new SHA."
       }
     ],
     "release_findings_outside_pr": [
@@ -277,8 +296,8 @@
     ]
   },
   "baseline": {
-    "ui_tests": 8,
-    "ui_shots": 20,
+    "ui_tests": 9,
+    "ui_shots": 29,
     "smoke_shots": 7,
     "unit_tests": 33,
     "live_tests": 1
@@ -292,6 +311,7 @@
     ],
     "testSavedEmptyLightAndSettingsAppearance": [
       "saved-empty-light",
+      "today-light-matched",
       "settings-light",
       "settings-dark",
       "today-dark-after-appearance"
@@ -305,7 +325,11 @@
       "saved-restored-dark"
     ],
     "testCompareKeepAndUndo": [
-      "compare-dark"
+      "compare-dark",
+      "compare-keep-alpha",
+      "compare-keep-beta",
+      "compare-undo-alpha",
+      "compare-undo-beta"
     ],
     "testColdOfflineRetryAndCachedBoard": [
       "today-offline-dark",
@@ -315,9 +339,15 @@
       "today-vietnamese-dark",
       "settings-legal-vietnamese-dark"
     ],
+    "testSafetyTipAndUncheckedDetail": [
+      "today-safety-tip-dark",
+      "skill-detail-unchecked-dark",
+      "today-search-empty-dark"
+    ],
     "testLoadingAndAccessibilityTextSize": [
       "today-loading-dark",
       "onboarding-notifications-accessibility-large-light",
+      "notification-sheet-accessibility-large-light",
       "saved-empty-accessibility-large-light"
     ]
   },
@@ -387,7 +417,8 @@
         }
       ],
       "ui_tests": [
-        "testOnboardingBackSkipAndNativeTimeSheet"
+        "testOnboardingBackSkipAndNativeTimeSheet",
+        "testLoadingAndAccessibilityTextSize"
       ],
       "unit_tests": [
         "NotificationTimeTests.testVietnamStartsAt715AndKeepsFigmaPresets",
@@ -402,14 +433,16 @@
         "onboarding-fields-dark",
         "onboarding-notifications-dark",
         "notification-sheet-medium-dark",
-        "notification-sheet-custom-expanded"
+        "notification-sheet-custom-expanded",
+        "notification-sheet-accessibility-large-light"
       ],
       "smoke_shots": [
         "welcome-dark"
       ],
       "review_checks": [
         "Compare native sheet header, detents, Cancel/Done, 8:00 and footer with 292:5817.",
-        "Check custom time and large text fit; permission flow on a real device."
+        "Check custom time and large text fit; permission flow on a real device.",
+        "Verify restored welcome ember pixel strip and large-text native notification sheet."
       ]
     },
     {
@@ -449,7 +482,8 @@
         }
       ],
       "ui_tests": [
-        "testTodaySearchKeyboardAndDetailSave"
+        "testTodaySearchKeyboardAndDetailSave",
+        "testSafetyTipAndUncheckedDetail"
       ],
       "unit_tests": [
         "ScorePlotWindowTests.testShortHistoryFillsPlotWithoutFabricatingPoints",
@@ -458,7 +492,9 @@
       ],
       "ui_shots": [
         "today-search-keyboard",
-        "skill-detail-dark"
+        "skill-detail-dark",
+        "today-search-empty-dark",
+        "skill-detail-unchecked-dark"
       ],
       "smoke_shots": [
         "today-dark",
@@ -506,7 +542,8 @@
         "saved-empty-light",
         "settings-light",
         "settings-dark",
-        "today-dark-after-appearance"
+        "today-dark-after-appearance",
+        "today-light-matched"
       ],
       "smoke_shots": [],
       "review_checks": [
@@ -537,7 +574,8 @@
         }
       ],
       "ui_tests": [
-        "testRepeatedUndoRestoresBothSavedItems"
+        "testRepeatedUndoRestoresBothSavedItems",
+        "testCompareKeepAndUndo"
       ],
       "unit_tests": [
         "SavedMergeTests.testUnionOfBothDevicesNewestFirst",
@@ -548,12 +586,17 @@
       ],
       "ui_shots": [
         "saved-multi-undo-dark",
-        "saved-restored-dark"
+        "saved-restored-dark",
+        "compare-keep-alpha",
+        "compare-keep-beta",
+        "compare-undo-alpha",
+        "compare-undo-beta"
       ],
       "smoke_shots": [],
       "review_checks": [
         "Verify two removed skills restore LIFO, timer/repeated interaction and reachable Undo.",
-        "Figma contains single Undo states; multi-remove appearance needs explicit design review."
+        "Figma contains single Undo states; multi-remove appearance needs explicit design review.",
+        "Inspect the four new post-Keep/Undo attachments from both removal paths."
       ]
     },
     {
@@ -582,6 +625,10 @@
         {
           "path": "ios/SkillRank/Data/BoardStore.swift",
           "symbol": "loadHistoryIfNeeded"
+        },
+        {
+          "path": "ios/SkillRank/Screens/CompareView.swift",
+          "symbol": "tickMeter"
         }
       ],
       "ui_tests": [
@@ -592,7 +639,11 @@
         "OverlapTests.testNoHintWhenFewerThanThreeWordsMatch"
       ],
       "ui_shots": [
-        "compare-dark"
+        "compare-dark",
+        "compare-keep-alpha",
+        "compare-keep-beta",
+        "compare-undo-alpha",
+        "compare-undo-beta"
       ],
       "smoke_shots": [
         "saved-compare-hint-dark",
@@ -601,7 +652,8 @@
       ],
       "review_checks": [
         "Inspect chart header, real daily values, head-to-head bars and Keep actions against the current Compare frame; do not fabricate missing days.",
-        "Ensure both Compare screenshots depict the intended screen, not a blank or different view."
+        "Ensure both Compare screenshots depict the intended screen, not a blank or different view.",
+        "Verify same physical tick-meter width within each metric despite mixed digit lengths; gradient must not bridge missing dates; compare endpoint/delta labels."
       ]
     },
     {
@@ -714,14 +766,17 @@
       ],
       "ui_tests": [
         "testLoadingAndAccessibilityTextSize",
-        "testTodaySearchKeyboardAndDetailSave"
+        "testTodaySearchKeyboardAndDetailSave",
+        "testSafetyTipAndUncheckedDetail"
       ],
       "unit_tests": [],
       "ui_shots": [
         "onboarding-notifications-accessibility-large-light",
         "saved-empty-accessibility-large-light",
         "today-loading-dark",
-        "today-search-keyboard"
+        "today-search-keyboard",
+        "notification-sheet-accessibility-large-light",
+        "today-search-empty-dark"
       ],
       "smoke_shots": [],
       "review_checks": [
@@ -759,7 +814,9 @@
         "saved-empty-light",
         "today-dark-after-appearance",
         "today-vietnamese-dark",
-        "compare-dark"
+        "compare-dark",
+        "today-light-matched",
+        "settings-dark"
       ],
       "smoke_shots": [
         "today-dark",
@@ -768,7 +825,8 @@
       ],
       "review_checks": [
         "Check icon/label baseline and selection across all frames/states, including dark and light.",
-        "Open Figma alignment finding FIG-01 must be resolved and re-inspected."
+        "Open Figma alignment finding FIG-01 must be resolved and re-inspected.",
+        "Stable Settings Dark screenshot must have a dark native tab; image-region gate rejects run #66 bright tab regression."
       ]
     },
     {
@@ -832,9 +890,15 @@
         {
           "path": "ios/SkillRank/Screens/SkillDetailView.swift",
           "symbol": "SkillDetailView"
+        },
+        {
+          "path": "ios/SkillRank/Components/SkillRow.swift",
+          "symbol": "safetyBadge"
         }
       ],
-      "ui_tests": [],
+      "ui_tests": [
+        "testSafetyTipAndUncheckedDetail"
+      ],
       "unit_tests": [
         "SafetyNoticeContractTests.testWarnFromSeparateFeedAlertsEvenWhenSkillIsMissing",
         "SafetyNoticeContractTests.testFirstWarningForSavedSkillAlertsAndRetainedWarningDoesNotRepeat",
@@ -844,11 +908,14 @@
         "SavedWatchTests.testPassToFailAlertsWithExactProvider",
         "SavedWatchTests.testSameWarnAgainAndUnsavedSkillsStayQuiet"
       ],
-      "ui_shots": [],
+      "ui_shots": [
+        "today-safety-tip-dark",
+        "skill-detail-unchecked-dark"
+      ],
       "smoke_shots": [],
       "review_checks": [
         "Review warning/not safety-checked state and unavailable install prompt with real data; unit tests alone do not establish safety UI parity.",
-        "No dedicated safety screenshot in mandatory current captures; keep gap explicit."
+        "Inspect real fixture safety tip and unchecked detail captures; actual provider failure/permission behavior requires additional device evidence."
       ]
     }
   ],
@@ -880,6 +947,20 @@
       "path": "ios/SkillRank/Screens/CompareView.swift",
       "pattern": "scrollTo\\(\"compare-history-chart\", anchor: \\.top\\)",
       "description": "Compare live capture targets the history chart"
+    },
+    {
+      "id": "INV-05",
+      "requirement": "SR-05",
+      "path": "ios/SkillRank/Screens/CompareView.swift",
+      "pattern": "VStack\\(spacing: SR\\.Space\\.s6\\)\\s*\\{\\s*tickMeter\\(fraction: fa, color: Color\\.sr\\.accentEmber\\)\\s*tickMeter\\(fraction: fb, color: Color\\.sr\\.chartSeries1\\)",
+      "description": "Both tick meters share one width-constrained column"
+    },
+    {
+      "id": "INV-06",
+      "requirement": "SR-01",
+      "path": "ios/SkillRank/Screens/OnboardingView.swift",
+      "pattern": "Image\\(\"SharePixelStrip\"\\)",
+      "description": "Welcome includes existing SkillRank ember strip"
     }
   ]
 }
