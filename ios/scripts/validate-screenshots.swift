@@ -16,7 +16,7 @@ let smokeMarkers: [String: [String]] = [
     "skill-detail-dark": ["done", "hot score"],
     "saved-compare-hint-dark": ["saved", "compare the two"],
     "compare-dark": ["compare", "head to head"],
-    "compare-bottom-dark": ["hot score per day"],
+    "compare-bottom-dark": ["hot score per day", "of history", "keep"],
     "share-card": ["skillrank", "hot score"]
 ]
 

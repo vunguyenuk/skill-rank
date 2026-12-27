@@ -284,9 +284,13 @@ struct CompareView: View {
             let hi = values.max() ?? 0
             VStack(alignment: .leading, spacing: SR.Space.s16) {
                 Text(L10n.t("HOT SCORE PER DAY"))
-                    .srFont(.monoLabel)
-                    .foregroundStyle(Color.sr.textSecondary)
+                    .srFont(.titleMD)
+                    .foregroundStyle(Color.sr.textPrimary)
                     .accessibilityAddTraits(.isHeader)
+                Text(L10n.choose(days.count == 1 ? "1 day of history" : "\(days.count) days of history",
+                                 "\(days.count) ngày có lịch sử"))
+                    .srFont(.bodyMD)
+                    .foregroundStyle(Color.sr.textSecondary)
                 HStack(alignment: .bottom, spacing: days.count > 3 ? SR.Space.s8 : 24) {
                     ForEach(days) { day in
                         VStack(spacing: SR.Space.s8) {
