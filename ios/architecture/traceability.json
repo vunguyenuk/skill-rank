@@ -148,6 +148,10 @@
       {
         "id": "410:7342",
         "name": "Saved Empty · Light candidate"
+      },
+      {
+        "id": "411:530",
+        "name": "Explicit safety tip example fixture"
       }
     ],
     "open_findings": [
@@ -201,9 +205,10 @@
         "status": "OPEN",
         "nodes": [
           "197:15287",
-          "292:5715"
+          "292:5715",
+          "411:530"
         ],
-        "description": "Cautious safety copy corrected to current app wording; tip badge anchor and visual safety evidence still open."
+        "description": "Corrected cautious safety copy and tip anchored to existing unchecked ponytail sample with explicit example header; actual Figma render inspected. Dedicated runtime safety-tip interaction screenshot still missing."
       },
       {
         "id": "FIG-07",
