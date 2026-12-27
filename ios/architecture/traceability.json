@@ -165,7 +165,7 @@
           "197:15031",
           "347:8992"
         ],
-        "description": "Run #66 visual review found no duplicate icon/label in captured states. Verify all new SHA images; native Settings Dark bright-tab regression is separately tracked in FIG-14."
+        "description": "Run #67 reviewed: native floating tab selections and alignment are correct; selected label and glyph are monochrome instead of Figma ember. Follow-up selected tint at UIKit bridge and SwiftUI, targeted warm-pixel gate."
       },
       {
         "id": "FIG-02",
@@ -177,7 +177,7 @@
           "197:15243",
           "197:15228"
         ],
-        "description": "Run #66 both Keep/Undo interaction paths passed and multi-Undo evidence matched. Four new dedicated post-Keep/Undo screenshots are required in the expanded contract."
+        "description": "Run #67 verified both Keep A/B, both Undo states and multi-Undo in screenshots: counts and retained/removed names correct. Keep exact-SHA final owner review."
       },
       {
         "id": "FIG-03",
@@ -187,7 +187,7 @@
           "347:8992",
           "404:7118"
         ],
-        "description": "Run #66 confirmed real two-series history, safe top and reachable Keep. Shared-width tick meters and authentic endpoint/delta/gradient styling are repaired in the new source; exact new SHA screenshots pending."
+        "description": "Run #67 verified equal width tick meters, two lines, icon, gradient, live endpoint scores/delta and visible Keep controls. Native tab can cover scroll content transiently; bottom reachable. Final exact-SHA review pending."
       },
       {
         "id": "FIG-04",
@@ -197,7 +197,7 @@
           "197:14574",
           "197:14716"
         ],
-        "description": "Run #66 showed different live and cached fixture states; matched Today Light/Dark fixture screenshots are now required."
+        "description": "Run #67 matched Today fixture Light/Dark identity, scores, ranks, geometry. Selected tab tint open under FIG-01."
       },
       {
         "id": "FIG-05",
@@ -208,7 +208,7 @@
           "292:5715",
           "411:530"
         ],
-        "description": "Run #66 Today showed unchecked badge but no tip/detail evidence. Corrected cautious runtime popover copy and required two dedicated captures; new QA pending."
+        "description": "Run #67 verified safety tip pointer and honest text, and unchecked detail warning. Fixture missing checks visibly honest. Owner final review pending."
       },
       {
         "id": "FIG-07",
@@ -218,7 +218,7 @@
           "402:7015",
           "410:454"
         ],
-        "description": "Run #66 native icons aligned for both tabs; Settings Dark bright tab requires new same-SHA visual evidence."
+        "description": "Run #67 stable Dark tab backgrounds and native geometry visually correct; selected label/glyph still monochrome, follow-up tint work under FIG-01."
       },
       {
         "id": "FIG-08",
@@ -240,7 +240,7 @@
           "292:5817",
           "197:15159"
         ],
-        "description": "Run #66 standard/native custom sheet visible; new large-text native sheet capture required. Native Figma library import blocked previously; permission-denied state/device coverage still open."
+        "description": "Run #67 native medium sheet legible but translucent and mismatched Figma solid surface; accessibility screenshot remains medium with normal text and scrolled background under status bar. Pass caller Dynamic Type explicitly, large-only detent with native wheel retained, solid sheet and top safe-area backdrop; new screenshot required. Permission denied/device coverage open."
       },
       {
         "id": "FIG-10",
@@ -251,7 +251,7 @@
           "197:15089",
           "391:6892"
         ],
-        "description": "Run #66 Vietnamese and large-text visible frames fit; search-empty and large-text sheet added to contract. Real device VoiceOver/Reduce Transparency/narrow devices remain open."
+        "description": "Run #67 Vietnamese, search-empty and large Saved verified visually. Large notification sheet needs correction (FIG-09). Real device VoiceOver/Reduce Transparency/narrow devices remain open."
       },
       {
         "id": "FIG-11",
@@ -262,7 +262,7 @@
           "197:14770",
           "197:14789"
         ],
-        "description": "Run #66 loading/offline/retry/cached states inspected; not-ready and missing-source coverage still requires separate evidence."
+        "description": "Run #67 offline empty, cached and loading screenshots legible. Not-ready and missing-source coverage remain open."
       },
       {
         "id": "FIG-13",
@@ -271,7 +271,7 @@
         "nodes": [
           "197:15124"
         ],
-        "description": "Run #66 welcome missing ember art. Restore existing SharePixelStrip and enforce warm pixel region on new smoke; manual review pending."
+        "description": "Run #67 Welcome restored ember art and has readable header/CTA; verify final SHA."
       },
       {
         "id": "FIG-14",
@@ -281,7 +281,17 @@
           "197:15262",
           "402:7015"
         ],
-        "description": "Run #66 Settings dark capture had a Light tab. Explicit native toolbar scheme, stable capture and dark tab luma gate added; verify new SHA."
+        "description": "Run #67 Settings Dark and matched Today Dark verified stable dark native background. Selected tint still tracked FIG-01."
+      },
+      {
+        "id": "FIG-15",
+        "requirement": "SR-02",
+        "status": "OPEN",
+        "nodes": [
+          "197:14592",
+          "197:15287"
+        ],
+        "description": "Run #67 checked detail missing top-right ember pixel artwork in Why it’s hot; unchecked detail correctly has glow only. Reuse existing strip for checked, standard-sized Dark detail, decorative and clipped; verify new screenshot."
       }
     ],
     "release_findings_outside_pr": [

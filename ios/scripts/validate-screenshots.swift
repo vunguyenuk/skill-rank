@@ -67,6 +67,17 @@ func check(_ path: String) -> (Bool, String) {
             return (false, "Native tab appearance mismatch (mean luma \(String(format: "%.3f", luma)))")
         }
     }
+    // Stable, mostly empty tab surroundings isolate the selected glyph/label;
+    // skip scrolled content and overlays where unrelated orange could fool this check.
+    let tabAccentShots = ["ui-today-dark-after-appearance", "ui-today-light-matched", "ui-saved-empty-light", "ui-settings-dark"]
+    if tabAccentShots.contains(name) {
+        let region = samples(image, x: 0.29...0.71, y: 0.91...0.98)
+        let ember = region.filter {
+            $0.redComponent > 0.40 && $0.redComponent > $0.greenComponent * 1.30 &&
+            $0.greenComponent > $0.blueComponent * 1.12
+        }
+        guard ember.count >= 4 else { return (false, "Selected native tab has no ember accent") }
+    }
     if name == "welcome-dark" {
         let region = samples(image, x: 0.50...0.97, y: 0.07...0.23)
         let warm = region.filter { $0.redComponent > 0.28 && $0.redComponent > $0.greenComponent * 1.18 && $0.greenComponent > $0.blueComponent * 1.10 }

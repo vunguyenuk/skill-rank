@@ -132,7 +132,7 @@ struct SkillDetailView: View {
     }
 
     private var whyItsHot: some View {
-        DetailPanel(glow: true) {
+        DetailPanel(glow: true, pixels: !skill.isUnchecked && !installBlocked) {
             SectionTitle(title: L10n.t("Why it’s hot"))
             VStack(alignment: .leading, spacing: SR.Space.s4) {
                 Text(L10n.choose("HOT SCORE · \(board.date)", "ĐIỂM XU HƯỚNG · \(board.date)"))

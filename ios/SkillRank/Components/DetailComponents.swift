@@ -40,6 +40,9 @@ struct SectionTitle: View {
 /// glow: quầng sáng ember sau tiêu đề, như "Glow" (300×120, mờ 80, cao hơn khối 78) trong Figma.
 struct DetailPanel<Content: View>: View {
     var glow = false
+    var pixels = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -55,6 +58,13 @@ struct DetailPanel<Content: View>: View {
                             .frame(width: 300, height: 120)
                             .blur(radius: 40)
                             .offset(y: -78)
+                    }
+                    if pixels && colorScheme == .dark && !dynamicTypeSize.isAccessibilitySize {
+                        Image("SharePixelStrip")
+                            .resizable().scaledToFit()
+                            .frame(maxWidth: 146)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .accessibilityHidden(true)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous))

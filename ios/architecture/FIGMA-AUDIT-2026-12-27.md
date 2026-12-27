@@ -133,3 +133,48 @@ Open visual issues remaining in the #65 baseline: Compare scrolled score content
 Added nine captures: Today Light (matched to the existing Dark capture), A/B Keep and A/B Undo, safety tip, unchecked detail, search-empty, and large-text notification picker (29 fixture + seven smoke = 36 total). The gate's old-artifact negative check rejects #66's bright Settings tab and missing Welcome art while accepting its stable Vietnamese Dark tab. Keep the originating findings pending until the new artifact is actually inspected. Neither CI nor this audit implies approval to merge.
 
 Real-device VoiceOver, Reduce Transparency, permission-denied, additional Light and narrow-device design states, and widget runtime/release assets remain separate open design/release coverage, not asserted verified by the simulator.
+
+## Run #67 — complete screenshot review (new fixes pending)
+
+[Run #67](https://github.com/vunguyenuk/skill-rank/actions/runs/52108333443), tested head `e1a4ea15c69e77496e2da7c1c504ff610377cbc8`: all four jobs, 34 unit/live cases, nine XCTest interactions, 29 UI screenshots, seven live shots, traceability and upload passed. [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52108333443/artifacts/17977781362) expected SHA-256 `9e35887d9a088f32c38205ac320571c1d49d174c837f2a1ddd1f8da78c0489fa`. User downloaded the artifact; all 36 complete image entries were extracted from the still-downloading ZIP and verified against each entry's ZIP CRC32 and uncompressed length. On download completion the full ZIP SHA-256 matched GitHub, unzip integrity passed, and all 36 reviewed image bytes matched the full archive exactly. Every image was actually inspected, including an enlarged Welcome and side-by-side grouped comparison against freshly rendered Figma groups (Today, Detail, Saved/Compare, First launch, Settings, scrolled Compare, Light Saved, notification sheet). Dynamic content, native OS controls and fixture counts are not expected to pixel-match static examples.
+
+| Screenshot | Visual finding and reference |
+|---|---|
+| compare-bottom-dark | 404:7118 — shared scales, real two lines, icon, gradient, numeric summary and reachable Keep; selected accent missing. |
+| compare-dark | 347:8992 — aligned meters and safe status bar; lower content scrolls behind native pill; bottom confirmed separately. |
+| saved-compare-hint-dark | 197:15031 — two real rows, compare hint, truncated previews preserve list; selected tint missing. |
+| share-card | Share card render has branding, ember strip and actual score; no exact active mobile frame in reviewed groups. |
+| skill-detail-dark | 197:14592 — footer, metrics and safety rows readable; checked hot-score card missing upper-right ember strip. |
+| today-dark | 197:14574 / 292:5761 — live rows and honest stale/notification notices; theme selected tint mismatch. |
+| ui-compare-dark | 347:8992 — fixture meters share scale; empty history honest; selected tint missing. |
+| ui-compare-keep-alpha | 197:15209 — one retained alpha, beta absent, Undo visible. |
+| ui-compare-keep-beta | 197:15243 — one retained beta, alpha absent, Undo visible. |
+| ui-compare-undo-alpha | 197:15031 — restored two rows and compare hint. |
+| ui-compare-undo-beta | 197:15031 — restored two rows and compare hint. |
+| ui-notification-sheet-accessibility-large-light | 292:5817 / accessibility extension — **fail visual:** medium detent, standard-size rows, background scrolled into status bar; fix. |
+| ui-notification-sheet-custom-expanded | 292:5817 extension — native wheel and selection readable; no exact Figma custom-wheel state. |
+| ui-notification-sheet-medium-dark | 292:5817 — readable presets and selected check, translucent background differs from solid Figma; timezone-specific annotation absent correctly. |
+| ui-onboarding-fields-dark | 197:15141 — fields, selection, hierarchy and actions match. |
+| ui-onboarding-notifications-accessibility-large-light | 197:15159 accessibility extension — text wraps and actions visible; content requires scroll. |
+| ui-onboarding-notifications-dark | 197:15159 — correct preview, art, time row and action; title wraps on actual smaller viewport. |
+| ui-saved-empty-accessibility-large-light | 410:7342 extension — illustration and full large text fit; selected tab tint missing. |
+| ui-saved-empty-light | 410:7342 — illustrated empty layout readable, selected tint differs. |
+| ui-saved-multi-undo-dark | 197:15089 / Keep-state extension — empty, 2 skills removed toast, Undo visible. |
+| ui-saved-restored-dark | 197:15031 — both items restored and compare hint visible. |
+| ui-settings-dark | 391:6892 — dark tab background fixed, legal and appearance readable; selected tint missing. |
+| ui-settings-legal-vietnamese-dark | 391:6892 localized extension — labels and legal rows fit; selected tint missing. |
+| ui-settings-light | 197:15262 Light extension — fields, notification controls readable, native tab overlays scroll edge; selected tint missing. |
+| ui-skill-detail-dark | 197:14592 — fixture states visible, checked card missing artwork. |
+| ui-skill-detail-unchecked-dark | 197:15287 — honest warning, unknown metrics shown as dashes and footer accessible. |
+| ui-today-cached-light | 197:14770 Light extension — cached notice, Retry, rows legible; selected tint missing. |
+| ui-today-dark-after-appearance | 197:14574 — fixture matches Light exactly in data/layout; dark native background fixed, selected tint missing. |
+| ui-today-light-matched | 197:14716 — same fixture geometry and data, selected accent missing. |
+| ui-today-loading-dark | 197:14734 — skeleton and loading label visible; selected tint missing. |
+| ui-today-offline-dark | 197:14789 — illustration, readable description and Retry. |
+| ui-today-safety-tip-dark | 292:5715 — white popover pointer anchored to unchecked badge, revised text, CTA. |
+| ui-today-search-empty-dark | 197:14574 extension — empty search text visible above keyboard; no exact Figma state. |
+| ui-today-search-keyboard | 197:14574 extension — matched row, keyboard, clear affordance. |
+| ui-today-vietnamese-dark | 197:14574 localization extension — readable title and badges; scrollable category strip. |
+| welcome-dark | 197:15124 — restored ember strip, three real rows and CTA. |
+
+Follow-up changes: keep native TabView, supply selected ember tint through UIKit and SwiftUI (use accessible darker Light text token), test selected-tab warm pixels on four stable captures; preserve opaque presentation backdrop, explicit caller Dynamic Type and full-height native notification sheet for accessibility, assert first preset appears above 45% of display height, prevent onboarding content painting into status bar; checked Dark detail uses existing decorative pixel strip (hidden for accessibility and unchecked/blocked states). Old screenshots fail the new tab-color gate as expected. No fabricated values, altered live data, release asset regeneration, merge, or mark-ready. These are proposed fixes until an exact new CI artifact is reviewed.

@@ -236,6 +236,10 @@ final class SkillRankUITests: XCTestCase {
         capture("onboarding-notifications-accessibility-large-light", app: app)
         tap(app.buttons["notify-time-row"], in: app)
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
+        let accessiblePreset = app.buttons["notify-preset-480"]
+        XCTAssertTrue(accessiblePreset.waitForExistence(timeout: 5))
+        XCTAssertLessThan(accessiblePreset.frame.minY, app.frame.height * 0.45,
+                          "Large text must start in the full-height time sheet, not the medium detent")
         capture("notification-sheet-accessibility-large-light", app: app)
         tap(app.buttons["Cancel"], in: app)
         tap(app.buttons["Not Now"], in: app)

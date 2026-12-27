@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     /// Giờ nhận bảng, tính bằng phút từ 0:00 giờ máy. Mặc định 8:00 như Figma.
     @AppStorage("dailyBoardMinutes") private var dailyBoardMinutes = 8 * 60
@@ -141,8 +142,7 @@ struct SettingsView: View {
             Text(L10n.choose("Try again when you’re connected.", "Thử lại khi có kết nối mạng."))
         }
         .sheet(isPresented: $pickingTime) {
-            NotifyTimeSheet(minutes: $dailyBoardMinutes)
-
+            NotifyTimeSheet(minutes: $dailyBoardMinutes, textSize: dynamicTypeSize)
         }
     }
 

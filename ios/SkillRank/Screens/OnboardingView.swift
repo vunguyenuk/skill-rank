@@ -19,6 +19,11 @@ struct OnboardingView: View {
             default: notifications
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.sr.bgCanvas.frame(height: 1)
+                .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
+                .accessibilityHidden(true)
+        }
         .background(Color.sr.bgCanvas)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: step)
     }
@@ -162,8 +167,7 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, SR.Space.s20)
         .sheet(isPresented: $pickingTime) {
-            NotifyTimeSheet(minutes: $dailyBoardMinutes)
-
+            NotifyTimeSheet(minutes: $dailyBoardMinutes, textSize: dynamicTypeSize)
         }
     }
 
@@ -217,17 +221,20 @@ struct NotificationPreview: View {
 struct NotifyTimeSheet: View {
     @Binding var minutes: Int
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let textSize: DynamicTypeSize
     @State private var draft: Int
     @State private var choosingCustom: Bool
-    @State private var detent: PresentationDetent = .medium
+    @State private var detent: PresentationDetent
     private let options = DailyNotification.presets()
 
-    init(minutes: Binding<Int>) {
+    init(minutes: Binding<Int>, textSize: DynamicTypeSize) {
         _minutes = minutes
+        self.textSize = textSize
         let initial = DailyNotification.clamped(minutes.wrappedValue)
+        let custom = !DailyNotification.presets().contains(initial)
         _draft = State(initialValue: initial)
-        _choosingCustom = State(initialValue: !DailyNotification.presets().contains(initial))
+        _choosingCustom = State(initialValue: custom)
+        _detent = State(initialValue: (textSize.isAccessibilitySize || custom) ? .large : .medium)
     }
 
     private var earliest: Date {
@@ -262,20 +269,20 @@ struct NotifyTimeSheet: View {
                                 // trailing checkmark aligned independently. Wrap for large text.
                                 ViewThatFits(in: .horizontal) {
                                     HStack(spacing: SR.Space.s12) {
-                                        Text(DailyNotification.label(m)).foregroundStyle(.primary)
+                                        Text(DailyNotification.label(m)).srFont(.bodyLG).foregroundStyle(.primary)
                                             .fixedSize(horizontal: true, vertical: false)
                                         Spacer(minLength: 8)
                                         if m == DailyNotification.boardOutPreset() {
                                             Text(L10n.t("When the board comes out"))
-                                                .font(.footnote).foregroundStyle(.secondary)
+                                                .srFont(.bodySM).foregroundStyle(.secondary)
                                                 .fixedSize(horizontal: true, vertical: false)
                                         }
                                     }
                                     VStack(alignment: .leading, spacing: SR.Space.s4) {
-                                        Text(DailyNotification.label(m)).foregroundStyle(.primary)
+                                        Text(DailyNotification.label(m)).srFont(.bodyLG).foregroundStyle(.primary)
                                         if m == DailyNotification.boardOutPreset() {
                                             Text(L10n.t("When the board comes out"))
-                                                .font(.footnote).foregroundStyle(.secondary)
+                                                .srFont(.bodySM).foregroundStyle(.secondary)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -296,10 +303,23 @@ struct NotifyTimeSheet: View {
                         detent = .large
                     } label: {
                         HStack {
-                            Text(L10n.t("Custom time")).foregroundStyle(.primary)
-                            Spacer()
+                            ViewThatFits(in: .horizontal) {
+                                HStack {
+                                    Text(L10n.t("Custom time")).srFont(.bodyLG).foregroundStyle(.primary)
+                                    Spacer(minLength: 8)
+                                    if choosingCustom {
+                                        Text(DailyNotification.label(draft)).srFont(.bodyLG).foregroundStyle(.secondary)
+                                    }
+                                }
+                                VStack(alignment: .leading) {
+                                    Text(L10n.t("Custom time")).srFont(.bodyLG).foregroundStyle(.primary)
+                                    if choosingCustom {
+                                        Text(DailyNotification.label(draft)).srFont(.bodyLG).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                             if choosingCustom {
-                                Text(DailyNotification.label(draft)).foregroundStyle(.secondary)
                                 Image(systemName: "checkmark").foregroundStyle(Color.sr.accentEmberText)
                                     .accessibilityHidden(true)
                             } else {
@@ -319,10 +339,12 @@ struct NotifyTimeSheet: View {
                             .accessibilityIdentifier("notify-wheel")
                     }
                 } footer: {
-                    Text(L10n.t("You can change this later in Settings."))
+                    Text(L10n.t("You can change this later in Settings.")).srFont(.bodySM)
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.sr.bgRaised)
             .navigationTitle(L10n.t("Notify me at"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -338,10 +360,13 @@ struct NotifyTimeSheet: View {
             }
             .tint(Color.sr.accentEmberText)
         }
-        .presentationDetents([.medium, .large], selection: $detent)
+        // Pass the caller's Dynamic Type into the separately hosted native sheet.
+        .environment(\.dynamicTypeSize, textSize)
+        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.medium, .large], selection: $detent)
+        .presentationBackground(Color.sr.bgRaised)
         .presentationDragIndicator(.visible)
-        .onAppear {
-            if dynamicTypeSize.isAccessibilitySize || choosingCustom { detent = .large }
+        .onChange(of: textSize) { _, size in
+            if size.isAccessibilitySize { detent = .large }
         }
     }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import UIKit
 
 @main
 struct SkillRankApp: App {
@@ -10,6 +11,13 @@ struct SkillRankApp: App {
 
     init() {
         FontRegistrar.registerBundledFonts()
+        // Preserve native Liquid Glass and its accessibility semantics; explicitly
+        // supply the selected item color at the UIKit bridge as well as SwiftUI.
+        let tabAccent = UIColor { traits in
+            UIColor(hex: traits.userInterfaceStyle == .dark ? 0xFA681D : 0xB8430A)
+        }
+        UITabBar.appearance().tintColor = tabAccent
+        UITabBarItem.appearance().setTitleTextAttributes([.foregroundColor: tabAccent], for: .selected)
         #if DEBUG
         if BoardStore.uiTestMode != nil {
             let e = ProcessInfo.processInfo.environment
@@ -100,7 +108,8 @@ struct RootView: View {
                     .toolbarColorScheme(tabColorScheme, for: .tabBar)
             }
         }
-        .tint(Color.sr.accentEmber)
+        .tint(Color.sr.accentEmberText)
+        .accentColor(Color.sr.accentEmberText)
         // Widget: skillrank://skill/<key> mở trang chi tiết, skillrank://today mở Today.
         .onOpenURL { url in
             guard url.scheme == "skillrank" else { return }
