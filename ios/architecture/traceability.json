@@ -140,6 +140,14 @@
       {
         "id": "344:7791",
         "name": "App Store 25 Dec"
+      },
+      {
+        "id": "410:454",
+        "name": "Floating Tab · Light Saved"
+      },
+      {
+        "id": "410:7342",
+        "name": "Saved Empty · Light candidate"
       }
     ],
     "open_findings": [
@@ -185,7 +193,7 @@
           "197:14574",
           "197:14716"
         ],
-        "description": "Light retained valid Light tokens and board fixture names/score values synchronized with Dark; gear contrast, y and content spacing corrected. Header/metadata and full visual parity pending."
+        "description": "Light retains Light tokens and matches Dark date, row names, scores, omitted category metadata, gear contrast and alignment. Verify equivalent real app state."
       },
       {
         "id": "FIG-05",
@@ -202,9 +210,10 @@
         "requirement": "SR-09",
         "status": "OPEN",
         "nodes": [
-          "402:7015"
+          "402:7015",
+          "410:454"
         ],
-        "description": "Canonical floating tab variant set replaces active manual overlays; additional Light Saved variant and review pending."
+        "description": "Canonical floating tab variant set including Light Saved replaces active manual overlays; app visual verification pending."
       },
       {
         "id": "FIG-08",
@@ -213,9 +222,10 @@
         "nodes": [
           "197:14716",
           "197:15089",
-          "197:15262"
+          "197:15262",
+          "410:7342"
         ],
-        "description": "Dedicated matching Light state designs and parity review are not complete."
+        "description": "Editable Light Saved Empty candidate created; status bar is visible structurally but absent in its exported composite, so review is pending; further Light state designs incomplete."
       },
       {
         "id": "FIG-09",
@@ -225,7 +235,7 @@
           "292:5817",
           "197:15159"
         ],
-        "description": "Native time sheet layout staged; dedicated custom-wheel/permission-denied design and device result still needed."
+        "description": "Native time sheet layout staged; native date/time picker library import denied by Figma permissions, custom-wheel and permission-denied design coverage remains open; device result pending."
       },
       {
         "id": "FIG-10",
@@ -247,7 +257,7 @@
           "197:14770",
           "197:14789"
         ],
-        "description": "Baseline #64 fixture tests and images passed; exact staged SHA still pending, visual review and complete runtime error transition coverage required."
+        "description": "Baseline #64 fixture tests and images passed. Figma empty descriptions adjusted and Retry switched to existing Secondary LG 44pt; exact staged SHA pending."
       }
     ],
     "release_findings_outside_pr": [
@@ -462,7 +472,8 @@
         "197:15089",
         "197:15262",
         "197:14716",
-        "197:14574"
+        "197:14574",
+        "410:7342"
       ],
       "sources": [
         {
@@ -723,7 +734,8 @@
         "197:14716",
         "197:15031",
         "347:8992",
-        "402:7015"
+        "402:7015",
+        "410:454"
       ],
       "sources": [
         {
