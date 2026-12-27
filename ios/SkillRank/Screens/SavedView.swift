@@ -9,7 +9,9 @@ struct SavedView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @State private var undoTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var query = ""
+    @State private var viewportHeight: CGFloat = 0
     @State private var field: SkillField?
     @State private var comparing = false
     @State private var selectedPair: (SavedSkill, SavedSkill, shared: [String])?
@@ -50,7 +52,7 @@ struct SavedView: View {
                                icon: "teera-library",
                                title: L10n.t("Save skills to compare them later"),
                                message: L10n.t("Tap Save at the bottom of any skill. Saved skills stay on this phone, even offline."))
-                        .frame(minHeight: 420)
+                        .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 420 : max(420, viewportHeight * 0.80))
                 } else {
                     SearchField(text: $query, placeholder: L10n.t("Search saved skills"))
                     FieldChips(selected: $field)
@@ -117,6 +119,9 @@ struct SavedView: View {
             .padding(.top, SR.Space.s8)
             .padding(.bottom, SR.Space.s20)
         }
+        // Keep illustrated empty states vertically centered in the available content area.
+        // At accessibility sizes, retain natural expansion/scrolling rather than enforcing a large minimum.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let undo = undoStack.last {
                 let message = undoStack.count == 1 ? L10n.choose("Removed \(undo.item.name)", "Đã xóa \(undo.item.name)") : L10n.choose("\(undoStack.count) skills removed", "Đã xóa \(undoStack.count) skill")

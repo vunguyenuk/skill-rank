@@ -184,3 +184,49 @@ Follow-up changes: keep native TabView, supply selected ember tint through UIKit
 [Run #68](https://github.com/vunguyenuk/skill-rank/actions/runs/52133438188), pull_request head `2d0e6e8c23bcd9d807b771997908084680320174`: architecture preflight, build, 34 unit/live cases, all nine XCTest interactions, screenshot collection and upload succeeded. The screenshot contract failed (SR-03/SR-09 and required gate downstream). [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52133438188/artifacts/17987527158), downloaded 22,244,908 bytes, SHA-256 `d61ac69b2ac52d6345cfdcc2dfa1207bdc59283481deb9653f2507f4c399ab16` matched GitHub; ZIP integrity passed, exactly 36 PNGs (29 XCTest + 7 live).
 
 Four captures failed “Selected native tab has no ember accent”: `ui-saved-empty-light`, `ui-today-light-matched`, `ui-settings-dark`, `ui-today-dark-after-appearance`. Actual screenshot inspection confirmed monochrome selected glyphs, rather than a false-positive detector. No changes to the screenshot gate, data, or requirements. Replace ineffective global appearance configuration with original-color selected images and an instance-scoped UIKit bridge updating the two real native tab items and selected title foregrounds while preserving native TabView, glass, navigation and accessibility. Swift parse and local traceability preflight passed (13/13 validation tests); full simulator verification remains required. Run #68 is **not** final visual approval; review all 36 exact new images against Figma only after the new CI passes. All open visual findings remain open.
+
+
+## Run #69 — all automated gates passed, 36 actual captures inspected
+
+[Run #69](https://github.com/vunguyenuk/skill-rank/actions/runs/52142499708) pull_request head `cbe5fef3128ea0c3789618a1f977e89511a517c5`, base `6902b4ddc36d1af441d886c548b05c54e9d71037`, tested merge checkout `c34336ecc501c819006717a9c86999e1c1d2eab9`. All four jobs and 36 screenshot gates, 9 XCTest interactions, unit/live checks and traceability PASS. [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52142499708/artifacts/17990641121) 22,345,626 bytes, SHA-256 `982b71ecfc6de0441c6d542a0cfb283dc70df743199cbcf47e11da106a0ab1c3` matched GitHub; archive integrity passed, 36 original PNGs (29 XCTest + 7 live). Inspected all images in grouped side-by-side comparisons with 21 newly rendered Figma references. Fixture data, localization, dynamic content and native controls are not pixel-identical to static frames. Selected Today/Saved glyphs are visibly ember in both themes; iOS 26 native glass text stays monochrome rather than Figma's ember label despite selected title attributes. Keep native platform interaction rather than overlaying a fake tab bar; this remains a documented parity exception, not an exact match. No exact dedicated Figma frames for certain extensions (native keyboard, custom wheel, access sizes, share card), so compare to related frame and verify legibility/function.
+
+| Capture | Figma node | Visual result |
+|---|---|---|
+| compare-bottom-dark | 404:7118 | PASS: real five-day two-line history, shared scale, gradient, endpoint scores/delta, both Keep controls visible. |
+| compare-dark | 347:8992 | PASS: two live skills, common denominator tick bars, selected Saved ember glyph; native glass can overlay scrollable lower rows. |
+| saved-compare-hint-dark | 197:15031 | PASS: two real rows, Compare hint/button and previews; native selection correct. |
+| share-card | 197:14592 (related) | PASS for supported share composition: actual name/score/date/ember strip; no exact share reference in reviewed sets. |
+| skill-detail-dark | 197:14592 | PASS: live metrics and safety checks, checked hot score ember pixel strip, fixed footer. |
+| today-dark | 197:14574 | PASS: ranks and rows, real stale/notification banners; selected Today glyph ember. |
+| ui-compare-dark | 347:8992 | PASS: common scale, fixture inputs; no fabricated history (empty state). |
+| ui-compare-keep-alpha | 197:15209 | PASS: only alpha remains, beta removed Undo visible. |
+| ui-compare-keep-beta | 197:15243 | PASS: only beta remains, alpha removed Undo visible. |
+| ui-compare-undo-alpha | 197:15031 | PASS: both rows and Compare hint restored. |
+| ui-compare-undo-beta | 197:15031 | PASS: both rows and Compare hint restored. |
+| ui-notification-sheet-accessibility-large-light | 292:5817 (accessibility extension) | PASS: large detent near status-safe edge, native Cancel/Done, scaled presets, no clipped rows. |
+| ui-notification-sheet-custom-expanded | 292:5817 (extension) | PASS: expanded solid sheet, wheel, Custom selection/check and native actions. |
+| ui-notification-sheet-medium-dark | 292:5817 | PASS: solid medium surface, readable presets, check and controls; native buttons differ from flat Figma. |
+| ui-onboarding-fields-dark | 197:15141 | PASS: field selectors, header safe area and CTA/Skip. |
+| ui-onboarding-notifications-accessibility-large-light | 197:15159 (accessibility extension) | PASS: large title and body, status area clean, fixed actions; lower content scrolls. |
+| ui-onboarding-notifications-dark | 197:15159 | PASS: art, preview, time row, action and safe header; title wraps on viewport. |
+| ui-saved-empty-accessibility-large-light | 410:7342 (extension) | PASS: full large copy, art and native selected glyph, no overlap. |
+| ui-saved-empty-light | 410:7342 | FOLLOW-UP: art/text readable, ember glyph fixed; content cluster visibly too high relative to center in Figma. |
+| ui-saved-multi-undo-dark | 197:15089 | FOLLOW-UP: multi-Undo toast and empty copy correct; illustrated cluster too high. |
+| ui-saved-restored-dark | 197:15031 | PASS: both items restored, Compare hint and native tab. |
+| ui-settings-dark | 391:6892 | PASS: dark tab surface, selected glyph ember, appearance/language/legal rows readable. |
+| ui-settings-legal-vietnamese-dark | 391:6892 (extension) | PASS: localized rows and legal text fit. |
+| ui-settings-light | 197:15262 (light adaptation) | PASS: fields, notification toggle, controls; native tab overlay at scroll edge. |
+| ui-skill-detail-dark | 197:14592 | PASS: fixture metrics, safety check, restored ember pixel strip, footer. |
+| ui-skill-detail-unchecked-dark | 197:15287 | PASS: warning, unknown metrics shown as dashes, glow-only hot score, footer. |
+| ui-today-cached-light | 197:14770 (light adaptation) | PASS: cached date notice, Retry and rows readable. |
+| ui-today-dark-after-appearance | 197:14574 | PASS: same fixture as Light, dark background, selected ember glyph. |
+| ui-today-light-matched | 197:14716 | PASS: same data and hierarchy as Dark, selected accessible deeper ember glyph. |
+| ui-today-loading-dark | 197:14734 | PASS: loading label and skeleton, consistent row hierarchy (fixture skeleton differs in density). |
+| ui-today-offline-dark | 197:14789 | FOLLOW-UP: retry and copy readable, center illustration cluster vertically too high. |
+| ui-today-safety-tip-dark | 292:5715 | PASS: pointer anchored to unchecked badge, honest explanation, Got it. |
+| ui-today-search-empty-dark | 197:14574 (extension) | PASS: clear empty search result above native keyboard. |
+| ui-today-search-keyboard | 197:14574 (extension) | PASS: matched row, keyboard, clear search. |
+| ui-today-vietnamese-dark | 197:14574 (extension) | PASS: Vietnamese labels, scrollable chips, badge and ember glyph. |
+| welcome-dark | 197:15124 | PASS: ember strip, real three rows, readable CTA and status area. |
+
+33 captures meet the reviewed visual checks subject to native/platform differences; 3 standard-size illustrated empty/offline states need vertical alignment. Change Today offline and Saved empty layout to use available scroll viewport height, preserving natural large Dynamic Type layout, no gate reductions. Await exact new CI and visual rereview. Formal owner review, device VoiceOver, Reduce Transparency, notification-denied and other uncovered state/device evidence remain open. No merge, mark-ready, publishing, fake tab or release asset changes.

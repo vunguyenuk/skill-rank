@@ -7,6 +7,7 @@ struct TodayView: View {
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     @State private var filter: Filter = .forYou
     @State private var query = ""
+    @State private var viewportHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var retrying = false
@@ -103,6 +104,9 @@ struct TodayView: View {
             .padding(.top, SR.Space.s8)
             .padding(.bottom, SR.Space.s20)
         }
+        // Keep illustrated empty states vertically centered in the available content area.
+        // At accessibility sizes, retain natural expansion/scrolling rather than enforcing a large minimum.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
         .scrollDismissesKeyboard(.interactively)
         .coordinateSpace(name: Self.scrollSpace)
         .background(Color.sr.bgCanvas)
@@ -265,7 +269,7 @@ struct TodayView: View {
                        actionTitle: L10n.t("Try Again")) {
                 Task { await store.refresh(force: true) }
             }
-            .frame(minHeight: 420)
+            .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 420 : max(420, viewportHeight * 0.80))
         }
     }
 
