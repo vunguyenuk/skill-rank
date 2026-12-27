@@ -1,23 +1,14 @@
-"""Copy named XCTest image attachments (not failure screenshots) for QA."""
+"""Copy only unique, named XCTest screenshots, preserving partial evidence on failure."""
 import json
 import pathlib
-import re
 import shutil
 import sys
+from qa_contract import UI_SHOTS
 
 source, dest = map(pathlib.Path, sys.argv[1:])
-required = {
-    "onboarding-fields-dark", "onboarding-notifications-dark",
-    "notification-sheet-medium-dark", "notification-sheet-custom-expanded",
-    "saved-empty-light", "settings-light", "settings-dark", "today-dark-after-appearance",
-    "today-search-keyboard", "skill-detail-dark", "saved-multi-undo-dark",
-    "saved-restored-dark", "compare-dark", "today-offline-dark", "today-cached-light",
-    "today-loading-dark", "onboarding-notifications-accessibility-large-light",
-    "saved-empty-accessibility-large-light",
-    "today-vietnamese-dark", "settings-legal-vietnamese-dark",
-}
+dest.mkdir(parents=True, exist_ok=True)
 manifest = json.loads((source / "manifest.json").read_text())
-found = set()
+matches = {name: [] for name in UI_SHOTS}
 
 def visit(node):
     if isinstance(node, list):
@@ -26,16 +17,28 @@ def visit(node):
     elif isinstance(node, dict):
         name = node.get("suggestedHumanReadableName") or node.get("name") or ""
         exported = node.get("exportedFileName") or ""
-        if exported and name:
-            for expected in required:
-                if expected in name and exported.lower().endswith(".png"):
-                    shutil.copyfile(source / exported, dest / f"ui-{expected}.png")
-                    found.add(expected)
+        if exported.lower().endswith(".png") and not node.get("isAssociatedWithFailure"):
+            for expected in UI_SHOTS:
+                if name == expected + ".png" or name.startswith(expected + "_"):
+                    matches[expected].append(exported)
         for child in node.values():
             if isinstance(child, (list, dict)):
                 visit(child)
+
 visit(manifest)
-missing = required - found
-if missing:
-    raise SystemExit("Missing XCTest screenshots: " + ", ".join(sorted(missing)))
-print("Exported all", len(found), "required UI captures.")
+errors = []
+for name, files in matches.items():
+    if len(files) != 1:
+        errors.append(f"{name}: expected 1 named capture, found {len(files)}")
+        continue
+    path = source / files[0]
+    if path.parent != source or not path.is_file():
+        errors.append(f"{name}: attachment not a local exported file")
+        continue
+    shutil.copyfile(path, dest / f"ui-{name}.png")
+    print(f"Collected UI screenshot: {name}")
+if errors:
+    for message in errors:
+        print(f"::error title=UI screenshot collection::{message}")
+    raise SystemExit(1)
+print(f"Exported all {len(UI_SHOTS)} required UI captures.")

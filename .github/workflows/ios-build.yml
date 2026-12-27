@@ -3,12 +3,16 @@ name: iOS build
 # Dựng app iPhone trên máy Mac của GitHub, mở trên máy ảo iPhone và chụp màn hình.
 on:
   push:
-    branches: ["ios-*"]
+    branches: ["ios-*", "!ios-ui-qa-p2-20261226"]
     paths: ["ios/**", ".github/workflows/ios-build.yml"]
   pull_request:
     branches: ["ios-b1-today"]
     paths: ["ios/**", ".github/workflows/ios-build.yml"]
   workflow_dispatch:
+
+concurrency:
+  group: ios-qa-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 
 jobs:
   measure:
@@ -16,11 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Measure downloads
+        id: measure
         run: |
           B=https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com
           for f in latest.json history.json; do
-            raw=$(curl -sS -o raw.bin -H 'Accept-Encoding: identity' -w '%{size_download}' "$B/$f")
-            gz=$(curl -sS -D h.txt -o gz.bin -H 'Accept-Encoding: gzip, deflate, br' -w '%{size_download}' "$B/$f")
+            raw=$(curl -fsS -o raw.bin -H 'Accept-Encoding: identity' -w '%{size_download}' "$B/$f")
+            gz=$(curl -fsS -D h.txt -o gz.bin -H 'Accept-Encoding: gzip, deflate, br' -w '%{size_download}' "$B/$f")
             enc=$(grep -i '^content-encoding:' h.txt | tr -d '\r' | cut -d' ' -f2-)
             etag=$(grep -i '^etag:' h.txt | tr -d '\r' | cut -d' ' -f2-)
             lm=$(grep -i '^last-modified:' h.txt | tr -d '\r' | cut -d' ' -f2-)
@@ -32,10 +37,11 @@ jobs:
   build:
     # Apple chỉ nhận bản dựng bằng Xcode 26 (iOS 26 SDK) từ 28/4/2026.
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
+        id: xcode
         run: |
           ls -d /Applications/Xcode*.app
           X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
@@ -44,12 +50,14 @@ jobs:
           xcodebuild -version
           echo "::notice title=Xcode::$(xcodebuild -version | tr '\n' ' ') SDK $(xcrun --sdk iphonesimulator --show-sdk-version)"
       - name: Unit tests (including safety notices; no network required)
+        id: unit
         working-directory: ios
         run: |
           set -o pipefail
           swift test --skip testTodaysRealFilesDecode 2>&1 | tee test.log | tail -50
           echo "::notice title=Unit tests::$(grep -E 'Executed [0-9]+ tests' test.log | tail -1)"
       - name: Decode live board and history (required)
+        id: live
         working-directory: ios
         run: |
           mkdir -p fixtures
@@ -62,6 +70,7 @@ jobs:
           FIXTURE_DIR="$PWD/fixtures" swift test --filter testTodaysRealFilesDecode 2>&1 | tee live-test.log | tail -30
           echo "::notice title=History file::$(jq -r '"date \(.date), \(.days|length) days, \(.skills|length) skills"' fixtures/history.json)"
       - name: Build for simulator
+        id: build
         working-directory: ios
         run: |
           set -o pipefail
@@ -73,6 +82,7 @@ jobs:
           APP=$(find build/Build/Products -name "SkillRank.app" -maxdepth 3 | head -1)
           echo "::notice title=Built app::encryption key=$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$APP/Info.plist" 2>&1) icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$APP/Info.plist" 2>&1) sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist" 2>&1)"
       - name: Run on iPhone simulator and screenshot
+        id: capture
         working-directory: ios
         run: |
           set -euo pipefail
@@ -129,17 +139,14 @@ jobs:
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-compare -ci-compare-bottom
           sleep 14
           xcrun simctl io "$DEVICE" screenshot shots/compare-bottom-dark.png
-          # In bản thu nhỏ của hai ảnh Compare vào log (dạng base64) để đọc được khi không tải được artifact.
           # Ảnh chia sẻ của skill đầu bảng.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-share-card
           sleep 8
           xcrun simctl io "$DEVICE" screenshot shots/share-card.png
-          for f in welcome-dark today-dark skill-detail-dark saved-compare-hint-dark compare-dark compare-bottom-dark share-card; do
-            sips -Z 900 -s format jpeg -s formatOptions 70 "shots/$f.png" --out "/tmp/$f.jpg" >/dev/null
-            echo "=====BEGIN $f====="; base64 -i "/tmp/$f.jpg" | tr -d '\n'; echo; echo "=====END $f====="
-          done
       - name: Run required XCTest UI interactions on iPhone simulator
+        id: xctest
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && env.SIMULATOR_UDID != '' }}
         working-directory: ios
         run: |
           set -euo pipefail
@@ -156,39 +163,77 @@ jobs:
           grep -q 'TEST SUCCEEDED' ui-tests.log
           python3 - <<'PY'
           import re
+          import sys
           from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from qa_contract import UI_TESTS
           log = Path('ui-tests.log').read_text()
-          expected = {
-              'testOnboardingBackSkipAndNativeTimeSheet', 'testSavedEmptyLightAndSettingsAppearance',
-              'testTodaySearchKeyboardAndDetailSave', 'testRepeatedUndoRestoresBothSavedItems',
-              'testCompareKeepAndUndo', 'testColdOfflineRetryAndCachedBoard',
-              'testVietnameseLanguageAndLegalSettings', 'testLoadingAndAccessibilityTextSize',
-          }
+          expected = set(UI_TESTS)
           pattern = r"Test Case '-\[SkillRankUITests\.SkillRankUITests (test\w+)\]' (passed|failed|skipped)"
           results = re.findall(pattern, log)
           assert len(results) == len(expected) and set(results) == {(m, 'passed') for m in expected}, results
           print('Verified all 8 required XCTest methods passed without skips.')
           PY
-      - name: Export and validate simulator screenshots
+      - name: Export XCTest attachments
+        id: export
         if: always()
         working-directory: ios
         run: |
           set -euo pipefail
+          mkdir -p shots ui-shots qa
           test -d ui-tests.xcresult
-          mkdir -p ui-shots
           xcrun xcresulttool export attachments --path ui-tests.xcresult --output-path ui-shots
-          swift scripts/validate-screenshots.swift shots/*.png
-          python3 scripts/collect-ui-screenshots.py ui-shots shots
-          swift scripts/validate-screenshots.swift shots/ui-*.png
-          for img in shots/ui-*.png; do
-            f=$(basename "$img" .png)
-            sips -Z 640 -s format jpeg -s formatOptions 65 "$img" --out "/tmp/$f.jpg" >/dev/null
-            echo "=====BEGIN $f====="; base64 -i "/tmp/$f.jpg" | tr -d '\n'; echo; echo "=====END $f====="
-          done
+      - name: Collect all 20 XCTest captures
+        id: collect
+        if: always()
+        working-directory: ios
+        run: |
+          mkdir -p shots qa
+          set -o pipefail
+          python3 scripts/collect-ui-screenshots.py ui-shots shots 2>&1 | tee qa/collect.log
+      - name: Validate 7 live smoke screenshots
+        id: smoke
+        if: always()
+        working-directory: ios
+        run: |
+          mkdir -p qa
+          set -o pipefail
+          swift scripts/validate-screenshots.swift --smoke \
+            shots/welcome-dark.png shots/today-dark.png shots/skill-detail-dark.png \
+            shots/saved-compare-hint-dark.png shots/compare-dark.png \
+            shots/compare-bottom-dark.png shots/share-card.png 2>&1 | tee qa/smoke.log
+      - name: Validate all 20 UI screenshots
+        id: ui_images
+        if: always()
+        working-directory: ios
+        run: |
+          mkdir -p qa
+          set -o pipefail
+          python3 scripts/qa-report.py validate-ui 2>&1 | tee qa/ui-images.log
+      - name: Write QA diagnostics
+        id: report
+        if: always()
+        working-directory: ios
+        env:
+          QA_XCODE: ${{ steps.xcode.outcome }}
+          QA_UNIT: ${{ steps.unit.outcome }}
+          QA_LIVE: ${{ steps.live.outcome }}
+          QA_BUILD: ${{ steps.build.outcome }}
+          QA_CAPTURE: ${{ steps.capture.outcome }}
+          QA_XCTEST: ${{ steps.xctest.outcome }}
+          QA_EXPORT: ${{ steps.export.outcome }}
+          QA_COLLECT: ${{ steps.collect.outcome }}
+          QA_SMOKE: ${{ steps.smoke.outcome }}
+          QA_UI_IMAGES: ${{ steps.ui_images.outcome }}
+          QA_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          QA_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: python3 scripts/qa-report.py report
       - uses: actions/upload-artifact@v4
+        id: upload
         if: always()
         with:
           name: ios-build
+          if-no-files-found: error
           path: |
             ios/build.log
             ios/shots/
@@ -197,3 +242,32 @@ jobs:
             ios/ui-tests.log
             ios/ui-tests.xcresult/
             ios/ui-shots/
+            ios/qa/
+
+      - name: Report artifact upload
+        if: always()
+        run: |
+          echo "### Artifact upload: ${{ steps.upload.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Diagnostics and actual screenshots](${{ steps.upload.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+  qa-gate:
+    name: Required iOS QA
+    if: always()
+    needs: [measure, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize required jobs and fail closed
+        env:
+          MEASURE: ${{ needs.measure.result }}
+          BUILD: ${{ needs.build.result }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          {
+            echo "## iOS QA gate"
+            echo "HEAD: $HEAD"
+            echo "BASE: $BASE"
+            echo "Measure: $MEASURE"
+            echo "Build / test / image / artifact gates: $BUILD"
+            echo "A green automated gate is necessary, not sufficient: visual Figma review and owner approval remain required."
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$MEASURE" = success && test "$BUILD" = success
