@@ -114,3 +114,8 @@ Traceability is **not** proof of design fidelity. Fourteen-point tab alignment d
 5. Inspect actual screenshots versus Figma (including open findings and review gaps); record owner approval against the exact tested head/base. Do not equate a green automated job with approval to merge.
 
 No pipeline can guarantee zero defects. This one fails early on known contract mistakes and fails closed on missing evidence. Branch protection is not changed by this commit; the owner can require the existing **Required iOS QA** check and review before merge. No workflow publishes or merges.
+
+
+## Design audit and repair ledger
+
+See [Figma audit, 27 Dec 2026](FIGMA-AUDIT-2026-12-27.md). The original inspection remains immutable in the report, followed by a remediation ledger with the actual run #64 artifact. Active navigation frames now use the [canonical floating tab component](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=402-7015); the [scrolled Compare reference](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=404-7118) records the reachable chart and Keep controls. The dashboard keeps all unresolved findings OPEN until a new exact-SHA runtime and manual inspection verifies them.

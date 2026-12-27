@@ -1,0 +1,105 @@
+# SkillRank iOS — Figma QA audit, 2026-12-27 (Asia/Saigon)
+
+**Design QA: BLOCKED.** This is a read-only Figma design inspection, not an iOS simulator sign-off. Current draft PR [#8](https://github.com/vunguyenuk/skill-rank/pull/8), baseline head `b40b4280fffc22affb327349b8af9d49edf3ef5d`, base `6902b4ddc36d1af441d886c548b05c54e9d71037`. [Baseline run #64](https://github.com/vunguyenuk/skill-rank/actions/runs/52054938746) was still executing smoke screenshots after measure, unit tests, live decode and simulator build succeeded at inspection time. No claim about visual parity or screenshot/XCTest completion. Do not merge, publish or mark ready; wait for the baseline run to pass before introducing the architecture staged branch.
+
+## Scope and evidence
+
+- Figma file [Mobile / current screens](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-13781). Visually inspected Figma-rendered group screenshots for all **32 active mobile design frames** across [Today](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=355-6872) (12), [Detail](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=355-6873) (6), [Saved/Compare](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=355-6874) (7), [First launch](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=355-6875) (4), [Settings and notification](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=355-6876) (3), plus the isolated [notification sheet](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=292-5817). Two archived Compare frames excluded from active-spec counts.
+- Queried frame/layer coordinates and text font properties through Figma plugin API. Screen count is design frames, not test or screenshot count. Detail modal backgrounds are included in tab measurements even when the underlying tabs are hidden.
+- Also inspected [tab component variants](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-19173), [widget designs](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=353-9198) (6 Dark/Light variants), [24 Dec Store designs](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=331-7209) and [25 Dec Store designs](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=344-7791) (5 each). [Design system](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=106-251) and [UI component inventory](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-18388) checked by metadata; not an exhaustive visual inspection of every component variant. Store and widget are outside the baseline 27 iOS captures.
+- No Figma writes; no app source changes in this audit commit.
+
+## Confirmed design defects, with acceptance criteria
+
+| ID | Severity | Evidence | Required correction / regression |
+|---|---|---|---|
+| FIG-01 | P1 | 26/27 frames with tab overlays have mismatched Y for Today/Saved (+14.50 or −14.25pt); only [Today](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14574) both Y=881. [Saved](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15031) and [Compare](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=347-8992) visually show duplicate Today icon/label; [Settings legal](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=391-6892) also shows overlapping tab contents. | One source-of-truth tab component, same Y baseline/alignment and no duplicate content; validate both selections, including modal backdrop and Light. Do not overlay duplicated icon/label on visible native tab content. |
+| FIG-02 | P1 | [Keep A Undo](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15209), [Keep A](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15194), [Keep B Undo](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15243), [Keep B](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15228) all say 3 skills but render 4 rows. Undo banners say removed ui-ux-pro-max or web-design-guidelines yet those rows remain. | State count = rendered saved list, exactly removed skill absent, remaining skill/New version preserved, Undo restores original order and count. Distinct snapshots after both A/B and after Undo. |
+| FIG-03 | P1 | [Compare](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=347-8992) 440×956 parent, nav begins Y=827 vs Y=861 in normal screens; content height 1320, fixed tab overlays chart summary and blocks lower chart at first viewport. Figma metadata confirms [history line chart](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=372-7488) and [Keep actions](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=347-9094) lower in content; no separate current Compare scrolled screen in active inventory. Keep buttons height 42pt. | Use consistent safe area/tab placement; provide explicit scrolled/bottom view and ensure history/Keep buttons are reachable; design target ≥44pt. No fixed controls obscure chart or last row. |
+| FIG-04 | P1 | [Dark Today](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14574) uses different screen title/date presentation and data from [Light Today](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14716); settings icon Y=68 vs 84.5. Dates/data can differ in live UI but prevent controlled Dark/Light parity verification; other Today states retain older header. | Use same fixture/date, shared header/controls geometry; appearance should change tokens not information architecture. |
+| FIG-05 | P1 | [Not safety-checked detail](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15287) warning says skills.sh hasn't run its 3 security checks; safety panel shows four Pass and one Not checked yet. [Tip 2](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=292-5715) has no visible matching safety badge under pointer. | Clarify independent source checks and missing status; ensure safety warnings, provider results and tip anchor are consistent; do not imply a blanket safety guarantee. |
+| FIG-06 | P2 | Store sets [24 Dec](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=331-7209) and [25 Dec](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=344-7791) depict old tab design and Compare bars; 25 Dec uses column history while active Compare specifies line history and tick meters. | Regenerate release assets from accepted current design + actual simulator after QA; do not publish now. |
+| FIG-07 | P2 | [Tab component](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-19173) variants are aligned but designed as full-width flat bar, whereas active screens use floating glass pill and manually positioned overlays. | Unify component variants and active screen instance usage; no detached duplicate artwork. |
+
+## Missing acceptance evidence (not a demonstrated runtime defect)
+
+| ID | Missing Figma state / verification | Acceptance |
+|---|---|---|
+| FIG-08 | No active full-screen Light Saved, Compare, Settings/first-launch or loading/error/empty variants; only Today and Detail are explicit Light screens. Components contain Dark/Light variants. | Same fixture and states in Dark & Light, plus contrast over glass and dynamic content. |
+| FIG-09 | [Notification sheet](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=292-5817) shows 5 rows, 52pt each, time presets + Custom time; no dedicated custom time or permission-denied sheet in current active frames. | Presets, Custom time picker, cancel/Done, selected checkmark, permission denied/system Settings, VoiceOver, 12h/24h locale. |
+| FIG-10 | No dedicated Vietnamese screen, larger Dynamic Type, VoiceOver focus order, Reduce Transparency, keyboard/search-no-results screen or narrow-phone layout in active set. Settings language row exists. | Verify real runtime accessibility labels, focus, ≥44pt hit areas, Dynamic Type and long localized text, including time and number formats. Contrast testing requires measured effective composited colors; cannot certify WCAG from pictures. |
+| FIG-11 | Loading skeleton, not ready, offline cached, offline empty, missing source and notifications disabled have visual references, but real runtime data/error transitions still need deterministic assertions and screenshots; Figma is static. | All state gates need evidence at exact PR SHA, including retry success, last-known timestamp and no misleading values. |
+| FIG-12 | Six widget variants exist; small widget visibly ellipsizes long skill name. No widget error/empty variant in inspected group and no simulator widget result in current QA envelope. | Verify live widget appearance, long labels, cache freshness, unavailable board and placement, in separately scoped widget QA. |
+
+## Per-group inspection
+
+- Today: primary and scrolled ranking, Light, Hot Score explainer, skeleton, prior-day board, cached offline, cold offline (Try Again), missing source banner, two instructional tips and notifications-disabled banner were visually inspected. Tab overlap and header drift are the principal confirmed inconsistencies; search controls and score columns are visually present. Hot Score in board rows: all scored row samples in the inspected screens measured **Geist Medium 16pt**. Detail hero score and Compare hero score intentionally use larger sizes and are not row-level failure.
+- Detail: top, scroll, under-7-day, copied prompt, Light, unchecked-security. Fixed footer includes Copy Install Prompt and Save; charts specify historical score and no/limited history; need real app scroll, button copy/save behavior and safety state validation. The “not safety-checked” message needs the clarification in FIG-05.
+- Saved/Compare: base list, current Compare, both Keep/Undo pairs, empty. FIG-01, FIG-02 and FIG-03 block acceptance. Empty Saved provides guidance; search/filter/no-results and long skill names need real evidence.
+- First launch: Welcome, field selection, notification screen, time sheet. Sheet 292:5817 renders 440×472; header with Cancel/Done, five 52pt rows, 8:00 annotation/check, visible footer. No visible justify defect in the currently isolated sheet screenshot; verify real simulator layout, selected row alignment and custom time.
+- Settings and notification: lock screen example, settings top and lower legal/language scroll. English/system selector copy, appearance, notification fields, support, privacy and EULA present; no actual external link or permission behavior validated.
+- Widget/Store: six widget representations and both five-screen App Store sets reviewed visually; release discrepancies in FIG-06, no widget validation.
+
+## Layer inventory and measured tab geometry
+
+Signed delta = Saved Y − Today Y (same parent coordinate system). A nonzero delta is a structural error in overlay alignment. In modal-backed screens this may be hidden under the sheet. Rows containing board behind sheet contribute to score counts. Only numeric strings matching three decimals counted; not all numeric scores (e.g. 2 or 1.5).
+
+| Active frame | Tab ΔY | Matching score font samples |
+|---|---:|---|
+| [Today](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14574) | 0.00pt | 7 × 16 Geist Medium |
+| [Today · Scrolled](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=316-6885) | 14.50pt | 7 × 16 Geist Medium |
+| [Today · Light](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14716) | 14.50pt | 7 × 16 Geist Medium |
+| [Today · How the hot score works](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=284-4021) | 14.50pt | 7 × 16 Geist Medium |
+| [Today · Loading](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14734) | 14.50pt | — |
+| [Today · Not ready yet](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14752) | 14.50pt | 7 × 16 Geist Medium |
+| [Today · Offline, board saved](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14770) | 14.50pt | 7 × 16 Geist Medium |
+| [Today · Offline, nothing saved](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14789) | 14.50pt | — |
+| [Today · A source missing](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14826) | 14.50pt | 7 × 16 Geist Medium |
+| [Today · First visit tip 1 of 2](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=292-5669) | 14.50pt | 7 × 16 Geist Medium |
+| [Today · First visit tip 2 of 2](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=292-5715) | 14.50pt | 7 × 16 Geist Medium |
+| [Today · Notifications off](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=292-5761) | 14.50pt | 7 × 16 Geist Medium |
+| [Skill detail](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14592) | 14.50pt | 7 × 16 Geist Medium; 1 × 40 Geist SemiBold |
+| [Skill detail · scrolled](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14654) | 14.50pt | 7 × 16 Geist Medium; 1 × 40 Geist SemiBold |
+| [Skill detail · Under 7 days of data](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14845) | 14.50pt | 7 × 16 Geist Medium |
+| [Skill detail · Prompt copied](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14907) | 14.50pt | 7 × 16 Geist Medium |
+| [Skill detail · Light](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-14969) | 14.50pt | 7 × 16 Geist Medium |
+| [Skill detail · Not safety-checked](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15287) | 14.50pt | 7 × 16 Geist Medium |
+| [Saved](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15031) | -14.25pt | — |
+| [Saved · Compare](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=347-8992) | -14.25pt | 2 × 24 Geist SemiBold; 1 × 28 Geist SemiBold |
+| [Saved · Kept hig-review · Undo](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15209) | -14.25pt | — |
+| [Saved · Kept hig-review](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15194) | -14.25pt | — |
+| [Saved · Kept a11y-contrast-check · Undo](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15243) | -14.25pt | — |
+| [Saved · Kept a11y-contrast-check](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15228) | -14.25pt | — |
+| [Saved · Empty](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15089) | -14.25pt | — |
+| [First launch · Welcome](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15124) | — | — |
+| [First launch · Pick your field](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15141) | — | — |
+| [First launch · Notifications](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15159) | — | — |
+| [First launch · Notifications · Pick a time](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=292-5803) | — | — |
+| [Lock screen · 8:00 notification](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15171) | — | — |
+| [Settings](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=197-15262) | 14.50pt | — |
+| [Settings · Language & Legal (scrolled)](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=391-6892) | 14.50pt | — |
+
+## Release gate and traceability
+
+Automated pass requires exact PR head/base, measure, 33 unit tests plus live board/history decode, simulator build, 8 XCTest interactions with zero skips/failures, 20 XCTest captures and 7 live smoke screenshots, validation and artifact upload. Only after baseline gate passes may the staged architecture/traceability be integrated and CI rerun. Then inspect original 27 images against the design; no approval based on file existence, OCR or CI alone. Track FIG-01…FIG-12 as open requirements; design gaps must be resolved or explicitly dispositioned by the owner, with app vs design discrepancy documented. No release until owner accepts the exact evidence.
+
+---
+
+## Remediation ledger – 27 Dec 2026 (after original inspection)
+
+Original audit above is retained as historical evidence. Corrected designs are not an approval of the rebuilt app.
+
+- Baseline [run #64](https://github.com/vunguyenuk/skill-rank/actions/runs/52054938746), HEAD `b40b4280fffc22affb327349b8af9d49edf3ef5d`, BASE `6902b4ddc36d1af441d886c548b05c54e9d71037` completed **FAIL**. Measure, unit tests, live board/history decode, simulator build, 8/8 XCTest interactions (0 failures/skips), export, 20/20 UI screenshot collection/validation, and artifact upload succeeded; 6/7 live smoke succeeded. `compare-bottom-dark.png` failed Vision OCR on its 11pt title. 
+- [Actual simulator artifact #64](https://github.com/vunguyenuk/skill-rank/actions/runs/52054938746/artifacts/17954946847), digest `sha256:66e38134afcec2e5fb8f3e4f233ebe4b38e7f219aa15cd142a593565f50b0b2c`. Downloaded, digest verified, extracted and visually reviewed all 27 via contact sheets, Compare/notification at larger size. Actual bottom screenshot contains five live days Dec 23–27, visible title and two Keep buttons; original chart bars are visibly different from active Figma line chart. Scroll top content intrudes into status bar. Not a live data failure. A nonblank check is not design sign-off.
+- [Baseline repair](https://github.com/vunguyenuk/skill-rank/commit/75e38653639f6359e0fa98babb8f38a873f7cae9) changes chart title to 16pt and adds observed history count, strengthens smoke markers (title, history coverage, Keep). [Run #65](https://github.com/vunguyenuk/skill-rank/actions/runs/52057881733) in progress when staging; no skip/fail relaxation.
+- **FIG-01/07:** canonical [floating-tab variant set](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=402-7015) used by all 27 active screens; legacy overlays hidden, not removed. Dark selection and Light Today visually checked; app already uses native TabView rather than simulated overlays.
+- **FIG-02:** all four Keep-state Figma frames now render exactly three rows and the correct removed item is absent. Staged app freezes Compare selection before mutation and extends both Keep and Undo paths in the existing test (same eight tests and 20 UI shots).
+- **FIG-03:** tab Y=861, Keep height 44, [scrolled reference](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=404-7118) bottom Y=841. Chart header Geist Medium 16pt, corrected rendered design visually inspected. Staged app real line history, gaps for unavailable values keyed by skill identity, tick meters with real values, explicit no-comparable-history, dynamic wrapping and 44pt Keep. No invented scores; same strict smoke validation.
+- **FIG-04:** Light gear contrast and top alignment corrected; layout spacing and list fixture names/scores synchronized while preserving correct Light variant. A naïve Dark-to-Light clone was visibly low contrast and was reverted, not accepted. Header date now exactly Dec 25; some category metadata differs and further visual parity remains open.
+- **FIG-05:** unchecked safety detail and first-visit tip copy corrected to accurately describe missing checks; visible detail warning confirmed, pointer/badge coverage still open.
+- **FIG-06:** release asset sets not regenerated; never publish while QA is incomplete.
+- **FIG-08/09/10:** Light-state, custom time/permission-denied and accessibility/localized/search-empty design coverage not complete. Staged native time row aligns trailing annotation and independently aligned check, wraps for larger text, uses localized notification preview time. Actual run #64 shows preset and expanded custom picker, large text, Vietnamese and cached Light; locale time note varies by machine timezone. Need actual new SHA review; VoiceOver/Reduce Transparency and narrow-device verification remain open.
+- **FIG-11:** 20 baseline UI images validate; loading/offline/cache/retry test succeeded. Description contrast adjusted in Figma offline/Saved-empty; Retry switched to the existing Secondary LG 44pt component variant (verified height); actual new simulator review pending. Re-run exact staged SHA.
+- **FIG-12:** widget empty/error, freshness and long-label runtime validation remain separate release QA.
+- Staged architecture preflight completed locally (11 requirements, 33 unit + 1 live decode, 8 XCTest, 27 images; 13/13 architecture regression cases). macOS Swift/Xcode compilation and simulator verification not available in this environment, so staged Swift changes are unverified until real CI.
+- User Vũ explicitly authorized adding this Markdown audit to draft PR #8 and syncing Figma/app, conditional on baseline full pass before architecture rollout. No merge, publish, or mark ready. Keep findings OPEN until exact new runtime evidence and manual design review; don't infer approval from OCR or preflight.

@@ -172,8 +172,8 @@ struct NotificationPreview: View {
     private var timeText: String {
         let d = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
         let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.dateFormat = "h:mm a"
+        f.locale = L10n.locale
+        f.setLocalizedDateFormatFromTemplate("j:mm")
         return f.string(from: d)
     }
 
@@ -247,20 +247,36 @@ struct NotifyTimeSheet: View {
                             draft = m
                         } label: {
                             HStack(spacing: SR.Space.s12) {
-                                VStack(alignment: .leading, spacing: SR.Space.s4) {
-                                    Text(DailyNotification.label(m)).foregroundStyle(.primary)
-                                    if m == DailyNotification.boardOutPreset() {
-                                        Text(L10n.t("When the board comes out")).font(.footnote).foregroundStyle(.secondary)
+                                // Figma 292:5817: time leading, explanation trailing,
+                                // trailing checkmark aligned independently. Wrap for large text.
+                                ViewThatFits(in: .horizontal) {
+                                    HStack(spacing: SR.Space.s12) {
+                                        Text(DailyNotification.label(m)).foregroundStyle(.primary)
+                                            .fixedSize(horizontal: true, vertical: false)
+                                        Spacer(minLength: 8)
+                                        if m == DailyNotification.boardOutPreset() {
+                                            Text(L10n.t("When the board comes out"))
+                                                .font(.footnote).foregroundStyle(.secondary)
+                                                .fixedSize(horizontal: true, vertical: false)
+                                        }
                                     }
+                                    VStack(alignment: .leading, spacing: SR.Space.s4) {
+                                        Text(DailyNotification.label(m)).foregroundStyle(.primary)
+                                        if m == DailyNotification.boardOutPreset() {
+                                            Text(L10n.t("When the board comes out"))
+                                                .font(.footnote).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
-                                Spacer()
-                                if !choosingCustom && draft == m {
-                                    Image(systemName: "checkmark").foregroundStyle(Color.sr.accentEmberText)
-                                        .accessibilityHidden(true)
-                                }
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(Color.sr.accentEmberText)
+                                    .opacity(!choosingCustom && draft == m ? 1 : 0)
+                                    .accessibilityHidden(true)
                             }.frame(minHeight: 44).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                         .accessibilityIdentifier("notify-preset-\(m)")
                         .accessibilityAddTraits(!choosingCustom && draft == m ? .isSelected : [])
                     }
@@ -282,6 +298,7 @@ struct NotifyTimeSheet: View {
                         }.frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                     .accessibilityIdentifier("notify-custom")
                     .accessibilityAddTraits(choosingCustom ? .isSelected : [])
                     if choosingCustom {

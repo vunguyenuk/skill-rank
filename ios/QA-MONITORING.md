@@ -62,3 +62,6 @@ readiness and Undo timing require separate fixes, followed by the full gate.
 ## Architecture traceability
 
 See [Architecture & Traceability](architecture/ARCHITECTURE.md) and [machine-readable requirement map](architecture/traceability.json). Linux preflight must pass before the Mac build. The same-SHA artifact contains the requirement-level dashboard; manual Figma review remains separate.
+
+
+Run #64 (52054938746) failed a semantic live screenshot gate despite 8/8 XCTest and 20/20 UI captures. Preserve its artifact: [ios-build #64](https://github.com/vunguyenuk/skill-rank/actions/runs/52054938746/artifacts/17954946847). The actual bottom screenshot had five days of live history but its 11pt title was missed by Vision; the baseline repair 75e38653639f6359e0fa98babb8f38a873f7cae9 uses 16pt and requires both the actual observed history count and Keep marker. Re-run all gates at [run #65](https://github.com/vunguyenuk/skill-rank/actions/runs/52057881733); only integrate this architecture/design-sync changeset after an exact-SHA baseline succeeds. The [full audit ledger](architecture/FIGMA-AUDIT-2026-12-27.md) tracks design and release gaps separately.

@@ -135,10 +135,19 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["Compare the Two"], in: app)
         XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
         capture("compare-dark", app: app)
-        tap(app.buttons["Keep qa-alpha"], in: app)
-        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
-        tap(app.buttons["Undo"], in: app)
-        XCTAssertTrue(app.buttons["saved-row-qa/demo/beta"].waitForExistence(timeout: 5))
+        for (kept, removed) in [("alpha", "beta"), ("beta", "alpha")] {
+            if kept == "beta" {
+                tap(app.buttons["Compare the Two"], in: app)
+                XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
+            }
+            tap(app.buttons["Keep qa-\(kept)"], in: app)
+            XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["saved-row-qa/demo/\(kept)"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["saved-row-qa/demo/\(removed)"].waitForNonExistence(timeout: 5))
+            tap(app.buttons["Undo"], in: app)
+            XCTAssertTrue(app.buttons["saved-row-qa/demo/alpha"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["saved-row-qa/demo/beta"].waitForExistence(timeout: 5))
+        }
     }
 
     func testColdOfflineRetryAndCachedBoard() {

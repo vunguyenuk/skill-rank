@@ -112,6 +112,34 @@
       {
         "id": "395:12",
         "name": "Local tab bar alignment reference"
+      },
+      {
+        "id": "402:7015",
+        "name": "SkillRank · Floating Tab component set"
+      },
+      {
+        "id": "404:7118",
+        "name": "Saved · Compare · Scrolled"
+      },
+      {
+        "id": "197:15194",
+        "name": "Saved · Keep A"
+      },
+      {
+        "id": "197:15228",
+        "name": "Saved · Keep B"
+      },
+      {
+        "id": "292:5715",
+        "name": "Today · First visit safety tip"
+      },
+      {
+        "id": "331:7209",
+        "name": "App Store 24 Dec"
+      },
+      {
+        "id": "344:7791",
+        "name": "App Store 25 Dec"
       }
     ],
     "open_findings": [
@@ -120,12 +148,116 @@
         "requirement": "SR-09",
         "status": "OPEN",
         "nodes": [
-          "316:6885",
+          "402:7015",
           "197:14716",
           "197:15031",
           "347:8992"
         ],
-        "description": "Figma metadata shows Today scrolled and light overlays y=877 vs y=891.5 (14.5pt); Saved y=891.25 vs 877 (14.25pt); Compare y=857.25 vs 843 (14.25pt). Today main 197:14574 and local 395:12 align. Do not claim all states aligned until fixed and visually re-reviewed."
+        "description": "27 active screen overlays replaced by canonical aligned instances; legacy layers hidden. Representative design renders inspected; exact new app simulator parity still pending."
+      },
+      {
+        "id": "FIG-02",
+        "requirement": "SR-04",
+        "status": "OPEN",
+        "nodes": [
+          "197:15209",
+          "197:15194",
+          "197:15243",
+          "197:15228"
+        ],
+        "description": "All four Keep states now show exactly three rows; matching removed row absent; both Undo paths added to existing XCTest; new CI evidence pending."
+      },
+      {
+        "id": "FIG-03",
+        "requirement": "SR-05",
+        "status": "OPEN",
+        "nodes": [
+          "347:8992",
+          "404:7118"
+        ],
+        "description": "Canonical tab position Y=861, Keep >=44pt and scrolled frame bottom Y=841. Heading 16pt. App tick meters and actual history line chart staged; new smoke and visual review required."
+      },
+      {
+        "id": "FIG-04",
+        "requirement": "SR-03",
+        "status": "OPEN",
+        "nodes": [
+          "197:14574",
+          "197:14716"
+        ],
+        "description": "Light retained valid Light tokens and board fixture names/score values synchronized with Dark; gear contrast, y and content spacing corrected. Header/metadata and full visual parity pending."
+      },
+      {
+        "id": "FIG-05",
+        "requirement": "SR-11",
+        "status": "OPEN",
+        "nodes": [
+          "197:15287",
+          "292:5715"
+        ],
+        "description": "Cautious safety copy corrected to current app wording; tip badge anchor and visual safety evidence still open."
+      },
+      {
+        "id": "FIG-07",
+        "requirement": "SR-09",
+        "status": "OPEN",
+        "nodes": [
+          "402:7015"
+        ],
+        "description": "Canonical floating tab variant set replaces active manual overlays; additional Light Saved variant and review pending."
+      },
+      {
+        "id": "FIG-08",
+        "requirement": "SR-03",
+        "status": "OPEN",
+        "nodes": [
+          "197:14716",
+          "197:15089",
+          "197:15262"
+        ],
+        "description": "Dedicated matching Light state designs and parity review are not complete."
+      },
+      {
+        "id": "FIG-09",
+        "requirement": "SR-01",
+        "status": "OPEN",
+        "nodes": [
+          "292:5817",
+          "197:15159"
+        ],
+        "description": "Native time sheet layout staged; dedicated custom-wheel/permission-denied design and device result still needed."
+      },
+      {
+        "id": "FIG-10",
+        "requirement": "SR-08",
+        "status": "OPEN",
+        "nodes": [
+          "197:15159",
+          "197:15089",
+          "391:6892"
+        ],
+        "description": "Accessibility, search-empty and locale design coverage remains incomplete; real device VoiceOver not exercised."
+      },
+      {
+        "id": "FIG-11",
+        "requirement": "SR-06",
+        "status": "OPEN",
+        "nodes": [
+          "197:14734",
+          "197:14770",
+          "197:14789"
+        ],
+        "description": "Baseline #64 fixture tests and images passed; exact staged SHA still pending, visual review and complete runtime error transition coverage required."
+      }
+    ],
+    "release_findings_outside_pr": [
+      {
+        "id": "FIG-06",
+        "description": "Store screenshot sets stale; regenerate only from accepted simulator/design, never publish in this QA."
+      },
+      {
+        "id": "FIG-12",
+        "description": "Widget long labels, missing-board/error and live widget remain separate release QA."
       }
     ]
   },
@@ -415,7 +547,8 @@
         "197:15031",
         "347:8992",
         "197:15209",
-        "197:15243"
+        "197:15243",
+        "404:7118"
       ],
       "sources": [
         {
@@ -589,7 +722,8 @@
         "316:6885",
         "197:14716",
         "197:15031",
-        "347:8992"
+        "347:8992",
+        "402:7015"
       ],
       "sources": [
         {
@@ -666,7 +800,8 @@
       "figma": [
         "197:15287",
         "197:14592",
-        "197:15031"
+        "197:15031",
+        "292:5715"
       ],
       "sources": [
         {

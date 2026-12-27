@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "Saved · Compare" bản 3 (Figma trang 01, node 347:8992, 25/12): hai skill đã lưu cho lời khuyên giống nhau.
-/// Ba thẻ nổi: điểm hôm nay với thanh tỉ lệ, đối đầu từng chỉ số với thanh tỏa từ giữa, cột điểm theo ngày từ history.json,
+/// Ba thẻ nổi: điểm hôm nay với thanh tỉ lệ, tick meter từng chỉ số, hai đường lịch sử từ history.json,
 /// và hai nút Keep. Mọi số lấy đúng từ bảng; thiếu số ở một bên thì ẩn hàng đó, không đoán.
 struct CompareView: View {
     let first: SavedSkill
@@ -11,6 +11,7 @@ struct CompareView: View {
 
     @Environment(BoardStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Ngày đổi công thức điểm: biểu đồ chỉ dùng các ngày từ đây.
     private let scoreFormulaSince = "2026-12-23"
@@ -85,8 +86,8 @@ struct CompareView: View {
                 Text(item.name)
                     .srFont(.labelMD)
                     .foregroundStyle(Color.sr.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if !isA { dot }
             }
             Text(metaLine(item, board: board))
@@ -165,6 +166,7 @@ struct CompareView: View {
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
                     .accessibilityAddTraits(.isHeader)
+                seriesLegend
                 ForEach(rows) { row in rowView(row) }
             }
             .padding(SR.Space.s16)
@@ -172,66 +174,78 @@ struct CompareView: View {
         }
     }
 
+    private var seriesLegend: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: SR.Space.s16) {
+                legend(first.name, Color.sr.accentEmber)
+                legend(second.name, Color.sr.chartSeries1)
+            }
+            VStack(alignment: .leading, spacing: SR.Space.s6) {
+                legend(first.name, Color.sr.accentEmber)
+                legend(second.name, Color.sr.chartSeries1)
+            }
+        }
+    }
+
+    /// FIG-03: the same scale is used for both series within each metric. Tick meters
+    /// depict non-negative magnitude only; the actual signed value is always displayed.
     private func rowView(_ row: Row) -> some View {
-        let aWins = row.scored && row.a >= row.b
-        let bWins = row.scored && row.b >= row.a
-        let top = max(max(row.a, row.b), 0)
-        let fa = top > 0 ? max(row.a, 0) / top : 0
-        let fb = top > 0 ? max(row.b, 0) / top : 0
-        return VStack(spacing: SR.Space.s6) {
-            HStack(alignment: .firstTextBaseline, spacing: SR.Space.s8) {
-                Text(row.textA)
-                    .srFont(.labelMD)
-                    .foregroundStyle(aWins ? Color.sr.textPrimary : Color.sr.textSecondary)
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text(row.label)
-                    .srFont(.captionRegular)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                Text(row.textB)
-                    .srFont(.labelMD)
-                    .foregroundStyle(bWins ? Color.sr.textPrimary : Color.sr.textSecondary)
-                    .monospacedDigit()
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            // Hai thanh 4pt tỏa ra từ trục giữa (khe 2pt): trái dài sang trái, phải dài sang phải,
-            // theo tỉ lệ với số lớn hơn của hàng. Bên thắng màu chữ chính, bên kia xám; hàng độ dài xám cả hai.
-            HStack(spacing: SR.Space.s2) {
-                halfBar(fraction: fa, color: aWins ? Color.sr.textPrimary : Color.sr.textTertiary, growsLeft: true)
-                halfBar(fraction: fb, color: bWins ? Color.sr.textPrimary : Color.sr.textTertiary, growsLeft: false)
-            }
-            .frame(height: 4)
-            .accessibilityHidden(true)
+        let largest = max(max(row.a, row.b), 0)
+        let fa = largest > 0 ? max(row.a, 0) / largest : 0
+        let fb = largest > 0 ? max(row.b, 0) / largest : 0
+        return VStack(alignment: .leading, spacing: SR.Space.s6) {
+            Text(row.label)
+                .srFont(.captionRegular)
+                .foregroundStyle(Color.sr.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            metricLine(fraction: fa, value: row.textA, color: Color.sr.accentEmber)
+            metricLine(fraction: fb, value: row.textB, color: Color.sr.chartSeries1)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.label): \(first.name) \(row.textA), \(second.name) \(row.textB)")
     }
 
-    /// Nửa thanh: bo 2 ở đầu ngoài, vuông ở phía trục giữa.
-    private func halfBar(fraction: Double, color: Color, growsLeft: Bool) -> some View {
-        let outer: CGFloat = 2
-        let shape = UnevenRoundedRectangle(topLeadingRadius: growsLeft ? outer : 0,
-                                           bottomLeadingRadius: growsLeft ? outer : 0,
-                                           bottomTrailingRadius: growsLeft ? 0 : outer,
-                                           topTrailingRadius: growsLeft ? 0 : outer,
-                                           style: .continuous)
-        return GeometryReader { g in
-            ZStack(alignment: growsLeft ? .trailing : .leading) {
-                shape.fill(Color.sr.borderSubtle)
-                shape.fill(color).frame(width: g.size.width * fraction)
+    private func metricLine(fraction: Double, value: String, color: Color) -> some View {
+        let meter = GeometryReader { g in
+            let count = 40
+            let gap = min(CGFloat(4), max(0, g.size.width / CGFloat(count * 3)))
+            let width = max(0, (g.size.width - CGFloat(count - 1) * gap) / CGFloat(count))
+            HStack(spacing: gap) {
+                ForEach(0..<count, id: \.self) { i in
+                    Rectangle()
+                        .fill(i < Int((fraction * Double(count)).rounded()) ? color : Color.sr.borderSubtle)
+                        .frame(width: width, height: 16)
+                }
             }
         }
+        .frame(height: 16)
+        .accessibilityHidden(true)
+        return Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: SR.Space.s4) {
+                    Text(value).srFont(.labelMD).monospacedDigit()
+                    meter
+                }
+            } else {
+                HStack(spacing: SR.Space.s12) {
+                    meter
+                    Text(value)
+                        .srFont(.captionRegular)
+                        .monospacedDigit()
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+        }
+        .foregroundStyle(Color.sr.textPrimary)
     }
 
     // MARK: - Điểm theo ngày
 
     private struct Point: Identifiable {
-        let name: String
+        let key: String
         let day: Date
         let score: Double
-        var id: String { "\(name)-\(day.timeIntervalSince1970)" }
+        var id: String { "\(key)-\(day.timeIntervalSince1970)" }
     }
 
     private var points: [Point] {
@@ -243,7 +257,7 @@ struct CompareView: View {
         var out: [Point] = []
         for item in [first, second] {
             for (day, p) in (h.skills[item.key] ?? [:]) where day >= scoreFormulaSince {
-                if let d = parse.date(from: day) { out.append(Point(name: item.name, day: d, score: p.score)) }
+                if let d = parse.date(from: day) { out.append(Point(key: item.key, day: d, score: p.score)) }
             }
         }
         return out.sorted { $0.day < $1.day }
@@ -255,15 +269,21 @@ struct CompareView: View {
         let b: Double?
     }
 
-    /// Bảy ngày gần nhất có điểm (từ ngày đổi công thức), mỗi ngày một cặp cột.
+    /// Bảy ngày gần nhất có điểm (từ ngày đổi công thức), hai chuỗi theo cùng ngày.
     private var days: [Day] {
         let pts = points
+        guard let firstDay = pts.first?.day, let lastDay = pts.last?.day else { return [] }
         let byDay = Dictionary(grouping: pts, by: \.day)
-        return byDay.keys.sorted().suffix(7).map { d in
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        // An absent calendar day creates a gap, rather than connecting unrelated samples.
+        let start = max(firstDay, calendar.date(byAdding: .day, value: -6, to: lastDay) ?? firstDay)
+        return (0..<7).compactMap { offset in
+            guard let d = calendar.date(byAdding: .day, value: offset, to: start), d <= lastDay else { return nil }
             let list = byDay[d] ?? []
             return Day(id: d,
-                       a: list.first { $0.name == first.name }?.score,
-                       b: list.first { $0.name == second.name }?.score)
+                       a: list.first { $0.key == first.key }?.score,
+                       b: list.first { $0.key == second.key }?.score)
         }
     }
 
@@ -275,70 +295,99 @@ struct CompareView: View {
         return f
     }
 
-    @ViewBuilder
+    /// Real history only: a missing day breaks its corresponding line. The no-history
+    /// state is explicit and does not fabricate points; the smoke validator still needs
+    /// a separately verified live history result.
     private var chartCard: some View {
         let days = self.days
-        if !days.isEmpty {
-            let values = days.flatMap { [$0.a, $0.b] }.compactMap { $0 }
-            let lo = values.min() ?? 0
-            let hi = values.max() ?? 0
-            VStack(alignment: .leading, spacing: SR.Space.s16) {
-                Text(L10n.t("HOT SCORE PER DAY"))
-                    .srFont(.monoLabel)
+        let values = days.flatMap { [$0.a, $0.b] }.compactMap { $0 }
+        let lo = values.min() ?? 0
+        let hi = values.max() ?? 0
+        return VStack(alignment: .leading, spacing: SR.Space.s16) {
+            Text(L10n.choose("Hot score per day", "Điểm nóng theo ngày"))
+                .srFont(.titleMD)
+                .foregroundStyle(Color.sr.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let latest = days.last {
+                let observedDays = days.filter { $0.a != nil || $0.b != nil }.count
+                Text(L10n.choose(observedDays == 1 ? "1 day of history" : "\(observedDays) days of history",
+                                 "\(observedDays) ngày có lịch sử"))
+                    .srFont(.bodyMD)
                     .foregroundStyle(Color.sr.textSecondary)
-                    .accessibilityAddTraits(.isHeader)
-                HStack(alignment: .bottom, spacing: days.count > 3 ? SR.Space.s8 : 24) {
-                    ForEach(days) { day in
-                        VStack(spacing: SR.Space.s8) {
-                            HStack(alignment: .bottom, spacing: SR.Space.s6) {
-                                column(day.a, lo: lo, hi: hi, color: Color.sr.accentEmber, label: Color.sr.accentEmberText)
-                                column(day.b, lo: lo, hi: hi, color: Color.sr.textTertiary, label: Color.sr.textSecondary)
-                            }
-                            Text(Self.dayLabel.string(from: day.id))
-                                .srFont(.captionRegular)
-                                .foregroundStyle(Color.sr.textTertiary)
-                                .lineLimit(1)
-                                .fixedSize()
-                        }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(dayAccessibility(day))
+                Text(Self.dayLabel.string(from: latest.id))
+                    .srFont(.captionRegular)
+                    .foregroundStyle(Color.sr.textSecondary)
+                if let value = latest.a {
+                    Text(ScoreText.number(value, places: 3))
+                        .srFont(.headingH3)
+                        .foregroundStyle(Color.sr.accentEmberText)
+                        .monospacedDigit()
+                        .accessibilityLabel("\(first.name): \(ScoreText.number(value, places: 3))")
+                }
+                GeometryReader { geometry in
+                    ZStack {
+                        seriesPath(days.map { $0.a },
+                                   size: geometry.size, lo: lo, hi: hi, color: Color.sr.accentEmber)
+                        seriesPath(days.map { $0.b },
+                                   size: geometry.size, lo: lo, hi: hi, color: Color.sr.chartSeries1)
                     }
                 }
-                .frame(maxWidth: .infinity)
-                HStack(spacing: SR.Space.s16) {
-                    legend(first.name, Color.sr.accentEmber)
-                    legend(second.name, Color.sr.textTertiary)
+                .frame(height: 120)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(days.map(dayAccessibility).joined(separator: "; "))
+                HStack {
+                    Text(Self.dayLabel.string(from: days[0].id))
+                    Spacer()
+                    if days.count > 1 { Text(Self.dayLabel.string(from: latest.id)) }
                 }
+                .srFont(.captionRegular)
+                .foregroundStyle(Color.sr.textSecondary)
+                seriesLegend
+                ForEach(days.suffix(1)) { day in
+                    Text(dayAccessibility(day))
+                        .srFont(.bodySM)
+                        .foregroundStyle(Color.sr.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text(L10n.choose("No comparable history available yet.", "Chưa có lịch sử để so sánh."))
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(SR.Space.s16)
-            .srOverlayCard()
         }
+        .padding(SR.Space.s16)
+        .srOverlayCard()
+        .accessibilityIdentifier("compare-history-card")
     }
 
-    /// Cột cao nhất 151pt như bản Figma. Đáy cột không phải số 0: điểm hai skill gần nhau nên
-    /// chiều cao tính từ (thấp nhất − khoảng chênh), cột thấp nhất cao khoảng một nửa cột cao nhất.
-    /// Số in trên đầu cột là điểm thật.
-    private func column(_ value: Double?, lo: Double, hi: Double, color: Color, label: Color) -> some View {
-        let maxH: CGFloat = 151
-        let base = hi > lo ? lo - (hi - lo) : lo - 1
-        let h: CGFloat = value.map { v in maxH * CGFloat((v - base) / max(hi - base, 0.0001)) } ?? 0
-        return VStack(spacing: SR.Space.s6) {
-            if let value {
-                Text(ScoreText.number(value, places: 3))
-                    .srFont(.captionRegular)
-                    .foregroundStyle(label)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                UnevenRoundedRectangle(topLeadingRadius: SR.Radius.sm, bottomLeadingRadius: 0,
-                                       bottomTrailingRadius: 0, topTrailingRadius: SR.Radius.sm,
-                                       style: .continuous)
-                    .fill(color)
-                    .frame(height: max(h, 4))
+    private func seriesPath(_ values: [Double?], size: CGSize, lo: Double, hi: Double, color: Color) -> some View {
+        let inset: CGFloat = 5
+        let width = max(0, size.width - 2 * inset)
+        let height = max(0, size.height - 2 * inset)
+        let denominator = max(hi - lo, 0.0001)
+        let points: [CGPoint?] = values.enumerated().map { i, value in
+            guard let value else { return nil }
+            let x = values.count > 1 ? inset + width * CGFloat(i) / CGFloat(values.count - 1) : size.width / 2
+            let y = hi > lo ? inset + height * CGFloat(1 - (value - lo) / denominator) : size.height / 2
+            return CGPoint(x: x, y: y)
+        }
+        return ZStack {
+            Path { path in
+                var previousExists = false
+                for point in points {
+                    guard let point else { previousExists = false; continue }
+                    if previousExists { path.addLine(to: point) } else { path.move(to: point) }
+                    previousExists = true
+                }
+            }
+            .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            ForEach(Array(points.enumerated()), id: \.offset) { _, point in
+                if let point {
+                    Circle().fill(color).frame(width: 7, height: 7).position(point)
+                }
             }
         }
-        .frame(maxWidth: 44)
     }
 
     private func dayAccessibility(_ day: Day) -> String {
@@ -354,17 +403,25 @@ struct CompareView: View {
             Text(name)
                 .srFont(.captionRegular)
                 .foregroundStyle(Color.sr.textSecondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     // MARK: - Giữ một skill
 
     private var keepButtons: some View {
-        HStack(spacing: SR.Space.s12) {
-            keepButton(first, drop: second)
-            keepButton(second, drop: first)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: SR.Space.s12) {
+                    keepButton(first, drop: second)
+                    keepButton(second, drop: first)
+                }
+            } else {
+                HStack(spacing: SR.Space.s12) {
+                    keepButton(first, drop: second)
+                    keepButton(second, drop: first)
+                }
+            }
         }
     }
 
@@ -377,10 +434,11 @@ struct CompareView: View {
             Text(L10n.choose("Keep \(item.name)", "Giữ \(item.name)"))
                 .srFont(.bodySMMedium)
                 .foregroundStyle(Color.sr.textPrimary)
-                .lineLimit(1)
-                .truncationMode(.middle)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, SR.Space.s12)
-                .frame(maxWidth: .infinity, minHeight: SR.Size.controlLg)
+                .padding(.vertical, SR.Space.s8)
+                .frame(maxWidth: .infinity, minHeight: max(44, SR.Size.controlLg))
                 .background(Color.sr.actionSecondaryBg, in: Capsule())
                 .overlay(Capsule().strokeBorder(Color.sr.borderDefault, lineWidth: 1))
                 .contentShape(Capsule())
