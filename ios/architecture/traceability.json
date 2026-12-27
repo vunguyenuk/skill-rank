@@ -165,7 +165,7 @@
           "197:15031",
           "347:8992"
         ],
-        "description": "Run #67 reviewed: native floating tab selections and alignment are correct; selected label and glyph are monochrome instead of Figma ember. Follow-up selected tint at UIKit bridge and SwiftUI, targeted warm-pixel gate."
+        "description": "Run #68 exact artifact confirms four selected native tab ember failures; global UIAppearance and SwiftUI tint alone did not work. Follow-up uses original-color native glyphs and instance-scoped UITabBarItem selected foregrounds, preserving native glass and existing warm-pixel gates. Pending exact new CI and visual review."
       },
       {
         "id": "FIG-02",
@@ -218,7 +218,7 @@
           "402:7015",
           "410:454"
         ],
-        "description": "Run #67 stable Dark tab backgrounds and native geometry visually correct; selected label/glyph still monochrome, follow-up tint work under FIG-01."
+        "description": "Run #67 stable Dark native geometry; run #68 four tab captures still monochrome, confirmed visually. Follow-up under FIG-01; no visual sign-off."
       },
       {
         "id": "FIG-08",
@@ -281,7 +281,7 @@
           "197:15262",
           "402:7015"
         ],
-        "description": "Run #67 Settings Dark and matched Today Dark verified stable dark native background. Selected tint still tracked FIG-01."
+        "description": "Run #67 stable dark background; run #68 Settings Dark and matched Today Dark selected ember gate failed, confirmed visually. Selected tint follow-up tracked FIG-01."
       },
       {
         "id": "FIG-15",
