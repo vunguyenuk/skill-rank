@@ -58,3 +58,7 @@ SkillRankUITests.swift:123 (two removals not coalesced; first undo likely expire
 during slow UI automation). Its raw manifest lacks the two Undo screenshots.
 These findings are not fixed by adding monitoring. The smoke launch/capture
 readiness and Undo timing require separate fixes, followed by the full gate.
+
+## Architecture traceability
+
+See [Architecture & Traceability](architecture/ARCHITECTURE.md) and [machine-readable requirement map](architecture/traceability.json). Linux preflight must pass before the Mac build. The same-SHA artifact contains the requirement-level dashboard; manual Figma review remains separate.
