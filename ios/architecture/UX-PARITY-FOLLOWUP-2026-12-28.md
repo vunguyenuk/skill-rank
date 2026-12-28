@@ -33,3 +33,19 @@ Proposed new editable frames under Mobile / Today and Saved/Compare:
 - Add accessibility Today and time/picker variants, cache warning light, and native selected-tab appearance variant (selected ember glyph, contrast-safe native label). Use existing tokens, maintain native interaction instead of a fake overlay. Keep original design versions.
 
 Still open: true Figma frame creation/verification, selected text color controlled by iOS 26 native glass (public tint was already tried in parent), actual screenshot review of new HEAD, real device VoiceOver/iCloud/notification behavior, live widget and release assets outside this draft. No claim of pixel-perfect alignment or production readiness.
+
+## Run #73 — actual 43-image review (2026-12-28)
+
+[Run #73](https://github.com/vunguyenuk/skill-rank/actions/runs/52262955223) was found through the exact head `3fff1c835648c085af1c7e0f0d52543c4620f7ce`, event pull_request. Four jobs and 12 QA stages success; traceability identity and inventory match. [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52262955223/artifacts/18040401028), 27,539,945 bytes; downloaded ZIP SHA-256 `1861b90bd58b4901e71c42b152186c48d6349f5a5ab118193b71a8572bb195b5` matched GitHub, integrity OK, 43 original PNG files. All 43 visually inspected. Reviewed against prior actual Figma frame renders (existing references) and expected interaction states. No current Figma edit or new-feature exact-reference approval: FigCraft initially connected to the correct Skill Hot document but lost connection at save_version_history, before any write.
+
+| Capture group | Count | Actual observations |
+|---|---:|---|
+| Onboarding/time | 7 | Welcome pixel strip and safe area, Back labels, single-line default notification title, suggested time subtitle, full-height accessibility sheet and expanded native wheel. Dark preset outline absent; custom picker region visually disconnected; follow-up fixes below. |
+| Today/states | 11 | Dark/light/VI, large type source glyph and GitHub label inline, seven compact divided skeleton rows, offline illustration, warning cached banner before chips and Retry, keyboard/results/empty, unchecked safety tip anchor. |
+| Detail/share | 6 | Safety leading colored dot and explicit right status, checked dark pixel strip, unchecked glow only, Light contrast, persistent Copy/Save, scrolled no fabricated history with prompts and disclaimer. Share card renders; live Detail header Share not yet visible in that capture while fixture captures show it. |
+| Saved/Compare | 12 | Native selected ember icons in both themes, correct pair counts, real six-day live history and each pair uses shared tick scale, fixture no fabricated history, both Keep directions and Undo restored, multi-undo banner, accessible empty state. |
+| Settings | 3 | Light fields and toggles; Dark scrolled legal, Vietnamese legal labels readable. |
+| New feature states | 4 | Today Top 10 affordance and expanded ranks 11/12 with Show Top 10; Saved system menu with Compare with… and Remove; manual picker source separate from eligible target, self excluded. These four have no dedicated verified Figma frames yet. |
+
+Visual correction from Run #73: restore the Figma 292:5817 continuous rounded 1pt preset-group outline, 52pt standard rows and dividers, including wheel inside same group when expanded. Keep native NavigationStack toolbar, presentation detents, wheel DatePicker, >44pt touch targets, draft/cancel/done logic, subtitle based on real timezone. This changes only the presentation content; all 43 existing required captures/gates retained; new exact-head CI and visual check required. No claim of pixel-perfect parity: iOS native selected tab text stays system monochrome, native sheet controls differ, live data varies, and new Figma frame creation is blocked until Vũ reconnects FigCraft.
+

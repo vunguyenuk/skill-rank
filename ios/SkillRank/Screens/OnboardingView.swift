@@ -276,10 +276,17 @@ struct NotifyTimeSheet: View {
         })
     }
 
+    private var presetDivider: some View {
+        Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+            .padding(.horizontal, SR.Space.s16)
+            .accessibilityHidden(true)
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: SR.Space.s12) {
+                  VStack(spacing: 0) {
                     ForEach(options, id: \.self) { m in
                         Button {
                             choosingCustom = false
@@ -312,14 +319,16 @@ struct NotifyTimeSheet: View {
                                     .foregroundStyle(Color.sr.accentEmberText)
                                     .opacity(!choosingCustom && draft == m ? 1 : 0)
                                     .accessibilityHidden(true)
-                            }.frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                            .frame(minHeight: 44)
+                            .padding(.horizontal, SR.Space.s16)
+                            .padding(.vertical, SR.Space.s4)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                        .listRowBackground(Color.sr.bgSubtle)
-                        .listRowSeparatorTint(Color.sr.borderSubtle)
                         .accessibilityIdentifier("notify-preset-\(m)")
                         .accessibilityAddTraits(!choosingCustom && draft == m ? .isSelected : [])
+                        presetDivider
                     }
                     Button {
                         choosingCustom = true
@@ -349,26 +358,42 @@ struct NotifyTimeSheet: View {
                                 Image(systemName: "chevron.down").foregroundStyle(.secondary)
                                     .accessibilityHidden(true)
                             }
-                        }.frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .frame(minHeight: 44)
+                        .padding(.horizontal, SR.Space.s16)
+                        .padding(.vertical, SR.Space.s4)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                    .listRowBackground(Color.sr.bgSubtle)
-                    .listRowSeparatorTint(Color.sr.borderSubtle)
                     .accessibilityIdentifier("notify-custom")
                     .accessibilityAddTraits(choosingCustom ? .isSelected : [])
                     if choosingCustom {
+                        presetDivider
                         DatePicker(L10n.t("Custom alert time"), selection: customDate, in: earliest...latest, displayedComponents: .hourAndMinute)
                             .datePickerStyle(.wheel)
                             .labelsHidden()
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, SR.Space.s8)
                             .accessibilityIdentifier("notify-wheel")
                     }
-                } footer: {
-                    Text(L10n.t("You can change this later in Settings.")).srFont(.bodySM)
+                  }
+                  // One true rounded outline around the selectable rows and native wheel.
+                  // Keep the platform sheet/toolbar/detents; don't fake the system chrome.
+                  .background(Color.sr.bgRaised, in: RoundedRectangle(cornerRadius: SR.Radius.xl))
+                  .overlay {
+                      RoundedRectangle(cornerRadius: SR.Radius.xl)
+                          .strokeBorder(Color.sr.borderDefault, lineWidth: 1)
+                          .allowsHitTesting(false)
+                          .accessibilityHidden(true)
+                  }
+                  Text(L10n.t("You can change this later in Settings."))
+                      .srFont(.bodySM)
+                      .foregroundStyle(Color.sr.textTertiary)
                 }
+                .padding(.horizontal, SR.Space.s20)
+                .padding(.top, SR.Space.s12)
+                .padding(.bottom, SR.Space.s20)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
             .background(Color.sr.bgRaised)
             .navigationTitle(L10n.t("Notify me at"))
             .navigationBarTitleDisplayMode(.inline)
