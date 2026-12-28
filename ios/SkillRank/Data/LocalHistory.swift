@@ -11,8 +11,8 @@ final class ScoreHistory {
     private let url: URL
     static let window = 30
 
-    init() {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    init(directory: URL? = nil) {
+        let dir = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         url = dir.appendingPathComponent("score-history.json")
         if let data = try? Data(contentsOf: url),
@@ -24,7 +24,7 @@ final class ScoreHistory {
     func record(_ board: Board) {
         days[board.date] = Dictionary(board.skills.map { ($0.key, $0.score) }, uniquingKeysWith: { a, _ in a })
         // Giữ 30 ngày gần nhất tính tới ngày của bảng.
-        let keep = Set(Self.dates(endingAt: board.date))
+        let keep = Set(Self.dates(endingAt: days.keys.max() ?? board.date))
         days = days.filter { keep.contains($0.key) }
         if let data = try? JSONEncoder().encode(days) { try? data.write(to: url, options: .atomic) }
     }
@@ -56,6 +56,9 @@ struct SavedSkill: Codable, Equatable, Identifiable {
     var publisher: String?
     var summary: String?
     let savedAt: Date
+    /// Operation clock (distinct from display order); absent in legacy records.
+    var lastSavedAt: Date? = nil
+    var operation: Date { lastSavedAt ?? savedAt }
     /// Ngành của skill theo bảng (Design, Engineering…). Bản lưu cũ chưa có thì điền khi bảng tải xong.
     var fields: [String]?
 
@@ -113,6 +116,8 @@ final class SavedSkills {
     struct CloudEntry: Codable, Equatable {
         let key: String
         let savedAt: Date
+        var lastSavedAt: Date? = nil
+        var operation: Date { lastSavedAt ?? savedAt }
     }
 
     /// Gộp với bản trên iCloud: hợp hai danh sách, trừ skill đã bỏ lưu sau lần lưu.
@@ -132,31 +137,30 @@ final class SavedSkills {
         if changedCloud { pushToCloud() }
     }
 
-    static func entry(_ s: SavedSkill) -> CloudEntry { CloudEntry(key: s.key, savedAt: s.savedAt) }
+    static func entry(_ s: SavedSkill) -> CloudEntry { CloudEntry(key: s.key, savedAt: s.savedAt, lastSavedAt: s.lastSavedAt) }
 
     static func merge(local: [SavedSkill], localRemoved: [String: Date], cloud: [CloudEntry], cloudRemoved: [String: Date],
                       now: Date = Date()) -> (items: [SavedSkill], removed: [String: Date]) {
         let cutoff = now.addingTimeInterval(-90 * 24 * 3600)
         var removed = localRemoved.merging(cloudRemoved) { max($0, $1) }.filter { $0.value > cutoff }
-        var byKey: [String: SavedSkill] = [:]
-        for item in local { byKey[item.key] = item }
-        for e in cloud {
-            if let existing = byKey[e.key] {
-                // Cùng skill ở hai máy: giữ lúc lưu sớm hơn (thứ tự gốc), chữ theo bản trong máy.
-                if e.savedAt < existing.savedAt {
-                    byKey[e.key] = SavedSkill(key: e.key, name: existing.name, publisher: existing.publisher,
-                                              summary: existing.summary, savedAt: e.savedAt, fields: existing.fields)
-                }
-            } else {
-                // Skill lưu ở máy khác: tạm hiện tên theo khóa, bảng tải xong sẽ điền tên và mô tả thật.
-                let name = e.key.split(separator: "/").last.map(String.init) ?? e.key
-                byKey[e.key] = SavedSkill(key: e.key, name: name, publisher: nil, summary: nil, savedAt: e.savedAt, fields: nil)
-            }
+        let localByKey = Dictionary(local.map { ($0.key, $0) }, uniquingKeysWith: { a, b in
+            a.operation >= b.operation ? a : b
+        })
+        let entries = local.map(Self.entry) + cloud
+        let valid = entries.filter { entry in
+            removed[entry.key].map { $0 < entry.operation } ?? true
         }
-        let items = byKey.values
-            .filter { item in (removed[item.key].map { $0 < item.savedAt }) ?? true }
-            .sorted { $0.savedAt > $1.savedAt }
-        // Skill đang được lưu lại thì không cần dấu bỏ lưu nữa.
+        let items = Dictionary(grouping: valid, by: \.key).compactMap { key, versions -> SavedSkill? in
+            guard let order = versions.map(\.savedAt).min(), let operation = versions.map(\.operation).max() else { return nil }
+            let metadata = localByKey[key]
+            let fallback = key.split(separator: "/").last.map(String.init) ?? key
+            return SavedSkill(key: key, name: metadata?.name ?? fallback, publisher: metadata?.publisher,
+                              summary: metadata?.summary, savedAt: order,
+                              lastSavedAt: operation == order ? nil : operation, fields: metadata?.fields)
+        }.sorted { a, b in
+            a.savedAt == b.savedAt ? a.key < b.key : a.savedAt > b.savedAt
+        }
+        // A genuine re-save carries its latest operation even after dropping the tombstone.
         for item in items { removed[item.key] = nil }
         return (items, removed)
     }
@@ -198,7 +202,7 @@ final class SavedSkills {
         guard !contains(item.key) else { return }
         // Bấm Undo: lưu lại với giờ mới để máy khác không coi là đã bỏ.
         let back = SavedSkill(key: item.key, name: item.name, publisher: item.publisher,
-                              summary: item.summary, savedAt: Date(), fields: item.fields)
+                              summary: item.summary, savedAt: item.savedAt, lastSavedAt: Date(), fields: item.fields)
         items.insert(back, at: min(index, items.count))
         removed[item.key] = nil
         persist()

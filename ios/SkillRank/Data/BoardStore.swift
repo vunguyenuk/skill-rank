@@ -27,7 +27,7 @@ final class BoardStore {
     private(set) var savedAt: Date?
 
     /// Điểm theo ngày của các bảng máy này đã tải. Chỉ dùng khi chưa có history.json của bộ gom.
-    let history = ScoreHistory()
+    let history: ScoreHistory
     /// Tệp lịch sử của bộ gom, giữ bản gần nhất trong máy.
     private(set) var published: BoardHistory?
 
@@ -38,6 +38,7 @@ final class BoardStore {
     /// Dấu phiên bản máy chủ gửi kèm mỗi tệp, để lần sau chỉ hỏi "có bản mới chưa".
     private var meta = FetchMeta()
     private var historyTask: Task<Void, Never>?
+    private var historyGeneration = UUID()
     private var refreshing = false
 
     struct FetchMeta: Codable {
@@ -46,6 +47,15 @@ final class BoardStore {
         var boardCheckedAt: Date?
         var historyETag: String?
         var historyLastModified: String?
+    }
+
+    /// All screenshot arguments are inert in Release, including live-data smoke tests.
+    static func captureFlag(_ flag: String, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        #if DEBUG
+        return arguments.contains(flag)
+        #else
+        return false
+        #endif
     }
 
     #if DEBUG
@@ -64,14 +74,24 @@ final class BoardStore {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")
         f.dateFormat = "yyyy-MM-dd"
+        var skills = fixture.skills
+        if ProcessInfo.processInfo.environment["SKILLRANK_UI_EXPANDED"] == "yes" {
+            let extra = (4...12).map { rank in
+                """
+                {"key":"qa/demo/extra-\(rank)","name":"qa-extra-\(rank)","rank":\(rank),"score":0.5,"fields":["Design"],"safety":"unchecked"}
+                """
+            }.joined(separator: ",")
+            if let more = try? JSONDecoder().decode([BoardSkill].self, from: Data("[\(extra)]".utf8)) { skills += more }
+        }
         return Board(date: f.string(from: Date()), generatedAt: ISO8601DateFormatter().string(from: Date()),
-                     firstDay: false, comparedTo: nil, skills: fixture.skills, missing: [], safety: nil)
+                     firstDay: false, comparedTo: nil, skills: skills, missing: [], safety: nil)
     }
     #endif
 
-    init(session: URLSession = .shared) {
+    init(session: URLSession = .shared, cacheDirectory: URL? = nil, historyDirectory: URL? = nil) {
         self.session = session
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        history = ScoreHistory(directory: historyDirectory)
+        let caches = cacheDirectory ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         self.cacheURL = caches.appendingPathComponent("latest-board.json")
         self.historyCacheURL = caches.appendingPathComponent("history.json")
         self.metaURL = caches.appendingPathComponent("fetch-meta.json")
@@ -165,7 +185,7 @@ final class BoardStore {
             }
             let (data, response) = try await session.data(for: request)
             #if DEBUG
-            Self.logRequest("latest", response, data.count)
+            Self.logRequest("latest", response, data.count, directory: cacheURL.deletingLastPathComponent())
             #endif
             let http = response as? HTTPURLResponse
             if http?.statusCode == 304, board != nil {
@@ -174,15 +194,26 @@ final class BoardStore {
             } else {
                 guard http?.statusCode == 200 else { throw URLError(.badServerResponse) }
                 let fresh = try JSONDecoder().decode(Board.self, from: data)
-                let changedDay = fresh.date != board?.date
+                guard BoardRevision.accepts(day: fresh.date, generatedAt: fresh.generatedAt, over: board?.revision) else {
+                    throw URLError(.cannotParseResponse)
+                }
+                let changedRevision = fresh.revision != board?.revision
+                if changedRevision {
+                    historyTask?.cancel()
+                    historyTask = nil
+                    historyGeneration = UUID()
+                    // Same-day revisions can change today’s ranks/scores. Revalidate history.
+                    published = nil
+                    meta.historyETag = nil
+                    meta.historyLastModified = nil
+                }
                 board = fresh
                 history.record(fresh)
                 try? data.write(to: cacheURL, options: .atomic)
                 meta.boardETag = http?.value(forHTTPHeaderField: "ETag")
                 meta.boardLastModified = http?.value(forHTTPHeaderField: "Last-Modified")
                 meta.boardCheckedAt = Date()
-                // Bảng ngày mới thì lịch sử cũ hết dùng; tải lại khi có người mở trang chi tiết.
-                if changedDay { historyTask = nil }
+
             }
             savedAt = meta.boardCheckedAt
             saveMeta()
@@ -200,8 +231,18 @@ final class BoardStore {
 
     /// Lịch sử của đúng ngày bảng đang hiện; khác ngày thì không dùng.
     var historyForBoard: BoardHistory? {
-        guard let board, let published, published.date == board.date else { return nil }
+        guard let board, let published, Self.historyMatches(published, board: board) else { return nil }
         return published
+    }
+
+    /// The existing history feed has no generatedAt: require actual current-day points
+    /// to match the board revision. Missing points remain gaps, never fabricated.
+    static func historyMatches(_ history: BoardHistory, board: Board) -> Bool {
+        guard history.date == board.date else { return false }
+        return board.skills.allSatisfy { skill in
+            guard let point = history.skills[skill.key]?[board.date] else { return true }
+            return point.rank == skill.rank && point.score == skill.score
+        }
     }
 
     /// Trang chi tiết gọi khi cần biểu đồ. Đã có lịch sử của ngày bảng đang hiện thì không tải nữa.
@@ -211,12 +252,14 @@ final class BoardStore {
         #endif
         guard board != nil, historyForBoard == nil else { return }
         if let historyTask { return await historyTask.value }
-        let task = Task { await fetchHistory() }
+        let generation = historyGeneration
+        let task = Task { await fetchHistory(generation: generation) }
         historyTask = task
         await task.value
     }
 
-    private func fetchHistory() async {
+    private func fetchHistory(generation: UUID) async {
+        defer { if historyGeneration == generation { historyTask = nil } }
         do {
             var request = URLRequest(url: Self.historyURL)
             request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -227,15 +270,13 @@ final class BoardStore {
             }
             let (data, response) = try await session.data(for: request)
             #if DEBUG
-            Self.logRequest("history", response, data.count)
+            Self.logRequest("history", response, data.count, directory: cacheURL.deletingLastPathComponent())
             #endif
+            guard !Task.isCancelled, historyGeneration == generation else { return }
             let http = response as? HTTPURLResponse
-            guard http?.statusCode == 200 else {
-                if historyForBoard == nil { historyTask = nil }
-                return
-            }
+            guard http?.statusCode == 200 else { return }
             let fresh = try JSONDecoder().decode(BoardHistory.self, from: data)
-            guard fresh.date == board?.date else { historyTask = nil; return }
+            guard let board, Self.historyMatches(fresh, board: board) else { return }
             published = fresh
             try? data.write(to: historyCacheURL, options: .atomic)
             meta.historyETag = http?.value(forHTTPHeaderField: "ETag")
@@ -243,16 +284,16 @@ final class BoardStore {
             saveMeta()
         } catch {
             // Chưa có tệp hoặc mất mạng: biểu đồ dùng bảng đã tải trong máy. Lần mở sau thử lại.
-            historyTask = nil
+            // The generation-scoped defer releases only its own request.
         }
     }
 
     #if DEBUG
     /// Chỉ bản dựng thử: ghi mỗi lần app hỏi máy chủ, để máy Mac của GitHub đếm số lần tải mỗi lần mở app.
-    static func logRequest(_ name: String, _ response: URLResponse?, _ bytes: Int) {
+    static func logRequest(_ name: String, _ response: URLResponse?, _ bytes: Int, directory: URL) {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         let line = "\(name) \(code) \(bytes)B\n"
-        let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("request-log.txt")
+        let url = directory.appendingPathComponent("request-log.txt")
         if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
         else { try? Data(line.utf8).write(to: url) }
     }

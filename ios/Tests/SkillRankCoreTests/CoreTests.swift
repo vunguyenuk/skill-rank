@@ -393,3 +393,124 @@ final class ScorePlotWindowTests: XCTestCase {
         XCTAssertTrue(ScorePlotWindow([]).values.isEmpty)
     }
 }
+
+// Apple Skills quality-hardening regression suite. Every case exercises the production policy.
+@MainActor
+final class HardeningRegressionTests: XCTestCase {
+    private func board(_ day: String = "2026-12-26", _ time: String = "00:10:00Z", score: Double = 2) throws -> Board {
+        try JSONDecoder().decode(Board.self, from: Data("""
+        {"date":"\(day)","generatedAt":"\(day)T\(time)","skills":[{"key":"a#skill","name":"skill","rank":1,"score":\(score),"isNew":true}]}
+        """.utf8))
+    }
+
+    func testResaveWinsAgainstOldCloudEntryAndTombstone() {
+        let old = Date(timeIntervalSince1970: 100)
+        let deletion = old.addingTimeInterval(10)
+        let newer = old.addingTimeInterval(20)
+        let item = SavedSkill(key: "a#skill", name: "Skill", publisher: nil, summary: nil, savedAt: newer, fields: nil)
+        let result = SavedSkills.merge(local: [item], localRemoved: [:],
+                                       cloud: [.init(key: item.key, savedAt: old)], cloudRemoved: [item.key: deletion], now: newer)
+        XCTAssertEqual(result.items.count, 1)
+        XCTAssertEqual(result.items.first?.operation, newer)
+    }
+
+    func testUndoKeepsOriginalOrderAndWinsAgainstInterveningDelete() {
+        let old = Date(timeIntervalSince1970: 100)
+        let deletion = old.addingTimeInterval(10)
+        let undo = old.addingTimeInterval(20)
+        let item = SavedSkill(key: "a#skill", name: "Skill", publisher: nil, summary: nil,
+                              savedAt: old, lastSavedAt: undo, fields: nil)
+        let merged = SavedSkills.merge(local: [], localRemoved: [item.key: deletion],
+                                       cloud: [SavedSkills.entry(item)], cloudRemoved: [:], now: undo)
+        XCTAssertEqual(merged.items.first?.savedAt, old)
+        XCTAssertEqual(merged.items.first?.operation, undo)
+        let deleted = SavedSkills.merge(local: [item], localRemoved: [item.key: undo.addingTimeInterval(1)],
+                                        cloud: [], cloudRemoved: [:], now: undo.addingTimeInterval(2))
+        XCTAssertTrue(deleted.items.isEmpty)
+    }
+
+    func testMergedClockSurvivesLegacyCloudRoundTrip() throws {
+        let old = Date(timeIntervalSince1970: 100)
+        let new = old.addingTimeInterval(20)
+        let item = SavedSkill(key: "a#skill", name: "Skill", publisher: nil, summary: nil, savedAt: new, fields: nil)
+        let merged = SavedSkills.merge(local: [item], localRemoved: [:], cloud: [.init(key: item.key, savedAt: old)], cloudRemoved: [:], now: new)
+        let entry = try XCTUnwrap(merged.items.first.map(SavedSkills.entry))
+        let decoded = try JSONDecoder().decode(SavedSkills.CloudEntry.self, from: JSONEncoder().encode(entry))
+        XCTAssertEqual(decoded.operation, new)
+        let legacy = try JSONDecoder().decode(SavedSkills.CloudEntry.self, from: Data(#"{"key":"legacy","savedAt":123}"#.utf8))
+        XCTAssertEqual(legacy.operation, legacy.savedAt)
+    }
+
+    func testVersionGateRejectsRollbackAndInvalidIncoming() throws {
+        let current = try board("2026-12-26", "00:10:00.500Z")
+        XCTAssertFalse(BoardRevision.accepts(day: "2026-12-25", generatedAt: "2026-12-25T23:59:00Z", over: current.revision))
+        XCTAssertFalse(BoardRevision.accepts(day: current.date, generatedAt: "2026-12-26T00:10:00Z", over: current.revision))
+        XCTAssertTrue(BoardRevision.accepts(day: current.date, generatedAt: "2026-12-26T00:10:00.500Z", over: current.revision))
+        XCTAssertTrue(BoardRevision.accepts(day: current.date, generatedAt: "2026-12-26T00:10:01Z", over: current.revision))
+        XCTAssertTrue(BoardRevision.accepts(day: "2026-12-27", generatedAt: "2026-12-27T00:01:00Z", over: current.revision))
+        XCTAssertFalse(BoardRevision.accepts(day: "2026-02-30", generatedAt: current.generatedAt, over: nil))
+        XCTAssertFalse(BoardRevision.accepts(day: current.date, generatedAt: "", over: nil))
+    }
+
+    func testHistoryRejectsMismatchedSameDayPointsButKeepsGaps() throws {
+        let current = try board()
+        let wrong = BoardHistory(date: current.date, days: [current.date], skills: ["a#skill": [current.date: .init(rank: 1, score: 1)]])
+        let right = BoardHistory(date: current.date, days: [current.date], skills: ["a#skill": [current.date: .init(rank: 1, score: 2)]])
+        let gaps = BoardHistory(date: current.date, days: [current.date], skills: [:])
+        XCTAssertFalse(BoardStore.historyMatches(wrong, board: current))
+        XCTAssertTrue(BoardStore.historyMatches(right, board: current))
+        XCTAssertTrue(BoardStore.historyMatches(gaps, board: current))
+        XCTAssertFalse(BoardStore.historyMatches(right, board: try board("2026-12-27")))
+    }
+
+    func testHistoryWindowDoesNotDiscardNewerDaysOnOldInput() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let h = ScoreHistory(directory: dir)
+        h.record(try board("2026-12-27"))
+        h.record(try board("2026-12-26"))
+        XCTAssertNotNil(h.days["2026-12-27"])
+        XCTAssertNotNil(h.days["2026-12-26"])
+    }
+
+    func testDailyPlanUsesSameDayRevisionAndRejectsOlderPlan() throws {
+        let first = try board("2026-12-26", "00:01:00Z", score: 1)
+        let newer = try board("2026-12-26", "00:02:00Z", score: 2)
+        let p1 = try XCTUnwrap(DailyNotification.nextPlan(for: first, previous: nil))
+        let p2 = try XCTUnwrap(DailyNotification.nextPlan(for: newer, previous: p1))
+        XCTAssertNotEqual(p1.message, p2.message)
+        XCTAssertEqual(DailyNotification.nextPlan(for: first, previous: p2), p2)
+        let legacy = try JSONDecoder().decode(DailyNotification.Plan.self, from: Data(#"{"boardDate":"2026-12-26"}"#.utf8))
+        XCTAssertEqual(DailyNotification.nextPlan(for: newer, previous: legacy), p2)
+    }
+
+    func testSafetyOutboxRetriesAfterFailureAndDoesNotDuplicateAfterDelivery() throws {
+        let key = "a#skill"
+        let warning = try JSONDecoder().decode(Board.self, from: Data(#"{"date":"2026-12-26","skills":[],"safetyNotices":[{"key":"a#skill","name":"Skill","skillsShId":"a/skill","observedAt":"2026-12-26","audit":{"state":"audited","results":[{"provider":"Snyk","status":"warn"}]}}]}"#.utf8))
+        var state = SavedWatch.DeliveryState()
+        state.observe(board: warning, savedKeys: [key], enabled: true)
+        let pending = try XCTUnwrap(state.pending[key])
+        // Simulate add throwing: no acknowledgement, persist then re-launch.
+        state = try JSONDecoder().decode(SavedWatch.DeliveryState.self, from: JSONEncoder().encode(state))
+        state.observe(board: warning, savedKeys: [key], enabled: true)
+        XCTAssertEqual(state.pending[key], pending)
+        state.delivered(pending)
+        state.observe(board: warning, savedKeys: [key], enabled: true)
+        XCTAssertTrue(state.pending.isEmpty)
+        var unsent = SavedWatch.DeliveryState()
+        unsent.observe(board: warning, savedKeys: [key], enabled: true)
+        unsent.observe(board: warning, savedKeys: [], enabled: true)
+        XCTAssertTrue(unsent.pending.isEmpty)
+        unsent.observe(board: warning, savedKeys: [key], enabled: false)
+        XCTAssertTrue(unsent.pending.isEmpty)
+    }
+
+    func testCaptureFlagsAreInertInRelease() {
+        #if DEBUG
+        XCTAssertTrue(BoardStore.captureFlag("-ci-saved-compare", arguments: ["-ci-saved-compare"]))
+        #else
+        XCTAssertFalse(BoardStore.captureFlag("-ci-saved-compare", arguments: ["-ci-saved-compare"]))
+        #endif
+        XCTAssertFalse(BoardStore.captureFlag("-ci-saved-compare", arguments: []))
+    }
+}

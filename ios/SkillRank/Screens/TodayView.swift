@@ -30,14 +30,14 @@ struct TodayView: View {
 
     /// Bản dựng thử trên máy Mac của GitHub không hiện gợi ý, để ảnh chụp giữ đúng màn.
     private var isCIRun: Bool {
-        let a = ProcessInfo.processInfo.arguments
-        return a.contains("-ci-open-first-skill") || a.contains("-ci-skip-onboarding")
+        return BoardStore.captureFlag("-ci-open-first-skill") || BoardStore.captureFlag("-ci-skip-onboarding")
     }
 
     enum Filter: Hashable { case forYou, all, field(SkillField) }
 
     /// App hiện 10 skill đầu của All hoặc của lĩnh vực đã chọn (src/board.ts).
     private let visibleCount = 10
+    @State private var showsAllRows = false
 
     private var selectedFields: Set<String> {
         Set(selectedFieldsRaw.split(separator: ",").map(String.init).filter { !$0.isEmpty })
@@ -107,6 +107,7 @@ struct TodayView: View {
         // Keep illustrated empty states vertically centered in the available content area.
         // At accessibility sizes, retain natural expansion/scrolling rather than enforcing a large minimum.
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+        .onChange(of: filter) { _, _ in showsAllRows = false }
         .scrollDismissesKeyboard(.interactively)
         .coordinateSpace(name: Self.scrollSpace)
         .background(Color.sr.bgCanvas)
@@ -130,7 +131,7 @@ struct TodayView: View {
         .onChange(of: store.board?.date) { _, _ in openPendingSkill() }
         // Chỉ cho bản dựng thử trên máy Mac của GitHub: mở sẵn skill đầu để chụp màn chi tiết.
         .onChange(of: store.board?.date, initial: true) { _, _ in
-            if ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill"), openSkill == nil {
+            if BoardStore.captureFlag("-ci-open-first-skill"), openSkill == nil {
                 openSkill = store.board?.skills.first
             }
         }
@@ -210,7 +211,8 @@ struct TodayView: View {
     @ViewBuilder
     private var content: some View {
         if let board = store.board {
-            let visibleRows = rows(from: board)
+            let matches = rows(from: board)
+            let visibleRows = trimmedQuery.isEmpty && !showsAllRows ? Array(matches.prefix(visibleCount)) : matches
             if visibleRows.isEmpty {
                 if !trimmedQuery.isEmpty {
                     Text(L10n.t("No skills on today’s board match."))
@@ -252,6 +254,12 @@ struct TodayView: View {
                 .padding(.horizontal, SR.Space.s16)
                 .padding(.vertical, SR.Space.s4)
                 .srCard()
+                if trimmedQuery.isEmpty && matches.count > visibleCount {
+                    SRButton(title: showsAllRows ? L10n.choose("Show Top 10", "Hiện Top 10") : L10n.choose("Show all \(matches.count) skills", "Hiện tất cả \(matches.count) skill"), style: .secondary) {
+                        showsAllRows.toggle()
+                    }
+                    .accessibilityIdentifier("today-show-more")
+                }
             }
         } else if store.phase == .loading {
             VStack(spacing: 0) {
@@ -339,7 +347,7 @@ struct TodayView: View {
             byChip = skills.filter { $0.fields.contains(f.rawValue) }
         }
         let q = trimmedQuery
-        guard !q.isEmpty else { return Array(byChip.prefix(visibleCount)) }
+        guard !q.isEmpty else { return byChip }
         return byChip.filter { $0.name.localizedCaseInsensitiveContains(q) || ($0.description ?? "").localizedCaseInsensitiveContains(q) }
     }
 

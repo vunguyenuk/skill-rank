@@ -55,8 +55,8 @@ struct RootView: View {
     @Environment(BoardStore.self) private var store
     @Environment(SavedSkills.self) private var saved
     @State private var selection: AppTab =
-        (ProcessInfo.processInfo.arguments.contains("-ci-saved-compare") ||
-         ProcessInfo.processInfo.arguments.contains("-ci-saved-hint")) ? .saved : .today
+        (BoardStore.captureFlag("-ci-saved-compare") ||
+         BoardStore.captureFlag("-ci-saved-hint")) ? .saved : .today
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("appearance") private var tabAppearance = "dark"
 
@@ -68,14 +68,14 @@ struct RootView: View {
 
     /// Bản dựng thử trên máy Mac của GitHub mở thẳng vào app để chụp màn Today và chi tiết.
     private var skipsOnboarding: Bool {
-        ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill")
-            || ProcessInfo.processInfo.arguments.contains("-ci-skip-onboarding")
-            || ProcessInfo.processInfo.arguments.contains("-ci-saved-compare")
-            || ProcessInfo.processInfo.arguments.contains("-ci-saved-hint")
+        BoardStore.captureFlag("-ci-open-first-skill")
+            || BoardStore.captureFlag("-ci-skip-onboarding")
+            || BoardStore.captureFlag("-ci-saved-compare")
+            || BoardStore.captureFlag("-ci-saved-hint")
     }
 
     var body: some View {
-        if ProcessInfo.processInfo.arguments.contains("-ci-share-card") {
+        if BoardStore.captureFlag("-ci-share-card") {
             // Chỉ cho máy kiểm: hiện ảnh chia sẻ của skill đầu bảng để chụp lại.
             ZStack {
                 Color.black.ignoresSafeArea()
@@ -137,10 +137,21 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await store.refresh() } }
+            if phase == .active {
+                Task {
+                    await store.refresh()
+                    #if DEBUG
+                    if BoardStore.uiTestMode != nil { return }
+                    #endif
+                    if let board = store.board {
+                        await DailyNotification.prepare(for: board)
+                        await SavedWatch.run(board: board, savedKeys: saved.keys)
+                    }
+                }
+            }
         }
         // Có bảng mới: đặt thông báo hằng ngày theo bảng này và xin lượt chạy nền tiếp theo.
-        .onChange(of: store.board?.date, initial: true) { _, _ in
+        .onChange(of: store.board?.revision, initial: true) { _, _ in
             #if DEBUG
             if BoardStore.uiTestMode != nil { return }
             #endif

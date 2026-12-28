@@ -4,6 +4,7 @@ import SwiftUI
 struct SRBadge: View {
     enum Tone { case neutral, success, warning, danger }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let label: String
     var tone: Tone = .neutral
     var showsDot = true
@@ -17,7 +18,8 @@ struct SRBadge: View {
             Text(label)
                 .srFont(.captionMedium)
                 .foregroundStyle(colors.text)
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
         }
         .padding(.horizontal, SR.Space.s8)
         .frame(minHeight: 22)

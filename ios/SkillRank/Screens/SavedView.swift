@@ -14,6 +14,7 @@ struct SavedView: View {
     @State private var viewportHeight: CGFloat = 0
     @State private var field: SkillField?
     @State private var comparing = false
+    @State private var compareSource: SavedSkill?
     @State private var selectedPair: (SavedSkill, SavedSkill, shared: [String])?
 
     /// Hai skill đã lưu có nhiều từ chung nhất (Data/Overlap.swift); không có cặp nào thì không hiện gợi ý.
@@ -89,6 +90,11 @@ struct SavedView: View {
                                              safetyNotice: notice, missingFromBoard: onBoard == nil)
                                 }
                                 Menu {
+                                    if saved.items.count > 1 {
+                                        Button { selectedPair = nil; compareSource = item } label: {
+                                            Label(L10n.choose("Compare with…", "So sánh với…"), systemImage: "arrow.left.arrow.right")
+                                        }
+                                    }
                                     Button(role: .destructive) { remove(item) } label: {
                                         Label(L10n.t("Remove from Saved"), systemImage: "trash")
                                     }
@@ -134,9 +140,32 @@ struct SavedView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.sr.bgCanvas)
-        .onChange(of: store.board?.date, initial: true) { _, _ in
+        .onChange(of: store.board?.revision, initial: true) { _, _ in
             if let board = store.board { saved.refresh(from: board) }
             seedForCI()
+        }
+        .sheet(item: $compareSource, onDismiss: {
+            if selectedPair != nil && !comparing { comparing = true }
+        }) { source in
+            NavigationStack {
+                List(saved.items.filter { $0.key != source.key }) { other in
+                    Button {
+                        let shared = Overlap.words(source).intersection(Overlap.words(other)).sorted()
+                        selectedPair = (source, other, shared: shared)
+                        compareSource = nil
+                    } label: {
+                        Text(other.name).foregroundStyle(Color.sr.textPrimary)
+                    }
+                    .accessibilityIdentifier("compare-with-\(other.key)")
+                }
+                .navigationTitle(L10n.choose("Compare with", "So sánh với"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L10n.t("Cancel")) { compareSource = nil }
+                    }
+                }
+            }
         }
         .sheet(item: $openSkill) { skill in
             if let board = store.board {
@@ -152,9 +181,8 @@ struct SavedView: View {
     /// Chỉ bản dựng thử trên máy Mac của GitHub: lưu sẵn hai skill trên bảng có nhiều từ chung nhất,
     /// để chụp được gợi ý "Compare the Two" và màn Compare với số thật của bảng hôm nay.
     private func seedForCI() {
-        let args = ProcessInfo.processInfo.arguments
-        let opensCompare = args.contains("-ci-saved-compare")
-        guard (opensCompare || args.contains("-ci-saved-hint")), !comparing,
+        let opensCompare = BoardStore.captureFlag("-ci-saved-compare")
+        guard (opensCompare || BoardStore.captureFlag("-ci-saved-hint")), !comparing,
               let board = store.board else { return }
         if saved.items.isEmpty {
             let asSaved = board.skills.map { SavedSkill(key: $0.key, name: $0.name, publisher: $0.publisher,

@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import OSLog
 
 /// Thông báo hằng ngày có nội dung (US-04, 24/12): khi bảng mới có skill vào top 10 mà hôm trước chưa có,
 /// đến giờ người dùng chọn thì gửi một thông báo nêu skill đó. Không có skill mới vào top 10 thì không gửi.
@@ -128,7 +129,26 @@ enum DailyNotification {
     }
 
     /// Kế hoạch cho bảng mới nhất đã đọc: có nội dung, hoặc không gửi (message nil).
-    struct Plan: Codable { let boardDate: String; let message: Message? }
+    struct Plan: Codable, Equatable {
+        let boardDate: String
+        let generatedAt: String?
+        let message: Message?
+    }
+
+    static func nextPlan(for board: Board, previous: Plan?) -> Plan? {
+        guard let revision = board.revision else { return previous }
+        if let previous {
+            if previous.boardDate > board.date { return previous }
+            if let old = BoardRevision(day: previous.boardDate, generatedAt: previous.generatedAt ?? ""), revision < old {
+                return previous
+            }
+        }
+        return Plan(boardDate: board.date, generatedAt: board.generatedAt, message: message(for: board))
+    }
+
+    private static let logger = Logger(subsystem: "com.vunguyenuk.skillrank", category: "DailyNotification")
+    @MainActor private static var schedulingTask: Task<Void, Never>?
+    @MainActor private static var schedulingID = UUID()
 
     static var plan: Plan? {
         guard let data = UserDefaults.standard.data(forKey: planKey) else { return nil }
@@ -136,11 +156,12 @@ enum DailyNotification {
     }
 
     /// Gọi mỗi khi có bảng mới (mở app, chạy nền): lưu nội dung rồi đặt lại thông báo.
+    @MainActor
     static func prepare(for board: Board, now: Date = Date()) async {
-        // Bảng cũ trong máy (đọc lúc mở app) không đè kế hoạch của bảng mới hơn đã tải khi chạy nền.
-        if let old = plan, old.boardDate > board.date { await schedule(now: now); return }
-        let p = Plan(boardDate: board.date, message: message(for: board))
-        if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data, forKey: planKey) }
+        if let p = nextPlan(for: board, previous: plan), p != plan {
+            do { UserDefaults.standard.set(try JSONEncoder().encode(p), forKey: planKey) }
+            catch { logger.error("Could not persist daily plan: \(error.localizedDescription, privacy: .private)") }
+        }
         await schedule(now: now)
     }
 
@@ -154,7 +175,24 @@ enum DailyNotification {
     }
 
     /// Đặt lại theo giờ đang chọn, chỉ khi đã có quyền. Bỏ thông báo lặp lại cũ ("board is ready").
+    @MainActor
     static func schedule(now: Date = Date()) async {
+        // Notification center operations are async; serialize them so an old request
+        // cannot complete after a newer permission/time/board change.
+        let predecessor = schedulingTask
+        let id = UUID()
+        schedulingID = id
+        let task = Task { @MainActor in
+            await predecessor?.value
+            await scheduleLatest(now: now)
+        }
+        schedulingTask = task
+        await task.value
+        if schedulingID == id { schedulingTask = nil }
+    }
+
+    @MainActor
+    private static func scheduleLatest(now: Date) async {
         let center = UNUserNotificationCenter.current()
         let status = await center.notificationSettings().authorizationStatus
         var allowed = status == .authorized || status == .provisional
@@ -162,9 +200,11 @@ enum DailyNotification {
         allowed = allowed || status == .ephemeral
         #endif
         guard allowed else { return }
-        center.removePendingNotificationRequests(withIdentifiers: [identifier])
         guard let p = plan, let msg = p.message,
-              let at = fireDate(for: p.boardDate, minute: clamped(minutes, on: now), now: now) else { return }
+              let at = fireDate(for: p.boardDate, minute: clamped(minutes, on: now), now: now) else {
+            center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            return
+        }
         let content = UNMutableNotificationContent()
         content.title = msg.title
         content.body = msg.body
@@ -174,6 +214,14 @@ enum DailyNotification {
         cal.timeZone = .current
         let when = cal.dateComponents([.year, .month, .day, .hour, .minute], from: at)
         let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
-        try? await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        do {
+            // Same identifier replaces the pending request; no remove/add gap on success.
+            try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+        } catch {
+            // Never deliver an obsolete plan after replacement failed. The persisted plan
+            // is retried on activation, permission/time changes and background refresh.
+            center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            logger.error("Daily notification scheduling failed: \(error.localizedDescription, privacy: .private)")
+        }
     }
 }

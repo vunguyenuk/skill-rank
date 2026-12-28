@@ -22,8 +22,17 @@ struct SkillDetailView: View {
         (store.board ?? board).safetyNotice(for: skill.key)
     }
 
+    private var currentSkill: BoardSkill? {
+        if let current = store.board { return current.skills.first { $0.key == skill.key } }
+        return skill
+    }
+
+    private var currentSafetyUnknown: Bool {
+        currentSkill == nil || currentSkill?.isUnchecked == true
+    }
+
     private var installBlocked: Bool {
-        currentNotice != nil || (store.board?.skills.first { $0.key == skill.key } ?? skill)
+        currentNotice != nil || (currentSkill ?? skill)
             .audit?.results.contains { ["warn", "fail"].contains($0.status.lowercased()) } == true
     }
 
@@ -34,14 +43,17 @@ struct SkillDetailView: View {
                 if installBlocked {
                     SRBanner(message: L10n.t("A safety check reported Warn or Fail. The install prompt is unavailable. Review the latest check before use."),
                              tone: .warning)
-                } else if skill.isUnchecked {
+                } else if currentSafetyUnknown {
                     SRBanner(message: L10n.t("Not fully safety-checked. SkillRank has no current result showing all three required checks passed."),
                              tone: .warning)
+                }
+                if store.isStale || store.isOffline {
+                    SRBanner(message: L10n.choose("Showing cached checks. Safety status may have changed since this board.", "Đang hiển thị kết quả đã lưu. Trạng thái an toàn có thể đã thay đổi kể từ bảng này."), tone: .warning)
                 }
                 DetailPanel {
                     SectionTitle(title: L10n.t("Before you install"))
                     StatGrid(stats: stats)
-                    if let audit = currentNotice?.audit ?? skill.audit { SafetyChecks(audit: audit) }
+                    if let audit = currentNotice?.audit ?? currentSkill?.audit { SafetyChecks(audit: audit) }
                 }
                 whyItsHot
                 if let description = skill.description, !description.isEmpty {
@@ -79,7 +91,7 @@ struct SkillDetailView: View {
         }
         .background(Color.sr.bgRaised)
         // Lịch sử 30 ngày chỉ tải khi có người mở trang chi tiết, mỗi ngày một lần.
-        .task { await store.loadHistoryIfNeeded() }
+        .task(id: store.board?.revision) { await store.loadHistoryIfNeeded() }
         .task(id: board.date) { shareImage = ShareCard.image(skill: skill, boardDate: board.date) }
     }
 
