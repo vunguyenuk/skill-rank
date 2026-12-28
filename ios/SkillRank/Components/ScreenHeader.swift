@@ -71,6 +71,7 @@ struct ScreenHeader: View {
 /// "SkillRank/Back Button": mũi tên arrow-right-01 xoay 180°, chữ Body/LG màu ember, cao 44.
 struct BackButton: View {
     let title: String
+    var visibleTitle: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -78,7 +79,7 @@ struct BackButton: View {
             HStack(spacing: SR.Space.s4) {
                 SRIcon(name: "teera-arrow-right-01", size: 24)
                     .rotationEffect(.degrees(180))
-                Text(title).srFont(.bodyLG)
+                Text(visibleTitle ?? title).srFont(.bodyLG)
             }
             .foregroundStyle(Color.sr.accentEmberText)
             .padding(.trailing, SR.Space.s8)

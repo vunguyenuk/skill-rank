@@ -148,16 +148,37 @@ struct SavedView: View {
             if selectedPair != nil && !comparing { comparing = true }
         }) { source in
             NavigationStack {
-                List(saved.items.filter { $0.key != source.key }) { other in
-                    Button {
-                        let shared = Overlap.words(source).intersection(Overlap.words(other)).sorted()
-                        selectedPair = (source, other, shared: shared)
-                        compareSource = nil
-                    } label: {
-                        Text(other.name).foregroundStyle(Color.sr.textPrimary)
+                List {
+                    Section {
+                        comparePickerRow(source)
+                    } header: {
+                        Text(L10n.choose("Selected skill", "Skill đã chọn")).srFont(.monoLabel)
                     }
-                    .accessibilityIdentifier("compare-with-\(other.key)")
+                    Section {
+                        ForEach(saved.items.filter { $0.key != source.key }) { other in
+                            Button {
+                                let shared = Overlap.words(source).intersection(Overlap.words(other)).sorted()
+                                selectedPair = (source, other, shared: shared)
+                                compareSource = nil
+                            } label: {
+                                HStack(spacing: SR.Space.s12) {
+                                    comparePickerRow(other)
+                                    Spacer(minLength: 0)
+                                    SRIcon(name: "teera-arrow-right-01").foregroundStyle(Color.sr.iconSecondary)
+                                }
+                                .frame(minHeight: SR.Size.controlLg)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("compare-with-\(other.key)")
+                        }
+                    } header: {
+                        Text(L10n.choose("Choose another saved skill", "Chọn skill đã lưu khác")).srFont(.monoLabel)
+                    }
                 }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Color.sr.bgCanvas)
                 .navigationTitle(L10n.choose("Compare with", "So sánh với"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -176,6 +197,23 @@ struct SavedView: View {
                     .presentationBackground(Color.sr.bgRaised)
             }
         }
+    }
+
+    private func comparePickerRow(_ item: SavedSkill) -> some View {
+        VStack(alignment: .leading, spacing: SR.Space.s4) {
+            Text(item.name).srFont(.titleMD).foregroundStyle(Color.sr.textPrimary)
+            if let publisher = item.publisher, !publisher.isEmpty {
+                Text(publisher).srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
+            }
+            if let field = item.fields?.first.flatMap(SkillField.init(rawValue:)) {
+                HStack(spacing: SR.Space.s6) {
+                    Circle().fill(field.color).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(L10n.t(field.rawValue)).srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     /// Chỉ bản dựng thử trên máy Mac của GitHub: lưu sẵn hai skill trên bảng có nhiều từ chung nhất,

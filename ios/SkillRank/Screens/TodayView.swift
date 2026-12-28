@@ -72,18 +72,11 @@ struct TodayView: View {
 
                 // Figma 2436391950409595772: lúc đang tải và lúc bảng hôm nay chưa ra cũng có ô tìm kiếm và hàng chip.
                 if store.phase != .failedNothingSaved {
-                    controls
-                        .opacity(controlsPinned && !dynamicTypeSize.isAccessibilitySize ? 0 : 1)
-                        .accessibilityHidden(controlsPinned && !dynamicTypeSize.isAccessibilitySize)
-                        .allowsHitTesting(!controlsPinned || dynamicTypeSize.isAccessibilitySize)
+                    controls(showBanners: true)
                         .onGeometryChange(for: Bool.self) { proxy in
                             // Ô tìm kiếm chạm chỗ của nó trong thanh neo (dưới tiêu đề nhỏ 44, đệm trên 4).
                             proxy.frame(in: .named(Self.scrollSpace)).minY <= Self.barHeight + SR.Space.s4
                         } action: { controlsPinned = $0 }
-                }
-
-                ForEach(banners, id: \.message) { banner in
-                    SRBanner(message: banner.message, tone: banner.tone)
                 }
 
                 if store.board != nil && (store.isStale || store.isOffline) {
@@ -161,9 +154,18 @@ struct TodayView: View {
     }
 
     /// Ô tìm kiếm và hàng chip, cách nhau 12.
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: SR.Space.s12) {
+    private func controls(showBanners: Bool = false) -> some View {
+        let duplicated = showBanners && controlsPinned && !dynamicTypeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: SR.Space.s12) {
             SearchField(text: $query, placeholder: L10n.t("Search skills"))
+                .opacity(duplicated ? 0 : 1)
+                .accessibilityHidden(duplicated)
+                .allowsHitTesting(!duplicated)
+            if showBanners {
+                ForEach(banners, id: \.message) { banner in
+                    SRBanner(message: banner.message, tone: banner.tone)
+                }
+            }
             ChipRow {
                 FilterChip(label: forYouLabel, dot: nil, isOn: filter == .forYou) { filter = .forYou }
                 FilterChip(label: L10n.t("All"), dot: nil, isOn: filter == .all) { filter = .all }
@@ -171,6 +173,9 @@ struct TodayView: View {
                     FilterChip(label: L10n.t(f.rawValue), dot: f.color, isOn: filter == .field(f)) { filter = .field(f) }
                 }
             }
+            .opacity(duplicated ? 0 : 1)
+            .accessibilityHidden(duplicated)
+            .allowsHitTesting(!duplicated)
         }
     }
 
@@ -198,7 +203,7 @@ struct TodayView: View {
             }
             .frame(height: Self.barHeight)
             if controlsPinned {
-                controls
+                controls()
                     .padding(.horizontal, SR.Space.s20)
                     .padding(.top, SR.Space.s4)
                     .padding(.bottom, SR.Space.s12)
@@ -255,7 +260,7 @@ struct TodayView: View {
                 .padding(.vertical, SR.Space.s4)
                 .srCard()
                 if trimmedQuery.isEmpty && matches.count > visibleCount {
-                    SRButton(title: showsAllRows ? L10n.choose("Show Top 10", "Hiện Top 10") : L10n.choose("Show all \(matches.count) skills", "Hiện tất cả \(matches.count) skill"), style: .secondary) {
+                    SRButton(title: showsAllRows ? L10n.choose("Show Top 10", "Hiện Top 10") : L10n.choose("Show all \(matches.count) skills", "Hiện tất cả \(matches.count) skill"), style: .secondary, fullWidth: true) {
                         showsAllRows.toggle()
                     }
                     .accessibilityIdentifier("today-show-more")
@@ -263,7 +268,7 @@ struct TodayView: View {
             }
         } else if store.phase == .loading {
             VStack(spacing: 0) {
-                ForEach(0..<5, id: \.self) { _ in SkillRowPlaceholder() }
+                ForEach(0..<7, id: \.self) { index in BoardLoadingRow(showsDivider: index < 6) }
             }
             .padding(.horizontal, SR.Space.s16)
             .srCard()
@@ -388,7 +393,7 @@ struct TodayView: View {
             list.append((L10n.choose("A newer board is due. Showing the last available board from \(board.date). Safety results may be out of date.", "Đã đến giờ bảng mới. Đang hiển thị bảng ngày \(board.date). Kết quả an toàn có thể đã cũ."), .warning))
         }
         if store.isOffline {
-            list.append((L10n.choose("Couldn’t refresh. Showing the board from \(board.date) saved on this phone.", "Không cập nhật được. Đang dùng bảng ngày \(board.date) đã lưu trên máy."), .neutral))
+            list.append((L10n.choose("Couldn’t refresh. Showing the board from \(board.date) saved on this phone. Saving still works.", "Không cập nhật được. Đang dùng bảng ngày \(board.date) đã lưu trên máy. Vẫn lưu được skill."), .warning))
         }
         if !board.missing.isEmpty {
             let names = board.missing.map { SourceInfo.displayName[$0.source] ?? $0.source }

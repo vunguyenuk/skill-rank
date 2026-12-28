@@ -12,8 +12,8 @@ STAGES = [
     ("XCODE", "Xcode / SDK"), ("BOOT", "Start simulator boot"), ("UNIT", "Unit tests"),
     ("LIVE", "Live board/history decode"), ("BUILD", "Simulator build"), ("RELEASE", "Unsigned Release build & debug-flag isolation"),
     ("CAPTURE", "Live smoke capture"), ("XCTEST", "9 XCTest interactions"),
-    ("EXPORT", "Export XCTest attachments"), ("COLLECT", "Collect 30 UI screenshots"),
-    ("SMOKE", "Validate 7 live screenshots"), ("UI_IMAGES", "Validate 30 UI screenshots")
+    ("EXPORT", "Export XCTest attachments"), ("COLLECT", "Collect 36 UI screenshots"),
+    ("SMOKE", "Validate 7 live screenshots"), ("UI_IMAGES", "Validate 36 UI screenshots")
 ]
 
 def content(path):

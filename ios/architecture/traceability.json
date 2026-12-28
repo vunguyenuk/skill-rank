@@ -307,7 +307,7 @@
   },
   "baseline": {
     "ui_tests": 9,
-    "ui_shots": 30,
+    "ui_shots": 36,
     "smoke_shots": 7,
     "unit_tests": 42,
     "live_tests": 1
@@ -322,13 +322,17 @@
     "testSavedEmptyLightAndSettingsAppearance": [
       "saved-empty-light",
       "today-light-matched",
+      "skill-detail-light",
       "settings-light",
       "settings-dark",
       "today-dark-after-appearance"
     ],
     "testTodaySearchKeyboardAndDetailSave": [
       "today-search-keyboard",
-      "skill-detail-dark"
+      "skill-detail-dark",
+      "skill-detail-scrolled-dark",
+      "today-show-more-dark",
+      "today-show-all-dark"
     ],
     "testRepeatedUndoRestoresBothSavedItems": [
       "saved-multi-undo-dark",
@@ -336,6 +340,8 @@
     ],
     "testCompareKeepAndUndo": [
       "compare-dark",
+      "saved-compare-menu-dark",
+      "saved-compare-picker-dark",
       "compare-keep-alpha",
       "compare-keep-beta",
       "compare-undo-alpha",
@@ -508,7 +514,8 @@
       ],
       "ui_tests": [
         "testTodaySearchKeyboardAndDetailSave",
-        "testSafetyTipAndUncheckedDetail"
+        "testSafetyTipAndUncheckedDetail",
+        "testSavedEmptyLightAndSettingsAppearance"
       ],
       "unit_tests": [
         "ScorePlotWindowTests.testShortHistoryFillsPlotWithoutFabricatingPoints",
@@ -519,7 +526,11 @@
         "today-search-keyboard",
         "skill-detail-dark",
         "today-search-empty-dark",
-        "skill-detail-unchecked-dark"
+        "skill-detail-unchecked-dark",
+        "skill-detail-light",
+        "skill-detail-scrolled-dark",
+        "today-show-more-dark",
+        "today-show-all-dark"
       ],
       "smoke_shots": [
         "today-dark",
@@ -529,7 +540,8 @@
       "review_checks": [
         "Inspect real board row Hot Score with Geist Medium 16pt (source token titleMD) and compare spacing/contrast.",
         "Verify detail stats icons inline, search keyboard dismissal, and correct screenshot screen. Share has no dedicated verified design frame in this map.",
-        "Today shows Top 10 by default; Show all exposes the remaining matching real-ranked skills, not synthetic entries."
+        "Today shows Top 10 by default; Show all exposes the remaining matching real-ranked skills, not synthetic entries.",
+        "Inspect expanded/collapsed list affordance and light and scrolled detail from actual XCTest screenshots; feature-specific Figma references must be added after FigCraft connects."
       ]
     },
     {
@@ -672,7 +684,9 @@
         "compare-keep-alpha",
         "compare-keep-beta",
         "compare-undo-alpha",
-        "compare-undo-beta"
+        "compare-undo-beta",
+        "saved-compare-menu-dark",
+        "saved-compare-picker-dark"
       ],
       "smoke_shots": [
         "saved-compare-hint-dark",
@@ -683,7 +697,8 @@
         "Inspect chart header, real daily values, head-to-head bars and Keep actions against the current Compare frame; do not fabricate missing days.",
         "Ensure both Compare screenshots depict the intended screen, not a blank or different view.",
         "Verify same physical tick-meter width within each metric despite mixed digit lengths; gradient must not bridge missing dates; compare endpoint/delta labels.",
-        "Manual native selection compares any two saved skills; wording says shared keywords, not proven conflict. Keep removes only the selected alternative and Undo restores it."
+        "Manual native selection compares any two saved skills; wording says shared keywords, not proven conflict. Keep removes only the selected alternative and Undo restores it.",
+        "Inspect source row, native menu and eligible non-source candidate in the manual Compare picker; feature-specific Figma references must be added after FigCraft connects."
       ]
     },
     {

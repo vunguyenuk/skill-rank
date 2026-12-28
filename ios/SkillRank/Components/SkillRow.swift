@@ -143,8 +143,21 @@ struct SkillRow: View {
                     }
                     if !names.isEmpty && !dynamicTypeSize.isAccessibilitySize { Text("·") }
                 }
-                ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
-                if !names.isEmpty { Text(names.joined(separator: " · ")) }
+                if dynamicTypeSize.isAccessibilitySize {
+                    // Each source retains its own logo/label as a unit instead of
+                    // leaving orphaned icons on a separate VoiceOver/text row.
+                    ForEach(shown, id: \.self) { source in
+                        if let label = SourceInfo.displayName[source] {
+                            HStack(alignment: .center, spacing: SR.Space.s6) {
+                                if let asset = SourceInfo.logo[source] { SourceLogo(asset: asset) }
+                                Text(label).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                } else {
+                    ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
+                    if !names.isEmpty { Text(names.joined(separator: " · ")) }
+                }
             }
             .srFont(.bodySM)
             .foregroundStyle(Color.sr.textSecondary)
@@ -218,6 +231,23 @@ struct BoardColumnLabel: View {
             .padding(.trailing, SR.Size.disclosure + SR.Space.s12)
             .padding(.top, SR.Space.s12)
             .accessibilityHidden(true)
+    }
+}
+
+/// Compact loading-board placeholder, matching the seven separated rows in Figma 197:14734.
+struct BoardLoadingRow: View {
+    let showsDivider: Bool
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: SR.Space.s12) {
+                RoundedRectangle(cornerRadius: 4).fill(Color.sr.bgMuted).frame(width: 22, height: 14)
+                RoundedRectangle(cornerRadius: 4).fill(Color.sr.bgMuted).frame(height: 14)
+                RoundedRectangle(cornerRadius: 4).fill(Color.sr.bgMuted).frame(width: 52, height: 14)
+            }
+            .padding(.vertical, SR.Space.s16)
+            if showsDivider { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
+        }
+        .accessibilityHidden(true)
     }
 }
 
