@@ -48,12 +48,45 @@ final class BoardStore {
         var historyLastModified: String?
     }
 
+    #if DEBUG
+    /// Deterministic data for XCTest only. The normal app never uses these values.
+    static var uiTestMode: String? { ProcessInfo.processInfo.environment["SKILLRANK_UI_TEST"] }
+    static func uiFixture() -> Board {
+        let json = """
+        {"date":"2026-12-26","generatedAt":"2026-12-26T00:10:00Z","skills":[
+          {"key":"qa/demo/alpha","name":"qa-alpha","rank":1,"score":2.5,"repo":"qa/demo","url":"https://example.invalid/alpha","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":42,"gainBasis":"installs","installs":1000,"stars":50,"rankChange":1,"sources":["github"]},
+          {"key":"qa/demo/beta","name":"qa-beta","rank":2,"score":1.1,"repo":"qa/demo","url":"https://example.invalid/beta","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":20,"gainBasis":"installs","installs":500,"stars":30,"rankChange":2,"sources":["github"]},
+          {"key":"qa/demo/gamma","name":"qa-gamma","rank":3,"score":0.8,"repo":"qa/demo","description":"Engineering code review testing","fields":["Engineering"],"safety":"unchecked"}
+        ]}
+        """
+        let fixture = try! JSONDecoder().decode(Board.self, from: Data(json.utf8))
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")
+        f.dateFormat = "yyyy-MM-dd"
+        return Board(date: f.string(from: Date()), generatedAt: ISO8601DateFormatter().string(from: Date()),
+                     firstDay: false, comparedTo: nil, skills: fixture.skills, missing: [], safety: nil)
+    }
+    #endif
+
     init(session: URLSession = .shared) {
         self.session = session
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         self.cacheURL = caches.appendingPathComponent("latest-board.json")
         self.historyCacheURL = caches.appendingPathComponent("history.json")
         self.metaURL = caches.appendingPathComponent("fetch-meta.json")
+        #if DEBUG
+        if let mode = Self.uiTestMode {
+            if mode == "loading" { phase = .loading }
+            else if mode == "offline" { phase = .failedNothingSaved }
+            else {
+                board = Self.uiFixture()
+                phase = .loaded
+                isOffline = mode == "cached"
+            }
+            return
+        }
+        #endif
         if let data = try? Data(contentsOf: metaURL), let m = try? JSONDecoder().decode(FetchMeta.self, from: data) {
             meta = m
         }
@@ -106,6 +139,16 @@ final class BoardStore {
     /// Mở app hoặc quay lại app: hiện ngay bảng trong máy, chỉ hỏi máy chủ khi có thể đã có bảng mới.
     /// Kéo xuống để tải lại (force) thì luôn hỏi, nhưng vẫn là câu hỏi "có bản mới chưa".
     func refresh(force: Bool = false) async {
+        #if DEBUG
+        if Self.uiTestMode != nil {
+            if force {
+                board = Self.uiFixture()
+                phase = .loaded
+                isOffline = false
+            }
+            return
+        }
+        #endif
         // Mở app gọi tải hai lần cùng lúc (khi mở và khi app hiện lên): chỉ hỏi máy chủ một lần.
         guard !refreshing else { return }
         guard Self.shouldAsk(force: force, generatedAt: board?.generatedAt, isOffline: isOffline, now: Date()) else { return }
@@ -163,6 +206,9 @@ final class BoardStore {
 
     /// Trang chi tiết gọi khi cần biểu đồ. Đã có lịch sử của ngày bảng đang hiện thì không tải nữa.
     func loadHistoryIfNeeded() async {
+        #if DEBUG
+        if Self.uiTestMode != nil { return }
+        #endif
         guard board != nil, historyForBoard == nil else { return }
         if let historyTask { return await historyTask.value }
         let task = Task { await fetchHistory() }

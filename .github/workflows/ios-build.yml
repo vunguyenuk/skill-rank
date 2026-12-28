@@ -3,21 +3,44 @@ name: iOS build
 # Dựng app iPhone trên máy Mac của GitHub, mở trên máy ảo iPhone và chụp màn hình.
 on:
   push:
-    branches: ["ios-*"]
+    branches: ["ios-*", "!ios-ui-qa-p2-20261226"]
+    paths: ["ios/**", ".github/workflows/ios-build.yml"]
+  pull_request:
+    branches: ["ios-b1-today"]
     paths: ["ios/**", ".github/workflows/ios-build.yml"]
   workflow_dispatch:
 
+concurrency:
+  group: ios-qa-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
 jobs:
+  trace-preflight:
+    name: Architecture traceability preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify source map, inventory, capture ownership and PR SHA
+        env:
+          QA_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          QA_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: python3 ios/scripts/traceability.py validate --verify-checkout
+      - name: Test fail-closed traceability rules
+        run: python3 -m unittest discover -s ios/scripts -p 'test_traceability.py' -v
   measure:
     # Đo cỡ tệp bảng và lịch sử như máy chủ trả về, và thử hỏi lại có điều kiện (304).
     runs-on: ubuntu-latest
     steps:
       - name: Measure downloads
+        id: measure
         run: |
           B=https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com
           for f in latest.json history.json; do
-            raw=$(curl -sS -o raw.bin -H 'Accept-Encoding: identity' -w '%{size_download}' "$B/$f")
-            gz=$(curl -sS -D h.txt -o gz.bin -H 'Accept-Encoding: gzip, deflate, br' -w '%{size_download}' "$B/$f")
+            raw=$(curl -fsS -o raw.bin -H 'Accept-Encoding: identity' -w '%{size_download}' "$B/$f")
+            gz=$(curl -fsS -D h.txt -o gz.bin -H 'Accept-Encoding: gzip, deflate, br' -w '%{size_download}' "$B/$f")
             enc=$(grep -i '^content-encoding:' h.txt | tr -d '\r' | cut -d' ' -f2-)
             etag=$(grep -i '^etag:' h.txt | tr -d '\r' | cut -d' ' -f2-)
             lm=$(grep -i '^last-modified:' h.txt | tr -d '\r' | cut -d' ' -f2-)
@@ -27,12 +50,16 @@ jobs:
             echo "::notice title=$f::raw=${raw}B compressed=${gz}B encoding=${enc:-none} etag=${etag:-none} last-modified=${lm:-none} cache-control=${cc:-none} if-none-match=>${c1} if-modified-since=>${c2} local-gzip=$(gzip -9 -c raw.bin | wc -c)B"
           done
   build:
+    needs: trace-preflight
     # Apple chỉ nhận bản dựng bằng Xcode 26 (iOS 26 SDK) từ 28/4/2026.
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Verify exact tested checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Xcode
+        id: xcode
         run: |
           ls -d /Applications/Xcode*.app
           X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
@@ -40,49 +67,83 @@ jobs:
           sudo xcode-select -s "$X"
           xcodebuild -version
           echo "::notice title=Xcode::$(xcodebuild -version | tr '\n' ' ') SDK $(xcrun --sdk iphonesimulator --show-sdk-version)"
+      - name: Start simulator boot while preparing tests and build
+        id: boot
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ Pro \(" | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          test -n "$DEVICE"
+          echo "SIMULATOR_UDID=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE"
+          # bootstatus waits later, after the unit tests and compilation.
       - name: Unit tests (including safety notices; no network required)
+        id: unit
         working-directory: ios
         run: |
           set -o pipefail
           swift test --skip testTodaysRealFilesDecode 2>&1 | tee test.log | tail -50
           echo "::notice title=Unit tests::$(grep -E 'Executed [0-9]+ tests' test.log | tail -1)"
-      - name: Decode live board and history (optional)
+      - name: Decode live board and history (required)
+        id: live
         working-directory: ios
         run: |
           mkdir -p fixtures
-          if ! curl -sSf -o fixtures/latest.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json \
-            || ! curl -sSf -o fixtures/history.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json; then
-            echo "::warning title=Live data check not run::Could not download latest.json/history.json from Blob."
-            exit 0
+          if ! curl --retry 3 --retry-all-errors -sSf -o fixtures/latest.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json \
+            || ! curl --retry 3 --retry-all-errors -sSf -o fixtures/history.json https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json; then
+            echo "::error title=Live data check failed::Could not download latest.json/history.json from Blob."
+            exit 1
           fi
           set -o pipefail
           FIXTURE_DIR="$PWD/fixtures" swift test --filter testTodaysRealFilesDecode 2>&1 | tee live-test.log | tail -30
           echo "::notice title=History file::$(jq -r '"date \(.date), \(.days|length) days, \(.skills|length) skills"' fixtures/history.json)"
       - name: Build for simulator
+        id: build
         working-directory: ios
         run: |
           set -o pipefail
+          status=0
           xcodebuild -project SkillRank.xcodeproj -scheme SkillRank \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -sdk iphonesimulator -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -configuration Debug -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning:|BUILD" || true
+            CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee build.log | grep -E "error:|warning:|BUILD" || status=$?
+          test "$status" -eq 0
           grep -q "BUILD SUCCEEDED" build.log
           APP=$(find build/Build/Products -name "SkillRank.app" -maxdepth 3 | head -1)
           echo "::notice title=Built app::encryption key=$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$APP/Info.plist" 2>&1) icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$APP/Info.plist" 2>&1) sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist" 2>&1)"
       - name: Run on iPhone simulator and screenshot
+        id: capture
         working-directory: ios
         run: |
-          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ Pro \(" | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
-          xcrun simctl boot "$DEVICE"
+          set -euo pipefail
+          DEVICE="$SIMULATOR_UDID"
           xcrun simctl bootstatus "$DEVICE" -b
+          swiftc scripts/validate-screenshots.swift -o "$RUNNER_TEMP/qa-validate"
+          echo "QA_VALIDATOR=$RUNNER_TEMP/qa-validate" >> "$GITHUB_ENV"
           APP=$(find build/Build/Products -name "SkillRank.app" -maxdepth 3 | head -1)
           xcrun simctl install "$DEVICE" "$APP"
           xcrun simctl status_bar "$DEVICE" override --time "8:01" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank
           sleep 15
-          mkdir -p shots
-          # Lần mở đầu hiện màn giới thiệu.
-          xcrun simctl io "$DEVICE" screenshot shots/welcome-dark.png
+          mkdir -p shots qa/smoke-attempts
+          capture_failed=0
+          capture_screen() {
+            local shot="$1" attempt evidence
+            for attempt in 1 2 3 4; do
+              evidence="qa/smoke-attempts/$(basename "$shot" .png)-attempt-$attempt"
+              rm -f "$shot"
+              if xcrun simctl io "$DEVICE" screenshot "$shot" && "$RUNNER_TEMP/qa-validate" --smoke "$shot" > "$evidence.log" 2>&1; then
+                cat "$evidence.log"
+                return 0
+              fi
+              if [ -f "$shot" ]; then cp "$shot" "$evidence.png"; fi
+              if [ -f "$evidence.log" ]; then sed 's/^::error /Readiness: /' "$evidence.log"; fi
+              sleep 4
+            done
+            echo "::error title=Live capture not ready::$shot did not pass after 4 attempts"
+            return 1
+          }
+          # Lần mở đầu hiện màn giới thiệu; preserve any failed real captures.
+          capture_screen shots/welcome-dark.png || capture_failed=1
           LOG="$(xcrun simctl get_app_container "$DEVICE" com.vunguyenuk.skillrank data)/Library/Caches/request-log.txt"
           echo "::notice title=Requests on first launch::$(tr '\n' ';' < "$LOG" 2>/dev/null)"
           : > "$LOG" || true
@@ -103,40 +164,164 @@ jobs:
           : > "$LOG" || true
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-skip-onboarding
-          sleep 10
-          xcrun simctl io "$DEVICE" screenshot shots/today-dark.png
+          capture_screen shots/today-dark.png || capture_failed=1
           # Mở lại app với skill đầu đã mở sẵn để chụp màn chi tiết.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-open-first-skill
-          sleep 20
-          xcrun simctl io "$DEVICE" screenshot shots/skill-detail-dark.png
+          capture_screen shots/skill-detail-dark.png || capture_failed=1
           echo "::notice title=Requests on launch into a skill page::none so far;$(tr '\n' ';' < "$LOG" 2>/dev/null)"
           # Tab Saved với hai skill lưu sẵn: gợi ý "Compare the Two", rồi màn Compare.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
+          xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-hint
+          capture_screen shots/saved-compare-hint-dark.png || capture_failed=1
+          xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-compare
-          sleep 5
-          xcrun simctl io "$DEVICE" screenshot shots/saved-compare-hint-dark.png
-          sleep 9
-          xcrun simctl io "$DEVICE" screenshot shots/compare-dark.png
+          capture_screen shots/compare-dark.png || capture_failed=1
           # Cùng màn Compare, mở ở cuối để thấy thẻ cột điểm theo ngày.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-compare -ci-compare-bottom
-          sleep 14
-          xcrun simctl io "$DEVICE" screenshot shots/compare-bottom-dark.png
-          # In bản thu nhỏ của hai ảnh Compare vào log (dạng base64) để đọc được khi không tải được artifact.
+          capture_screen shots/compare-bottom-dark.png || capture_failed=1
           # Ảnh chia sẻ của skill đầu bảng.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-share-card
-          sleep 8
-          xcrun simctl io "$DEVICE" screenshot shots/share-card.png
-          for f in compare-dark compare-bottom-dark share-card; do
-            sips -Z 900 -s format jpeg -s formatOptions 70 "shots/$f.png" --out "/tmp/$f.jpg" >/dev/null
-            echo "=====BEGIN $f====="; base64 -i "/tmp/$f.jpg" | tr -d '\n'; echo; echo "=====END $f====="
-          done
+          capture_screen shots/share-card.png || capture_failed=1
+          test "$capture_failed" -eq 0
+      - name: Run required XCTest UI interactions on iPhone simulator
+        id: xctest
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && env.SIMULATOR_UDID != '' }}
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          status=0
+          xcodebuild -project SkillRank.xcodeproj -scheme SkillRank \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -configuration Debug -derivedDataPath build \
+            -resultBundlePath ui-tests.xcresult \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+            test-without-building 2>&1 | tee ui-tests.log | tail -100 || status=$?
+          # Preserve failure assertions even when a later test fills the tail.
+          grep -E 'Test Case .* (passed|failed|skipped)|error:|Executed [0-9]+ tests' ui-tests.log || true
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
+          grep -Eq 'TEST( EXECUTE)? SUCCEEDED' ui-tests.log
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts')
+          from qa_contract import UI_TESTS
+          log = Path('ui-tests.log').read_text()
+          expected = set(UI_TESTS)
+          pattern = r"Test Case '-\[SkillRankUITests\.SkillRankUITests (test\w+)\]' (passed|failed|skipped)"
+          results = re.findall(pattern, log)
+          assert len(results) == len(expected) and set(results) == {(m, 'passed') for m in expected}, results
+          print('Verified all 9 required XCTest methods passed without skips.')
+          PY
+      - name: Export XCTest attachments
+        id: export
+        if: always()
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          mkdir -p shots ui-shots qa
+          test -d ui-tests.xcresult
+          xcrun xcresulttool export attachments --path ui-tests.xcresult --output-path ui-shots
+      - name: Collect all 29 XCTest captures
+        id: collect
+        if: always()
+        working-directory: ios
+        run: |
+          mkdir -p shots qa
+          set -o pipefail
+          python3 scripts/collect-ui-screenshots.py ui-shots shots 2>&1 | tee qa/collect.log
+      - name: Validate 7 live smoke screenshots
+        id: smoke
+        if: always()
+        working-directory: ios
+        run: |
+          mkdir -p qa
+          set -o pipefail
+          if [ -x "${QA_VALIDATOR:-}" ]; then validator=("$QA_VALIDATOR"); else validator=(swift scripts/validate-screenshots.swift); fi
+          "${validator[@]}" --smoke \
+            shots/welcome-dark.png shots/today-dark.png shots/skill-detail-dark.png \
+            shots/saved-compare-hint-dark.png shots/compare-dark.png \
+            shots/compare-bottom-dark.png shots/share-card.png 2>&1 | tee qa/smoke.log
+      - name: Validate all 29 UI screenshots
+        id: ui_images
+        if: always()
+        working-directory: ios
+        run: |
+          mkdir -p qa
+          set -o pipefail
+          python3 scripts/qa-report.py validate-ui 2>&1 | tee qa/ui-images.log
+      - name: Write QA diagnostics
+        id: report
+        if: always()
+        working-directory: ios
+        env:
+          QA_XCODE: ${{ steps.xcode.outcome }}
+          QA_BOOT: ${{ steps.boot.outcome }}
+          QA_UNIT: ${{ steps.unit.outcome }}
+          QA_LIVE: ${{ steps.live.outcome }}
+          QA_BUILD: ${{ steps.build.outcome }}
+          QA_CAPTURE: ${{ steps.capture.outcome }}
+          QA_XCTEST: ${{ steps.xctest.outcome }}
+          QA_EXPORT: ${{ steps.export.outcome }}
+          QA_COLLECT: ${{ steps.collect.outcome }}
+          QA_SMOKE: ${{ steps.smoke.outcome }}
+          QA_UI_IMAGES: ${{ steps.ui_images.outcome }}
+          QA_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          QA_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: python3 scripts/qa-report.py report
+      - name: Generate requirement-level traceability and dashboard
+        id: trace_report
+        if: always()
+        working-directory: ios
+        env:
+          QA_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          QA_BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: python3 scripts/traceability.py report
       - uses: actions/upload-artifact@v4
+        id: upload
         if: always()
         with:
           name: ios-build
+          if-no-files-found: error
           path: |
             ios/build.log
             ios/shots/
+            ios/test.log
+            ios/live-test.log
+            ios/ui-tests.log
+            ios/ui-tests.xcresult/
+            ios/ui-shots/
+            ios/qa/
+
+      - name: Report artifact upload
+        if: always()
+        run: |
+          echo "### Artifact upload: ${{ steps.upload.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Diagnostics and actual screenshots](${{ steps.upload.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+  qa-gate:
+    name: Required iOS QA
+    if: always()
+    needs: [trace-preflight, measure, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summarize required jobs and fail closed
+        env:
+          PREFLIGHT: ${{ needs.trace-preflight.result }}
+          MEASURE: ${{ needs.measure.result }}
+          BUILD: ${{ needs.build.result }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || '' }}
+        run: |
+          {
+            echo "## iOS QA gate"
+            echo "HEAD: $HEAD"
+            echo "BASE: $BASE"
+            echo "Architecture traceability preflight: $PREFLIGHT"
+            echo "Measure: $MEASURE"
+            echo "Build / test / image / artifact gates: $BUILD"
+            echo "A green automated gate is necessary, not sufficient: visual Figma review and owner approval remain required."
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$PREFLIGHT" = success && test "$MEASURE" = success && test "$BUILD" = success

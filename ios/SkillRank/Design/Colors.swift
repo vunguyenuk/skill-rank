@@ -19,11 +19,11 @@ struct SRColors {
     // Chữ
     let textPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
     let textSecondary = Color(dark: 0xCFCFCF, light: 0x565656)
-    let textTertiary = Color(dark: 0x8C8C8C, light: 0x767676)  // neutral/500 trên nền tối để đủ tương phản 4.5:1
+    let textTertiary = Color(dark: 0xA0A0A0, light: 0x666666)  // neutral/500 trên nền tối để đủ tương phản 4.5:1
 
     // Icon
     let iconPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
-    let iconSecondary = Color(dark: 0x7F7F7F, light: 0x767676)
+    let iconSecondary = Color(dark: 0xA0A0A0, light: 0x666666)
 
     // Viền
     let borderSubtle = Color(dark: 0x3D3D3D, light: 0xECECEC)  // Figma color/border/subtle, bản tối đổi thành #3D3D3D ngày 23/12

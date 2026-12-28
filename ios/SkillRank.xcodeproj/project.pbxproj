@@ -18,6 +18,7 @@
 			remoteGlobalIDString = 5E1A00000000000000000014;
 			remoteInfo = SkillRankWidgetExtension;
 		};
+		5E1A00000000000000000021 /* UI test app proxy */ = {isa = PBXContainerItemProxy; containerPortal = 5E1A0000000000000000000A; proxyType = 1; remoteGlobalIDString = 5E1A00000000000000000006; remoteInfo = SkillRank; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -37,6 +38,7 @@
 /* Begin PBXFileReference section */
 		5E1A00000000000000000010 /* SkillRankWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SkillRankWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E1A00000000000000000001 /* SkillRank.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SkillRank.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E1A00000000000000000022 /* SkillRankUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SkillRankUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -50,6 +52,7 @@
 			path = SkillRankWidget;
 			sourceTree = "<group>";
 		};
+		5E1A00000000000000000023 /* SkillRankUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = SkillRankUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -67,6 +70,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1A00000000000000000024 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -75,6 +79,7 @@
 			children = (
 				5E1A00000000000000000002 /* SkillRank */,
 				5E1A00000000000000000015 /* SkillRankWidget */,
+				5E1A00000000000000000023 /* SkillRankUITests */,
 				5E1A00000000000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -84,6 +89,7 @@
 			children = (
 				5E1A00000000000000000001 /* SkillRank.app */,
 				5E1A00000000000000000010 /* SkillRankWidgetExtension.appex */,
+				5E1A00000000000000000022 /* SkillRankUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -137,6 +143,19 @@
 			productReference = 5E1A00000000000000000010 /* SkillRankWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5E1A00000000000000000025 /* SkillRankUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E1A00000000000000000026;
+			buildPhases = (5E1A00000000000000000027, 5E1A00000000000000000024, 5E1A00000000000000000028);
+			buildRules = ();
+			dependencies = (5E1A00000000000000000029);
+			fileSystemSynchronizedGroups = (5E1A00000000000000000023);
+			name = SkillRankUITests;
+			packageProductDependencies = ();
+			productName = SkillRankUITests;
+			productReference = 5E1A00000000000000000022;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -147,6 +166,7 @@
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					5E1A00000000000000000025 = {CreatedOnToolsVersion = 16.0; TestTargetID = 5E1A00000000000000000006; };
 					5E1A00000000000000000006 = {
 						CreatedOnToolsVersion = 16.0;
 					};
@@ -171,6 +191,7 @@
 			targets = (
 				5E1A00000000000000000006 /* SkillRank */,
 				5E1A00000000000000000014 /* SkillRankWidgetExtension */,
+				5E1A00000000000000000025 /* SkillRankUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -190,6 +211,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1A00000000000000000028 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -207,6 +229,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1A00000000000000000027 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -215,6 +238,7 @@
 			target = 5E1A00000000000000000014 /* SkillRankWidgetExtension */;
 			targetProxy = 5E1A00000000000000000012 /* PBXContainerItemProxy */;
 		};
+		5E1A00000000000000000029 = {isa = PBXTargetDependency; target = 5E1A00000000000000000006; targetProxy = 5E1A00000000000000000021; };
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -383,6 +407,24 @@
 			};
 			name = Release;
 		};
+		5E1A0000000000000000002A = {isa = XCBuildConfiguration; buildSettings = {
+			CODE_SIGN_STYLE = Automatic;
+			GENERATE_INFOPLIST_FILE = YES;
+			PRODUCT_BUNDLE_IDENTIFIER = com.vunguyenuk.skillrank.uitests;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SWIFT_VERSION = 5.0;
+			TARGETED_DEVICE_FAMILY = 1;
+			TEST_TARGET_NAME = SkillRank;
+			}; name = Debug; };
+		5E1A0000000000000000002B = {isa = XCBuildConfiguration; buildSettings = {
+			CODE_SIGN_STYLE = Automatic;
+			GENERATE_INFOPLIST_FILE = YES;
+			PRODUCT_BUNDLE_IDENTIFIER = com.vunguyenuk.skillrank.uitests;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SWIFT_VERSION = 5.0;
+			TARGETED_DEVICE_FAMILY = 1;
+			TEST_TARGET_NAME = SkillRank;
+			}; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -413,6 +455,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		5E1A00000000000000000026 = {isa = XCConfigurationList; buildConfigurations = (5E1A0000000000000000002A,5E1A0000000000000000002B); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = 5E1A0000000000000000000A /* Project object */;

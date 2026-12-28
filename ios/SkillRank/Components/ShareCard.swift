@@ -53,7 +53,7 @@ struct ShareCard: View {
                 .monospacedDigit()
                 .foregroundStyle(Color(hex: 0xFCA777))
                 .padding(.top, 28)
-            Text("Hot score · #\(skill.rank) on \(dateText)")
+            Text(L10n.choose("Hot score · #\(skill.rank) on \(dateText)", "Điểm xu hướng · #\(skill.rank) ngày \(dateText)"))
                 .font(.custom("Geist-Medium", size: 15))
                 .foregroundStyle(Color(hex: 0xCFCFCF))
             Spacer(minLength: 24)

@@ -356,3 +356,40 @@ final class SafetyNoticeContractTests: XCTestCase {
         XCTAssertEqual(SavedWatch.check(board: b, savedKeys: [key], seen: seen).seen, seen)
     }
 }
+
+
+final class LanguagePreferenceTests: XCTestCase {
+    func testSystemAndExplicitLanguageResolution() {
+        XCTAssertEqual(L10n.resolved("system", preferred: ["vi-VN", "en-US"]), "vi")
+        XCTAssertEqual(L10n.resolved("system", preferred: ["ja-JP", "vi-VN"]), "vi")
+        XCTAssertEqual(L10n.resolved("en", preferred: ["vi-VN"]), "en")
+        XCTAssertEqual(L10n.resolved("vi", preferred: ["en-US"]), "vi")
+        XCTAssertEqual(L10n.resolved("system", preferred: ["ja-JP"]), "en")
+        XCTAssertEqual(L10n.t("Today", language: "vi"), "Hôm nay")
+        XCTAssertEqual(L10n.t("Privacy Policy", language: "vi"), "Chính sách quyền riêng tư")
+        XCTAssertEqual(L10n.t("Today", language: "en"), "Today")
+    }
+}
+
+
+final class ScorePlotWindowTests: XCTestCase {
+    func testShortHistoryFillsPlotWithoutFabricatingPoints() {
+        let inputs: [Double?] = Array(repeating: nil, count: 26) + [9.1, 9.2, 9.05, 9.23]
+        let window = ScorePlotWindow(inputs)
+        XCTAssertEqual(window.startIndex, 26)
+        XCTAssertEqual(window.values, [9.1, 9.2, 9.05, 9.23])
+    }
+
+    func testKeepsInteriorAndLatestMissingDays() {
+        let window = ScorePlotWindow([nil, nil, 7, nil, 8, nil])
+        XCTAssertEqual(window.startIndex, 2)
+        XCTAssertEqual(window.values, [7, nil, 8, nil])
+    }
+
+    func testSingleAndNoScore() {
+        XCTAssertEqual(ScorePlotWindow([nil, 3]).values, [3])
+        XCTAssertNil(ScorePlotWindow([nil, nil]).startIndex)
+        XCTAssertTrue(ScorePlotWindow([nil, nil]).values.isEmpty)
+        XCTAssertTrue(ScorePlotWindow([]).values.isEmpty)
+    }
+}

@@ -116,8 +116,8 @@ enum DailyNotification {
         guard let top = entries.first else { return nil }
         let more = entries.count - 1
         return Message(boardDate: board.date, skillKey: top.key,
-                       title: "New in the top 10: \(top.name)" + (more > 0 ? " and \(more) more" : ""),
-                       body: "Up to #\(top.rank) today with a hot score of \(scoreText(top.score)). See why it’s rising.")
+                       title: L10n.choose("New in the top 10: \(top.name)", "Mới vào Top 10: \(top.name)") + (more > 0 ? L10n.choose(" and \(more) more", " và \(more) skill khác") : ""),
+                       body: L10n.choose("Up to #\(top.rank) today with a hot score of \(scoreText(top.score)). See why it’s rising.", "Hôm nay lên #\(top.rank) với điểm xu hướng \(scoreText(top.score)). Xem lý do tăng hạng."))
     }
 
     /// Điểm tối đa 3 số lẻ, bỏ số 0 thừa, giống số trên bảng trong app (8.408, 8.77).

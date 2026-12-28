@@ -86,6 +86,6 @@ struct BackButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel("Back to \(title)")
+        .accessibilityLabel(L10n.choose("Back to \(title)", "Quay lại \(title)"))
     }
 }

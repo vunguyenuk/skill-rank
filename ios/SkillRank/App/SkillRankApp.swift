@@ -1,24 +1,47 @@
 import SwiftUI
 import UserNotifications
+import UIKit
 
 @main
 struct SkillRankApp: App {
+    @AppStorage("appearance") private var appearance = "dark"
+    @AppStorage(L10n.key) private var language = "system"
     @State private var store = BoardStore()
     @State private var saved = SavedSkills()
 
     init() {
         FontRegistrar.registerBundledFonts()
+        #if DEBUG
+        if BoardStore.uiTestMode != nil {
+            let e = ProcessInfo.processInfo.environment
+            UserDefaults.standard.set(e["SKILLRANK_UI_ONBOARDED"] == "yes", forKey: "onboarded")
+            UserDefaults.standard.set(e["SKILLRANK_UI_APPEARANCE"] ?? "dark", forKey: "appearance")
+            UserDefaults.standard.set(e["SKILLRANK_UI_LANGUAGE"] ?? "en", forKey: L10n.key)
+            UserDefaults.standard.set("Design,Engineering", forKey: "selectedFields")
+            UserDefaults.standard.set(8 * 60, forKey: DailyNotification.minutesKey)
+            UserDefaults.standard.set(e["SKILLRANK_UI_TIPS"] != "yes", forKey: "todayTipsSeen")
+            UserDefaults.standard.set(true, forKey: "notificationsOffNoteHidden")
+        } else {
+            SettingsSync.shared.start()
+        }
+        #else
         SettingsSync.shared.start()
+        #endif
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                .id(language) // Rebuild navigation labels consistently on a language change.
+                .environment(\.locale, L10n.locale)
                 .environment(store)
                 .environment(saved)
+                #if DEBUG
+                .modifier(QATextSizeModifier())
+                #endif
                 // Teera tối là mặc định (Vu chốt 21/12). Chế độ sáng đã có đủ màu, bật ở bước Settings.
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark))
                 .task { await store.refresh() }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { await BackgroundRefresh.run() }
@@ -28,11 +51,18 @@ struct SkillRankApp: App {
 /// Thanh tab có sẵn của iPhone: Today, Saved.
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(BoardStore.self) private var store
     @Environment(SavedSkills.self) private var saved
     @State private var selection: AppTab =
-        ProcessInfo.processInfo.arguments.contains("-ci-saved-compare") ? .saved : .today
+        (ProcessInfo.processInfo.arguments.contains("-ci-saved-compare") ||
+         ProcessInfo.processInfo.arguments.contains("-ci-saved-hint")) ? .saved : .today
     @AppStorage("onboarded") private var onboarded = false
+    @AppStorage("appearance") private var tabAppearance = "dark"
+
+    private var tabColorScheme: ColorScheme? {
+        tabAppearance == "system" ? nil : (tabAppearance == "light" ? .light : .dark)
+    }
 
     enum AppTab: Hashable { case today, saved }
 
@@ -41,6 +71,7 @@ struct RootView: View {
         ProcessInfo.processInfo.arguments.contains("-ci-open-first-skill")
             || ProcessInfo.processInfo.arguments.contains("-ci-skip-onboarding")
             || ProcessInfo.processInfo.arguments.contains("-ci-saved-compare")
+            || ProcessInfo.processInfo.arguments.contains("-ci-saved-hint")
     }
 
     var body: some View {
@@ -59,17 +90,43 @@ struct RootView: View {
         }
     }
 
+    private func nativeTabIcon(outline: String, solid: String, selected: Bool) -> Image {
+        let dark = (tabColorScheme ?? colorScheme) == .dark
+        if selected, let icon = UIImage(named: solid) {
+            return Image(uiImage: icon.withTintColor(UIColor(hex: dark ? 0xFA681D : 0xB8430A), renderingMode: .alwaysOriginal))
+                .renderingMode(.original)
+        }
+        return Image(outline).renderingMode(.template)
+    }
+
     private var tabs: some View {
         // Icon của Teera: tab đang chọn dùng bản tô đặc, như trong Figma.
         TabView(selection: $selection) {
-            Tab("Today", image: selection == .today ? "teera-sun-03-solid" : "teera-sun-03", value: AppTab.today) {
+            Tab(value: AppTab.today) {
                 TodayView()
+                    .toolbarColorScheme(tabColorScheme, for: .tabBar)
+            } label: {
+                Label { Text(L10n.t("Today")) } icon: {
+                    nativeTabIcon(outline: "teera-sun-03", solid: "teera-sun-03-solid", selected: selection == .today)
+                }
             }
-            Tab("Saved", image: selection == .saved ? "teera-library-solid" : "teera-library", value: AppTab.saved) {
+            Tab(value: AppTab.saved) {
                 SavedView()
+                    .toolbarColorScheme(tabColorScheme, for: .tabBar)
+            } label: {
+                Label { Text(L10n.t("Saved")) } icon: {
+                    nativeTabIcon(outline: "teera-library", solid: "teera-library-solid", selected: selection == .saved)
+                }
             }
         }
-        .tint(Color.sr.accentEmber)
+        .tint(Color.sr.accentEmberText)
+        .background {
+            NativeTabAccentBridge(selectedIndex: selection == .today ? 0 : 1,
+                                  dark: (tabColorScheme ?? colorScheme) == .dark)
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         // Widget: skillrank://skill/<key> mở trang chi tiết, skillrank://today mở Today.
         .onOpenURL { url in
             guard url.scheme == "skillrank" else { return }
@@ -84,17 +141,26 @@ struct RootView: View {
         }
         // Có bảng mới: đặt thông báo hằng ngày theo bảng này và xin lượt chạy nền tiếp theo.
         .onChange(of: store.board?.date, initial: true) { _, _ in
+            #if DEBUG
+            if BoardStore.uiTestMode != nil { return }
+            #endif
             guard let board = store.board else { return }
             Task { await DailyNotification.prepare(for: board) }
             BackgroundRefresh.submit(after: board.generatedAt)
         }
         // Cảnh báo có thể thay đổi khi bộ gom chạy lại trong cùng ngày, hoặc khi iCloud thêm Saved.
         .onChange(of: store.board, initial: true) { _, board in
+            #if DEBUG
+            if BoardStore.uiTestMode != nil { return }
+            #endif
             guard let board else { return }
             let keys = saved.keys
             Task { await SavedWatch.run(board: board, savedKeys: keys) }
         }
         .onChange(of: saved.keys) { _, keys in
+            #if DEBUG
+            if BoardStore.uiTestMode != nil { return }
+            #endif
             guard let board = store.board else { return }
             Task { await SavedWatch.run(board: board, savedKeys: keys) }
         }
@@ -111,3 +177,111 @@ struct RootView: View {
         }
     }
 }
+
+/// iOS 26's native glass tab can ignore SwiftUI tint and global UIAppearance.
+/// Keep TabView and its native selection/accessibility; configure the two real
+/// UITabBarItems with original-color selected glyphs and selected title tint.
+private struct NativeTabAccentBridge: UIViewRepresentable {
+    let selectedIndex: Int
+    let dark: Bool
+
+    func makeUIView(context: Context) -> Probe { Probe(frame: .zero) }
+
+    func updateUIView(_ view: Probe, context: Context) {
+        view.selectedIndex = selectedIndex
+        view.dark = dark
+        view.schedule()
+    }
+
+    final class Probe: UIView {
+        var selectedIndex = 0
+        var dark = true
+        private var scheduled = false
+        private var lastKey: String?
+        private weak var lastBar: UITabBar?
+        private var lastItems: [ObjectIdentifier] = []
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            schedule()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            schedule()
+        }
+
+        func schedule() {
+            guard window != nil, !scheduled else { return }
+            scheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.scheduled = false
+                self.apply()
+            }
+        }
+
+        private func findTabBar(in view: UIView) -> UITabBar? {
+            if let bar = view as? UITabBar, bar.items?.count == 2 { return bar }
+            for child in view.subviews {
+                if let bar = findTabBar(in: child) { return bar }
+            }
+            return nil
+        }
+
+        private func apply() {
+            guard let window, let bar = findTabBar(in: window),
+                  let items = bar.items, items.count == 2 else { return }
+            let accent = UIColor(hex: dark ? 0xFA681D : 0xB8430A)
+            let textAccent = UIColor(hex: dark ? 0xFCA777 : 0xB8430A)
+            let identities = items.map { ObjectIdentifier($0) }
+            let key = "\(selectedIndex):\(dark)"
+            // Reapply if SwiftUI rebuilt or retinted the active item. Avoid
+            // unnecessary appearance/layout invalidation on the steady frame.
+            let changed = lastBar !== bar || lastItems != identities || lastKey != key
+            let active = items[selectedIndex]
+            guard changed || active.image?.renderingMode != .alwaysOriginal ||
+                    active.selectedImage?.renderingMode != .alwaysOriginal else { return }
+            lastBar = bar
+            lastItems = identities
+            lastKey = key
+
+            bar.tintColor = accent
+            let outlines = ["teera-sun-03", "teera-library"]
+            let solids = ["teera-sun-03-solid", "teera-library-solid"]
+            for (index, item) in items.enumerated() {
+                let colored = UIImage(named: solids[index])?.withTintColor(accent, renderingMode: .alwaysOriginal)
+                let outline = UIImage(named: outlines[index])?.withRenderingMode(.alwaysTemplate)
+                item.selectedImage = colored
+                item.image = index == selectedIndex ? colored : outline
+                item.setTitleTextAttributes([.foregroundColor: textAccent], for: .selected)
+            }
+            // Copy and modify only selected foregrounds: preserve platform glass,
+            // background, layout, unselected appearance and native interaction.
+            let standard = bar.standardAppearance
+            for layout in [standard.stackedLayoutAppearance, standard.inlineLayoutAppearance, standard.compactInlineLayoutAppearance] {
+                layout.selected.iconColor = accent
+                layout.selected.titleTextAttributes = [.foregroundColor: textAccent]
+            }
+            bar.standardAppearance = standard
+            if let edge = bar.scrollEdgeAppearance {
+                for layout in [edge.stackedLayoutAppearance, edge.inlineLayoutAppearance, edge.compactInlineLayoutAppearance] {
+                    layout.selected.iconColor = accent
+                    layout.selected.titleTextAttributes = [.foregroundColor: textAccent]
+                }
+                bar.scrollEdgeAppearance = edge
+            }
+        }
+    }
+}
+
+
+#if DEBUG
+private struct QATextSizeModifier: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if ProcessInfo.processInfo.environment["SKILLRANK_UI_LARGE_TEXT"] == "yes" {
+            content.dynamicTypeSize(.accessibility3)
+        } else { content }
+    }
+}
+#endif
