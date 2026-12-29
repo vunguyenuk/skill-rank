@@ -66,7 +66,7 @@ final class SkillRankUITests: XCTestCase {
         let previous = continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = previous }
-        let scroll = app.scrollViews.firstMatch
+        let scroll = app.tables["sr-native-section-scroll"].firstMatch
         let todayTab = tab("Today", app: app)
         guard scroll.waitForExistence(timeout: 5), todayTab.waitForExistence(timeout: 5) else {
             XCTFail("Missing native scroll viewport or tab")
@@ -84,7 +84,7 @@ final class SkillRankUITests: XCTestCase {
         let previous = continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = previous }
-        let scroll = app.scrollViews.firstMatch
+        let scroll = app.tables["sr-native-section-scroll"].firstMatch
         guard element.waitForExistence(timeout: 5), scroll.exists else {
             XCTFail("Missing real text or native scroll container")
             return

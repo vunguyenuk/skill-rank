@@ -53,8 +53,8 @@ class TraceabilityTests(unittest.TestCase):
     def test_compare_history_anchor_and_shared_meter_width_fail_closed(self):
         original = t.read_text
         cases = [
-            ('scrollPosition.scrollTo(id: "compare-history-chart", anchor: .top)',
-             'scrollPosition.scrollTo(id: "compare-score", anchor: .top)', "INV-04"),
+            ('requestedSectionID = "compare-history-chart"',
+             'requestedSectionID = "compare-score"', "INV-04"),
             ('proposal: .init(width: meterWidth, height: meterHeight)',
              'proposal: .init(width: meterWidth / 2, height: meterHeight)', "INV-05"),
             ('proposal: .init(width: bounds.width, height: meterHeight)',
@@ -70,6 +70,19 @@ class TraceabilityTests(unittest.TestCase):
             with mock.patch.object(t, "read_text", side_effect=changed):
                 errors = t.validate_manifest(self.manifest)
                 self.assertTrue(any(invariant + ": source invariant failed" in e for e in errors), errors)
+
+    def test_native_history_request_alignment_fails_closed(self):
+        original = t.read_text
+        before = "table.scrollToRow(at: IndexPath(row: row, section: 0), at: .top, animated: false)"
+        def changed(path):
+            value = original(path)
+            if path.name == "Tokens.swift":
+                self.assertIn(before, value)
+                return value.replace(before, before.replace(".top", ".bottom"), 1)
+            return value
+        with mock.patch.object(t, "read_text", side_effect=changed):
+            errors = t.validate_manifest(self.manifest)
+            self.assertTrue(any("INV-07: source invariant failed" in e for e in errors), errors)
 
     def test_exact_device_size_partition(self):
         verify_ui_test_groups()

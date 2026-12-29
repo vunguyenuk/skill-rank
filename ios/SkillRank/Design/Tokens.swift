@@ -1,4 +1,6 @@
 import SwiftUI
+import UIKit
+import Combine
 
 // Khoảng cách, bo góc, kích thước theo bộ biến Teera (space/*, radius/*).
 enum SR {
@@ -109,6 +111,162 @@ struct SRTabScrollViewport<Content: View>: View {
             content.scrollEdgeEffectHidden(true, for: .bottom)
         } else {
             content
+        }
+    }
+}
+
+
+/// Finite screen sections hosted by real, self-sizing UIKit rows. A row that
+/// leaves the native viewport is recycled by UITableView, rather than leaving
+/// a SwiftUI stack of offscreen accessibility descendants registered on screen.
+/// Real child controls and labels are hosted unchanged; no audit-time filters.
+@MainActor
+struct SRNativeSection {
+    let id: String
+    let content: AnyView
+
+    init<Content: View>(_ id: String, @ViewBuilder content: () -> Content) {
+        self.id = id
+        self.content = AnyView(content())
+    }
+}
+
+@MainActor
+private final class SRNativeSectionModel: ObservableObject {
+    @Published var content: AnyView
+
+    init(content: AnyView) {
+        self.content = content
+    }
+}
+
+@MainActor
+private struct SRNativeSectionHost: View {
+    @ObservedObject var model: SRNativeSectionModel
+
+    var body: some View {
+        model.content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, SR.Space.s20)
+            .padding(.bottom, SR.Space.s16)
+    }
+}
+
+/// UIKit owns clipping, scrolling, cell lifecycle and accessibility. Stable
+/// models keep the same hosted SwiftUI controls when data or text sizes change.
+@MainActor
+struct SRNativeSectionScroll: UIViewRepresentable {
+    let sections: [SRNativeSection]
+    var requestedID: String? = nil
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UITableView {
+        let table = UITableView(frame: .zero, style: .plain)
+        table.backgroundColor = .clear
+        table.separatorStyle = .none
+        table.allowsSelection = false
+        table.cellLayoutMarginsFollowReadableWidth = false
+        table.insetsContentViewsToSafeArea = false
+        table.clipsToBounds = true
+        table.contentInsetAdjustmentBehavior = .never
+        table.contentInset = UIEdgeInsets(top: SR.Space.s8, left: 0, bottom: SR.Space.s4, right: 0)
+        table.rowHeight = UITableView.automaticDimension
+        table.estimatedRowHeight = 180
+        table.selfSizingInvalidation = .enabledIncludingConstraints
+        if #available(iOS 26.0, *) { table.bottomEdgeEffect.isHidden = true }
+        table.register(UITableViewCell.self, forCellReuseIdentifier: "section")
+        table.dataSource = context.coordinator
+        table.accessibilityIdentifier = "sr-native-section-scroll"
+        return table
+    }
+
+    func updateUIView(_ table: UITableView, context: Context) {
+        let snapshot = sections.map { section in
+            SRNativeSection(section.id) {
+                section.content
+                    .environment(\.locale, locale)
+                    .environment(\.colorScheme, colorScheme)
+            }
+        }
+        let coordinator = context.coordinator
+        coordinator.generation += 1
+        let generation = coordinator.generation
+        let size = dynamicTypeSize
+        let request = requestedID
+        // Do not publish nested SwiftUI state during the parent's update pass.
+        // Drop superseded snapshots, not rows or accessibility elements.
+        DispatchQueue.main.async { [weak table, weak coordinator] in
+            guard let table, let coordinator, coordinator.generation == generation else { return }
+            coordinator.apply(snapshot, size: size, requestedID: request, to: table)
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UITableViewDataSource {
+        private var ids: [String] = []
+        private var models: [String: SRNativeSectionModel] = [:]
+        private var lastSize: DynamicTypeSize?
+        private var appliedRequest: String?
+        var generation = 0
+
+        fileprivate func apply(_ sections: [SRNativeSection], size: DynamicTypeSize,
+                               requestedID: String?, to table: UITableView) {
+            let oldIDs = ids
+            let center = table.indexPathsForVisibleRows?.min {
+                abs(table.rectForRow(at: $0).midY - table.bounds.midY)
+                    < abs(table.rectForRow(at: $1).midY - table.bounds.midY)
+            }
+            let anchor = center.flatMap { oldIDs.indices.contains($0.row) ? oldIDs[$0.row] : nil }
+            let changedSize = lastSize != nil && lastSize != size
+            lastSize = size
+
+            ids = sections.map(\.id)
+            for section in sections {
+                if let model = models[section.id] {
+                    model.content = section.content
+                } else {
+                    models[section.id] = SRNativeSectionModel(content: section.content)
+                }
+            }
+            models = models.filter { ids.contains($0.key) }
+            if ids != oldIDs {
+                table.reloadData()
+            } else if changedSize {
+                // A native self-sizing update preserves row identity during
+                // text-size reflow, including the current semantic section.
+                UIView.performWithoutAnimation {
+                    table.beginUpdates()
+                    table.endUpdates()
+                }
+            }
+            table.layoutIfNeeded()
+            if let requestedID, requestedID != appliedRequest,
+               let row = ids.firstIndex(of: requestedID), table.bounds.height > 0 {
+                table.scrollToRow(at: IndexPath(row: row, section: 0), at: .top, animated: false)
+                appliedRequest = requestedID
+            } else if changedSize, let anchor, let row = ids.firstIndex(of: anchor),
+                      table.indexPathsForVisibleRows?.contains(IndexPath(row: row, section: 0)) != true {
+                table.scrollToRow(at: IndexPath(row: row, section: 0), at: .middle, animated: false)
+            }
+        }
+
+        func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+            ids.count
+        }
+
+        func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+            let cell = tableView.dequeueReusableCell(withIdentifier: "section", for: indexPath)
+            let model = models[ids[indexPath.row]]!
+            cell.backgroundColor = .clear
+            cell.selectionStyle = .none
+            cell.contentConfiguration = UIHostingConfiguration {
+                SRNativeSectionHost(model: model)
+            }.margins(.all, 0)
+            return cell
         }
     }
 }

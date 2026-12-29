@@ -13,7 +13,7 @@ struct CompareView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var tickHeight: CGFloat = 16
-    @State private var scrollPosition = ScrollPosition(idType: String.self)
+    @State private var requestedSectionID: String?
 
     /// Ngày đổi công thức điểm: biểu đồ chỉ dùng các ngày từ đây.
     private let scoreFormulaSince = "2026-12-23"
@@ -23,43 +23,7 @@ struct CompareView: View {
 
     var body: some View {
         SRTabScrollViewport {
-            ScrollView {
-                // This is a finite set of cards. Keep the same native text
-                // identities mounted through Dynamic Type reflow instead of
-                // recycling the lower chart and Keep controls.
-                VStack(alignment: .leading, spacing: SR.Space.s16) {
-                    BackButton(title: L10n.t("Saved"), usesSemanticFont: true) { dismiss() }
-                        .padding(.bottom, SR.Space.s4)
-                        .id("compare-back")
-                    ScreenHeader(title: L10n.t("Compare"),
-                                 summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."), usesSemanticFont: true)
-                        .padding(.bottom, SR.Space.s4)
-                        .accessibilityElement(children: .contain)
-                        .id("compare-title")
-                    scoreCard
-                        .accessibilityElement(children: .contain)
-                        .id("compare-score")
-                    headToHead
-                        .accessibilityElement(children: .contain)
-                        .id("compare-metrics")
-                    chartCard
-                        .accessibilityElement(children: .contain)
-                        .id("compare-history-chart")
-                    keepButtons
-                        .accessibilityElement(children: .contain)
-                        .id("compare-keep")
-                }
-                .scrollTargetLayout()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, SR.Space.s8)
-                .padding(.bottom, SR.Space.s20)
-            }
-            // Native content margins are outside the target layout, keeping
-            // the same left/right card insets at every semantic scroll position.
-            .contentMargins(.horizontal, SR.Space.s20, for: .scrollContent)
-            // Retain a semantic reading position when font changes reflow the
-            // content, instead of retaining an obsolete pixel offset.
-            .scrollPosition($scrollPosition, anchor: .center)
+            SRNativeSectionScroll(sections: scrollSections, requestedID: requestedSectionID)
         }
         // A solid top safe-area backdrop prevents scrolled score text from
         // overlapping the system status bar (observed in live run #65).
@@ -80,9 +44,39 @@ struct CompareView: View {
             Task { @MainActor in
                 // Give SwiftUI a layout pass after the history data changes.
                 do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-                scrollPosition.scrollTo(id: "compare-history-chart", anchor: .top)
+                requestedSectionID = "compare-history-chart"
             }
         }
+    }
+
+    private var scrollSections: [SRNativeSection] {
+        var sections = [
+            SRNativeSection("compare-back") {
+                BackButton(title: L10n.t("Saved"), usesSemanticFont: true) { dismiss() }
+                    .padding(.bottom, SR.Space.s4)
+            },
+            SRNativeSection("compare-title") {
+                ScreenHeader(title: L10n.t("Compare"),
+                             summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."), usesSemanticFont: true)
+                    .padding(.bottom, SR.Space.s4)
+                    .accessibilityElement(children: .contain)
+            },
+            SRNativeSection("compare-score") {
+                scoreCard.accessibilityElement(children: .contain)
+            }
+        ]
+        if !rows.isEmpty {
+            sections.append(SRNativeSection("compare-metrics") {
+                headToHead.accessibilityElement(children: .contain)
+            })
+        }
+        sections.append(SRNativeSection("compare-history-chart") {
+            chartCard.accessibilityElement(children: .contain)
+        })
+        sections.append(SRNativeSection("compare-keep") {
+            keepButtons.accessibilityElement(children: .contain)
+        })
+        return sections
     }
 
     // MARK: - Thẻ điểm hôm nay

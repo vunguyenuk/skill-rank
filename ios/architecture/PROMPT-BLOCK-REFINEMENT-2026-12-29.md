@@ -498,3 +498,54 @@ contract pass; the new accessibility geometry and scrolling behavior
 must be verified by the next iOS simulator run. No Figma edits were
 made for this repair of deviations from the existing design, and
 the complete 45-image visual sign-off remains pending.
+
+## Run #93 — five remaining off-viewport contrast reports; actual AX3 passes
+
+- [Run #93](https://github.com/vunguyenuk/skill-rank/actions/runs/52624165514):
+  exact pull_request head `9415366ab6ced731a9daf13ab2789f8d4de9d99f`,
+  named base `97d678ce6425f1ca0098a3f9075d45f622292ad8`, checkout
+  `d5ecb6c18f806ad96015e924111706a5f7050ed7`. All gates except iOS
+  XCTest, trace report and required iOS QA passed: 18/18 trace tests,
+  42 unit tests, one live decode, simulator and unsigned release builds,
+  attachment export, collectors and automated image validators.
+- [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52624165514/artifacts/18191690048)
+  downloaded and verified SHA-256
+  `0c38d799474506b0fb682887062488082f4577d47cc0b2eef39d982581fa28f7`.
+  Exact report revision and all 45 physical PNGs verified (38 XCTest +
+  seven live). Normal light prompt SHA-256
+  `09320e5f5059e969bcfc5fdb56434aa80f255a8733d31dc508cd7fd5b5e702f2`
+  differs from actual AX3
+  `6a73f8fbb4936db8faf56bdcc7af2d2495a80b0fb04cda30ea900499b7554b1c`.
+- Seven of nine XCTest cases passed, all 40 audit groups completed;
+  no audit timeout, no reported Dynamic Type or clipping issue.
+  Actual AX3 and the explicit visible child and scroll frame assertions
+  pass. All five contrast crops inspected: the top Compare chart title
+  and empty-history label, lower Compare shared-terms summary, and top
+  Settings Appearance heading and label. The crops actually contain tab,
+  status bar or empty canvas pixels, not the reported characters.
+  The two extra screenshots of the lower Compare and Settings viewports
+  show readable real labels, proper 20pt side inset and no text crossing
+  the native tab. The strict failures remain unresolved; this is not
+  approval of either contrast gate or the complete visual requirement.
+
+Next revision: replace only the Compare and Settings finite section
+scroll implementations with self-sizing native UITableView rows using
+UIHostingConfiguration. UIKit owns row recycling, scroll bounds and
+accessibility lifecycle; real SwiftUI cards, section children, controls,
+callbacks, labels, history, scales, margins and inset remain in place.
+Stable per-section observable models update existing hosted views rather
+than reassigning their configurations on environment changes. Native
+Dynamic Type is inherited; keep the current semantic section reachable on
+reflow. The live chart request still resolves the actual named history
+row and scrolls to its top; traceability now enforces both the named
+request and native scroll operation, with negative regression tests.
+XCTest viewport and visible-child assertions now address the native
+table itself, retaining the same bounds and 20pt margin thresholds.
+All original strict audit types/groups, 9 XCTest cases, 42 unit + one
+live case, 38 XCTest + 7 live images and acceptance policy are unchanged.
+19 local traceability tests and exact contract passed. iOS SDK is
+unavailable locally, so native hosting compilation and simulator
+interaction/audit verification are pending. This is a root-cause repair
+attempt based on actual offscreen bounds evidence, not a claim of pass.
+No intentional design change or Figma mutation; final visual review
+against Figma remains pending.

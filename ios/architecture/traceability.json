@@ -1026,7 +1026,7 @@
       "id": "INV-04",
       "requirement": "SR-05",
       "path": "ios/SkillRank/Screens/CompareView.swift",
-      "pattern": "scrollPosition\\.scrollTo\\(id: \"compare-history-chart\", anchor: \\.top\\)",
+      "pattern": "(?s)SRNativeSectionScroll\\(sections: scrollSections, requestedID: requestedSectionID\\).*?requestedSectionID = \"compare-history-chart\".*?SRNativeSection\\(\"compare-history-chart\"\\)",
       "description": "Compare live capture targets the history chart"
     },
     {
@@ -1042,6 +1042,13 @@
       "path": "ios/SkillRank/Screens/OnboardingView.swift",
       "pattern": "Image\\(\"SharePixelStrip\"\\)",
       "description": "Welcome includes existing SkillRank ember strip"
+    },
+    {
+      "id": "INV-07",
+      "requirement": "SR-05",
+      "path": "ios/SkillRank/Design/Tokens.swift",
+      "pattern": "(?s)if let requestedID, requestedID != appliedRequest,\\s*let row = ids\\.firstIndex\\(of: requestedID\\).*?table\\.scrollToRow\\(at: IndexPath\\(row: row, section: 0\\), at: \\.top, animated: false\\)",
+      "description": "Native section capture scrolls to the identified history row at top"
     }
   ]
 }

@@ -155,7 +155,7 @@ def validate_manifest(manifest, root=ROOT):
         except re.error:
             matched = False
         check(matched, f"{invariant['id']}: source invariant failed: {invariant['description']}")
-    check(set(inv_ids) == {"INV-01", "INV-02", "INV-03", "INV-04", "INV-05", "INV-06"} and len(inv_ids) == 6, "Current source invariants changed; explicit review required")
+    check(set(inv_ids) == {"INV-01", "INV-02", "INV-03", "INV-04", "INV-05", "INV-06", "INV-07"} and len(inv_ids) == 7, "Current source invariants changed; explicit review required")
     check("continue-on-error: true" not in workflow, "Required pipeline permits failure")
     for marker in ("id: xctest", "id: release", "id: trace_report", "needs: trace-preflight", "python3 scripts/run-ui-tests.py", "if-no-files-found: error"):
         check(marker in workflow, f"Required workflow guard missing: {marker}")
