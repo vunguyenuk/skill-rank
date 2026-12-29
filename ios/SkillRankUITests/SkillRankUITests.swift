@@ -203,6 +203,8 @@ final class SkillRankUITests: XCTestCase {
         let fullBoard = launch(expanded: true)
         let overflow = fullBoard.buttons["today-skill-qa/demo/extra-12"]
         let more = fullBoard.buttons["today-show-more"]
+        XCTAssertTrue(fullBoard.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 8))
+        attachReview("today-expanded-dark", app: fullBoard)
         XCTAssertFalse(overflow.exists)
         revealAboveFloatingTab(more, in: fullBoard)
         XCTAssertEqual(more.label, "Show all 12 skills")
