@@ -175,7 +175,8 @@ struct OnboardingView: View {
 
     private func stepHeader(_ step: String, title: String, body: String) -> some View {
         VStack(alignment: .leading, spacing: SR.Space.s20) {
-            Text(step).srFont(.monoLabel).foregroundStyle(Color.sr.textTertiary)
+            Text(step).srFont(.monoLabel).foregroundStyle(Color.sr.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Group {
                 if dynamicTypeSize > .large {
                     Text(title).srFont(.headingH2)

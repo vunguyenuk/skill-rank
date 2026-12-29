@@ -22,9 +22,9 @@ final class SkillRankUITests: XCTestCase {
         return app
     }
 
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 6) {
         if !element.waitForExistence(timeout: 3) || !element.isHittable {
-            for _ in 0..<6 {
+            for _ in 0..<maxSwipes {
                 if element.exists && element.isHittable { break }
                 app.swipeUp()
             }
@@ -83,15 +83,27 @@ final class SkillRankUITests: XCTestCase {
         let previous = continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = previous }
-        do {
-            try app.performAccessibilityAudit(for: .all) { issue in
-                let element = issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label)" } ?? "none"
-                let accepted = Self.acceptedAuditIssue(screen: screen, issue: issue)
-                print("A11Y-AUDIT \(accepted ? "accepted" : "ISSUE") screen=\(screen) type=\(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
-                return accepted
+        // XCTest's accessibility service can time out on a complex screen.
+        // Retry only the documented runtime failure observed in #79, never an
+        // accessibility issue. Every completed audit still runs .all.
+        for attempt in 1...3 {
+            do {
+                try app.performAccessibilityAudit(for: .all) { issue in
+                    let element = issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label)" } ?? "none"
+                    let accepted = Self.acceptedAuditIssue(screen: screen, issue: issue)
+                    print("A11Y-AUDIT \(accepted ? "accepted" : "ISSUE") screen=\(screen) type=\(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
+                    return accepted
+                }
+                return
+            } catch {
+                let failure = error as NSError
+                if failure.domain == "com.apple.xcode.xctest.accessibilityAudit", failure.code == -56, attempt < 3 {
+                    print("A11Y-AUDIT retry screen=\(screen) attempt=\(attempt) error=\(error)")
+                    continue
+                }
+                XCTFail("Accessibility audit could not run on \(screen): \(error)")
+                return
             }
-        } catch {
-            XCTFail("Accessibility audit could not run on \(screen): \(error)")
         }
     }
 
@@ -202,9 +214,9 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(removeCopy.frame.height, 44)
         capture("skill-detail-scrolled-dark", app: app)
         installCopy.tap()
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: installCopy)], timeout: 1.5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: installCopy)], timeout: 4), .completed)
         tap(removeCopy, in: app)
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: removeCopy)], timeout: 1.5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: removeCopy)], timeout: 4), .completed)
         tap(app.buttons["Save"], in: app)
         XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
         tap(app.buttons["Done"], in: app)
@@ -373,12 +385,22 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         // Detail sheet at the largest tested text size: the top bar must grow, not clip Share and Done.
         XCTAssertTrue(app.buttons["Done"].isHittable)
+        XCTAssertGreaterThanOrEqual(app.buttons["Done"].frame.width, 44)
+        XCTAssertGreaterThanOrEqual(app.buttons["Done"].frame.height, 44)
+        // A separately hosted sheet must inherit Dynamic Type. The standard
+        // size #79 Detail screenshot had a short title despite the large-text Today.
+        let detailTitle = app.staticTexts["qa-alpha"].firstMatch
+        XCTAssertTrue(detailTitle.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(detailTitle.frame.height, 35)
         attachReview("skill-detail-accessibility-large-light", app: app)
         audit("skill-detail-accessibility-large-light", app: app)
         let accessibleCopy = app.buttons["prompt-copy-install"]
-        reveal(accessibleCopy, in: app)
+        reveal(accessibleCopy, in: app, maxSwipes: 16)
         XCTAssertGreaterThanOrEqual(accessibleCopy.frame.height, 44)
         XCTAssertGreaterThanOrEqual(accessibleCopy.frame.width, 44)
+        let promptText = app.descendants(matching: .any)["prompt-copy-install-text"].firstMatch
+        XCTAssertTrue(promptText.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(promptText.frame.height, 58, "Large-text prompt must not silently fall back to standard text")
         capture("skill-detail-prompts-accessibility-large-light", app: app)
     }
 }

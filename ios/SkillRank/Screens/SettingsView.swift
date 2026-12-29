@@ -127,6 +127,13 @@ struct SettingsView: View {
                 .padding(.bottom, SR.Space.s8)
                 .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
         }
+        // Keep the last visible row away from the translucent native floating tab.
+        // Keep the native TabView and its selected Ember icon intact.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.sr.bgCanvas.frame(height: SR.Space.s12)
+                .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .bottom)
+                .accessibilityHidden(true)
+        }
         .background(Color.sr.bgCanvas)
         .toolbar(.hidden, for: .navigationBar)
         // Keep the native glass tab's scheme in sync even while this destination is pushed.
@@ -157,7 +164,8 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: SR.Space.s8) {
             Text(title)
                 .srFont(.monoLabel)
-                .foregroundStyle(Color.sr.textTertiary)
+                .foregroundStyle(Color.sr.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             content().srCard()
             Text(footnote)
@@ -203,14 +211,18 @@ struct FieldOption: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Circle().fill(field.color).frame(width: 8, height: 8).frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
                 Text(L10n.t(field.rawValue))
                     .srFont(.bodyLG)
+                    .fontWeight(.medium)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Color.sr.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ZStack {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.sr.accentEmber)
-                        SRIcon(name: "teera-tick-02", size: 14).foregroundStyle(Color.sr.textInverse)
+                        SRIcon(name: "teera-tick-02", size: 14).foregroundStyle(Color.black)
+                            .accessibilityHidden(true)
                     } else {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .strokeBorder(Color.sr.textSecondary, lineWidth: 1.5)
@@ -233,6 +245,7 @@ struct FieldOption: View {
 
 /// "SkillRank/Settings Row": nhãn Body/LG, giá trị chữ phụ, mũi tên 16, cao 52.
 struct SettingsRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let label: String
     let value: String
     var showsDivider = true
@@ -241,16 +254,30 @@ struct SettingsRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: SR.Space.s8) {
-                Text(label)
-                    .srFont(.bodyLG)
-                    .foregroundStyle(Color.sr.textPrimary)
+                ViewThatFits(in: .horizontal) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        HStack(spacing: SR.Space.s8) {
+                            Text(label).srFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
+                                .fixedSize(horizontal: true, vertical: false)
+                            Spacer(minLength: SR.Space.s4)
+                            Text(value).srFont(.bodyLG).foregroundStyle(Color.sr.textSecondary)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: SR.Space.s4) {
+                        Text(label).srFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
+                        if !value.isEmpty {
+                            Text(value).srFont(.bodyLG).foregroundStyle(Color.sr.textSecondary)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(value)
-                    .srFont(.bodyLG)
-                    .foregroundStyle(Color.sr.textSecondary)
+                }
                 SRIcon(name: "teera-arrow-right-01", size: 16)
                     .foregroundStyle(Color.sr.iconSecondary)
+                    .accessibilityHidden(true)
             }
+            .padding(.vertical, SR.Space.s8)
             .padding(.leading, SR.Space.s16)
             .padding(.trailing, SR.Space.s12)
             .frame(minHeight: 52)

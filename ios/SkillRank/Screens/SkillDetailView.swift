@@ -13,6 +13,9 @@ struct SkillDetailView: View {
     @Environment(SavedSkills.self) private var saved
     @Environment(\.dismiss) private var dismiss
     @State private var copied: Prompt?
+    @State private var copyFeedbackTask: Task<Void, Never>?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var actionBarHeight: CGFloat = 72
     @State private var toast: String?
     @State private var shareImage: Image?
 
@@ -88,7 +91,7 @@ struct SkillDetailView: View {
             if let toast {
                 SRToast(message: toast, actionTitle: L10n.t("Undo")) { toggleSave(showToast: false) }
                     .padding(.horizontal, SR.Space.s20)
-                    .padding(.bottom, 104)
+                    .padding(.bottom, max(104, actionBarHeight + 32))
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -96,6 +99,7 @@ struct SkillDetailView: View {
         // Lịch sử 30 ngày chỉ tải khi có người mở trang chi tiết, mỗi ngày một lần.
         .task(id: store.board?.revision) { await store.loadHistoryIfNeeded() }
         .task(id: board.date) { shareImage = ShareCard.image(skill: skill, boardDate: board.date) }
+        .onDisappear { copyFeedbackTask?.cancel() }
     }
 
     // MARK: - Phần trên cùng
@@ -114,16 +118,21 @@ struct SkillDetailView: View {
                             .srFont(.labelMD)
                             .foregroundStyle(Color.sr.textPrimary)
                             .padding(.horizontal, SR.Space.s20)
-                            .frame(minHeight: SR.Size.controlLg)
+                            .frame(minWidth: SR.Size.controlLg, minHeight: SR.Size.controlLg)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityHint(L10n.choose("Shares an image with \(skill.name)’s hot score and rank", "Chia sẻ ảnh điểm xu hướng và thứ hạng của \(skill.name)"))
                 }
                 Spacer()
-                Button(L10n.t("Done")) { dismiss() }
-                    .srFont(.labelMD)
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .padding(.horizontal, SR.Space.s20)
-                    .frame(minHeight: SR.Size.controlLg)
+                Button { dismiss() } label: {
+                    Text(L10n.t("Done"))
+                        .srFont(.labelMD)
+                        .foregroundStyle(Color.sr.textPrimary)
+                        .padding(.horizontal, SR.Space.s20)
+                        .frame(minWidth: SR.Size.controlLg, minHeight: SR.Size.controlLg)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
         }
         .frame(minHeight: 44)
@@ -139,7 +148,8 @@ struct SkillDetailView: View {
                 .foregroundStyle(Color.sr.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Text(publisherLine)
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
                 .truncationMode(.middle)
                 .srFont(.bodyMD)
                 .foregroundStyle(Color.sr.textSecondary)
@@ -153,6 +163,7 @@ struct SkillDetailView: View {
                 Text(L10n.choose("HOT SCORE · \(board.date)", "ĐIỂM XU HƯỚNG · \(board.date)"))
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(ScoreText.number(skill.score, places: 3))
                     .srFont(.numberHero)
                     .foregroundStyle(Color.sr.textPrimary)
@@ -238,7 +249,10 @@ struct SkillDetailView: View {
 
     /// "SkillRank/Action Bar · Primary and Secondary": đệm 12/20/34/20, viền trên subtle.
     private var actionBar: some View {
-        HStack(spacing: SR.Space.s8) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: SR.Space.s8))
+            : AnyLayout(HStackLayout(spacing: SR.Space.s8))
+        return layout {
             if !installBlocked {
                 SRButton(title: copied == .install ? L10n.t("Copied — paste prompt") : L10n.t("Copy Install Prompt"),
                          icon: "teera-copy-01", style: .primary) { copy(.install) }
@@ -246,13 +260,14 @@ struct SkillDetailView: View {
                     .accessibilityInputLabels([L10n.t("Copy Install Prompt"), L10n.choose("Copy prompt", "Sao chép prompt"), L10n.choose("Install", "Cài đặt")])
             }
             SRButton(title: saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save"),
-                     icon: "teera-library", style: .secondary) { toggleSave(showToast: true) }
+                     icon: "teera-library", style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize ? true : nil) { toggleSave(showToast: true) }
                 .accessibilityInputLabels([saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save"),
                                            L10n.choose("Bookmark", "Đánh dấu")])
         }
         .padding(.horizontal, SR.Space.s20)
         .padding(.top, SR.Space.s12)
         .padding(.bottom, SR.Space.s12)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionBarHeight = $0 }
         .background(alignment: .top) {
             Color.sr.bgRaised
                 .overlay(alignment: .top) { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
@@ -266,9 +281,13 @@ struct SkillDetailView: View {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { copied = prompt }
         UIAccessibility.post(notification: .announcement, argument: L10n.t("Copied. Paste it into Claude or Codex."))
-        Task {
-            try? await Task.sleep(for: .seconds(SR.Motion.toastDuration))
-            if copied == prompt { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { copied = nil } }
+        copyFeedbackTask?.cancel()
+        // Keep feedback readable after haptics, VoiceOver, or repeated taps.
+        copyFeedbackTask = Task { @MainActor in
+            do { try await Task.sleep(for: .seconds(SR.Motion.copyFeedbackDuration)) }
+            catch { return }
+            guard !Task.isCancelled, copied == prompt else { return }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { copied = nil }
         }
     }
 

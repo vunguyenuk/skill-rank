@@ -80,7 +80,7 @@ struct SkillRow: View {
                 safetyBadge
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: SR.Space.s8) { name; safetyBadge }
+                    HStack(spacing: SR.Space.s8) { name.fixedSize(horizontal: true, vertical: false); safetyBadge }
                     VStack(alignment: .leading, spacing: SR.Space.s4) { name; safetyBadge }
                 }
             }
@@ -89,8 +89,7 @@ struct SkillRow: View {
                 Text(repoLine)
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                    .truncationMode(.middle)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -99,7 +98,7 @@ struct SkillRow: View {
         Text(skill.name)
             .srFont(.titleLG)
             .foregroundStyle(Color.sr.textPrimary)
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(minHeight: nameLine)
     }
 
@@ -134,18 +133,20 @@ struct SkillRow: View {
         let logos = shown.compactMap { SourceInfo.logo[$0] }
         let field = skill.fields.first.flatMap(SkillField.init(rawValue:))
         if !names.isEmpty || field != nil {
-            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s4)) : AnyLayout(HStackLayout(spacing: SR.Space.s4))
-            layout {
-                if let field {
-                    HStack(spacing: SR.Space.s6) {
-                        Circle().fill(field.color).frame(width: 8, height: 8)
-                        Text(L10n.t(field.rawValue))
+            ViewThatFits(in: .horizontal) {
+                if !dynamicTypeSize.isAccessibilitySize {
+                    HStack(spacing: SR.Space.s4) {
+                        if let field {
+                            fieldLabel(field)
+                            if !names.isEmpty { Text("·") }
+                        }
+                        ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
+                        if !names.isEmpty { Text(names.joined(separator: " · ")) }
                     }
-                    if !names.isEmpty && !dynamicTypeSize.isAccessibilitySize { Text("·") }
+                    .fixedSize(horizontal: true, vertical: false)
                 }
-                if dynamicTypeSize.isAccessibilitySize {
-                    // Each source retains its own logo/label as a unit instead of
-                    // leaving orphaned icons on a separate VoiceOver/text row.
+                VStack(alignment: .leading, spacing: SR.Space.s4) {
+                    if let field { fieldLabel(field) }
                     ForEach(shown, id: \.self) { source in
                         if let label = SourceInfo.displayName[source] {
                             HStack(alignment: .center, spacing: SR.Space.s6) {
@@ -154,14 +155,21 @@ struct SkillRow: View {
                             }
                         }
                     }
-                } else {
-                    ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
-                    if !names.isEmpty { Text(names.joined(separator: " · ")) }
                 }
             }
             .srFont(.bodySM)
             .foregroundStyle(Color.sr.textSecondary)
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+        }
+    }
+
+    private func fieldLabel(_ field: SkillField) -> some View {
+        HStack(spacing: SR.Space.s6) {
+            Circle().fill(field.color).frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            Text(L10n.t(field.rawValue))
+                .srFont(.bodySMMedium)
+                .foregroundStyle(Color.sr.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

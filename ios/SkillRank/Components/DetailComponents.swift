@@ -117,6 +117,7 @@ struct StatCell: View {
     private var statValue: some View {
         Text(value)
             .srFont(.statValue)
+            .fontWeight(isEmpty ? .semibold : nil)
             .foregroundStyle(Color.sr.textPrimary)
             .monospacedDigit()
     }
@@ -159,6 +160,7 @@ struct SafetyChecks: View {
                 Text(L10n.t("SAFETY CHECKS · SKILLS.SH"))
                     .srFont(.monoLabel)
                     .foregroundStyle(Color.sr.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if audit.results.isEmpty {
                     Text(L10n.t("Not checked yet"))
@@ -341,8 +343,9 @@ struct DailyChart: View {
                     .srFont(.labelMD)
                     .foregroundStyle(Color.sr.textPrimary)
                 Text(subtitle)
-                    .srFont(.bodySM)
-                    .foregroundStyle(Color.sr.textSecondary)
+                    .srFont(.bodySMMedium)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if window.values.isEmpty {
                 Text(L10n.choose("No score history yet.", "Chưa có lịch sử điểm."))

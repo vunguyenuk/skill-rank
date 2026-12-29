@@ -33,6 +33,7 @@ enum SR {
 
     enum Motion {
         static let toastDuration: Double = 2
+        static let copyFeedbackDuration: Double = 6
         /// Thanh có nút Undo cần ở lâu hơn để kịp đọc và bấm; VoiceOver bật thì giữ tới khi đóng.
         static let undoToastDuration: Double = 6
     }

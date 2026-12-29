@@ -27,6 +27,7 @@ def visit(node):
 
 visit(manifest)
 errors = []
+collected = {}
 for name, files in matches.items():
     if len(files) != 1:
         errors.append(f"{name}: expected 1 named capture, found {len(files)}")
@@ -36,7 +37,15 @@ for name, files in matches.items():
         errors.append(f"{name}: attachment not a local exported file")
         continue
     shutil.copyfile(path, dest / f"ui-{name}.png")
+    collected[name] = path
     print(f"Collected UI screenshot: {name}")
+# These states must differ: #79 silently captured standard-size text twice even
+# though the attachment names and filenames were distinct. Restored Compare
+# states can legitimately be identical, so do not reject those duplicates.
+normal = collected.get("skill-detail-prompts-light")
+large = collected.get("skill-detail-prompts-accessibility-large-light")
+if normal is not None and large is not None and normal.read_bytes() == large.read_bytes():
+    errors.append("Prompt Dynamic Type proof repeats the standard-size screenshot byte-for-byte")
 if errors:
     for message in errors:
         print(f"::error title=UI screenshot collection::{message}")

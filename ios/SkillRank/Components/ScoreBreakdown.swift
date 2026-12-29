@@ -70,6 +70,7 @@ enum ScoreParts {
 /// "HOW THE SCORE ADDS UP": mỗi phần một dòng: nhãn (Body/SM phụ), số ngắn (Body/SM mờ), điểm bên phải (Number/SM).
 /// Không có dòng tổng: số to ở trên đã là tổng.
 struct ScoreBreakdown: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let skill: BoardSkill
     let board: Board
 
@@ -80,30 +81,41 @@ struct ScoreBreakdown: View {
             Text(L10n.t("HOW THE SCORE ADDS UP"))
                 .srFont(.monoLabel)
                 .foregroundStyle(Color.sr.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(parts.enumerated()), id: \.element.id) { i, part in
-                HStack(alignment: .center, spacing: SR.Space.s12) {
-                    HStack(alignment: .center, spacing: SR.Space.s8) {
-                        Image(part.icon)
-                            .resizable()
-                            .frame(width: 16, height: 16)
-                            .foregroundStyle(Color.sr.iconSecondary)
-                            .accessibilityHidden(true)
-                        Text(part.label)
-                            .srFont(.bodySM)
-                            .foregroundStyle(Color.sr.textSecondary)
-                        Text(part.detail)
-                            .srFont(.bodySM)
-                            .foregroundStyle(Color.sr.textTertiary)
-                    }
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("+" + ScoreText.number(values[i], places: 3))
-                        .srFont(.labelMD)
-                        .foregroundStyle(Color.sr.textPrimary)
-                        .monospacedDigit()
+                breakdownRow(part, points: values[i])
+                    .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func breakdownRow(_ part: ScorePart, points: Double) -> some View {
+        let label = Text(part.label).srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
+        let detail = Text(part.detail).srFont(.bodySM).foregroundStyle(Color.sr.textTertiary)
+        let value = Text("+" + ScoreText.number(points, places: 3))
+            .srFont(.labelMD).foregroundStyle(Color.sr.textPrimary).monospacedDigit()
+        let icon = Image(part.icon).resizable().frame(width: 16, height: 16)
+            .foregroundStyle(Color.sr.iconSecondary).accessibilityHidden(true)
+        return ViewThatFits(in: .horizontal) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                HStack(spacing: SR.Space.s8) {
+                    icon
+                    label.fixedSize(horizontal: true, vertical: false)
+                    detail.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: SR.Space.s4)
+                    value.fixedSize(horizontal: true, vertical: false)
                 }
-                .accessibilityElement(children: .combine)
+            }
+            HStack(alignment: .top, spacing: SR.Space.s8) {
+                icon.padding(.top, SR.Space.s4)
+                VStack(alignment: .leading, spacing: SR.Space.s4) {
+                    label
+                    detail
+                    value
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

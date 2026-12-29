@@ -130,6 +130,7 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showsScoreHelp) {
             HotScoreExplainer()
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.hidden)
                 .presentationCornerRadius(SR.Radius.sheet)
@@ -138,6 +139,8 @@ struct TodayView: View {
         .sheet(item: $openSkill, onDismiss: dismissSearchKeyboard) { skill in
             if let board = store.board {
                 SkillDetailView(skill: skill, board: board)
+                    // Preserve the active text size in the separately hosted sheet.
+                    .environment(\.dynamicTypeSize, dynamicTypeSize)
                     .presentationDetents([.large])
                     .presentationDragIndicator(.hidden)
                     .presentationCornerRadius(SR.Radius.sheet)

@@ -191,6 +191,7 @@ struct SavedView: View {
         .sheet(item: $openSkill) { skill in
             if let board = store.board {
                 SkillDetailView(skill: skill, board: board)
+                    .environment(\.dynamicTypeSize, dynamicTypeSize)
                     .presentationDetents([.large])
                     .presentationDragIndicator(.hidden)
                     .presentationCornerRadius(SR.Radius.sheet)

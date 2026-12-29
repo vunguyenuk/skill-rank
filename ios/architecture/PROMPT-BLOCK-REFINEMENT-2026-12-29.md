@@ -51,3 +51,35 @@ typechecked against the installed iOS Simulator SDK. Full local app typecheck
 is blocked by the host's SwiftUI macro server; simulator service is unavailable
 to this workspace. The new pull_request run and its original artifact remain
 the acceptance evidence, not the prior run #77 or supplementary log images.
+
+
+## Run #79 corrective action (not visual approval)
+
+Exact PR head `8a4622fb62684053ca036df8069f6630f102f8a9`, pull_request run
+[52445364226](https://github.com/vunguyenuk/skill-rank/actions/runs/52445364226).
+[Original artifact 18114009092](https://github.com/vunguyenuk/skill-rank/actions/runs/52445364226/artifacts/18114009092)
+SHA-256 `1bd0d6301131eb6e228ddfea1ae683b183d16f9752d8b0fdf9c2e514cab1b6b4`
+verified on download. 36 of 38 named XCTest images plus all 7 live images;
+five of nine XCTest cases failed. The missing captures are Today Show More
+and Show All after the Copy assertion timed out. The standard and accessibility
+Light prompt captures were also byte-identical (SHA-256
+`b53cb3c66dd8275a269a3025a921215ff84fe9a8c3c03eb86b10593dda08e28a`);
+the extra Detail screenshot showed standard-size text despite large Today text.
+
+Corrective scope: explicitly pass the active text size to Detail sheets; expand
+score breakdown, publisher, field/source metadata, badges and Settings row
+layouts where the audit found clipping; scale mono labels relative to body;
+keep real 44pt Done/Share controls and readable copy feedback for six seconds
+with cancellation on repeat; preserve native tab and provide a Settings bottom
+safe-area gap; strengthen the audited foregrounds and selected checkbox
+contrast; collect distinct prompt screenshots and require actual enlarged text.
+Retry only the observed XCTest runtime timeout (domain
+`com.apple.xcode.xctest.accessibilityAudit`, code -56), at most twice; each attempt
+still runs .all, every real reported issue remains a failure, and exhausting
+the timeout fails the test. All 9 methods, 38+7 captures and existing gates
+remain required. An identical restored Compare state is valid, not a separate
+visual result.
+
+New simulator result, full image review and any necessary Figma accessibility
+variant updates are pending; this entry records observed failure evidence and
+the corrective implementation, not a completed review.

@@ -40,7 +40,7 @@ enum SRFont {
         case .captionMedium: return ("Geist-Medium", 12, 16, 0, .caption)
         case .promptBody: return ("GeistMono-Regular", 13, 20, 0, .body)
         case .monoBody: return ("GeistMono-Regular", 12, 16, 0, .caption)
-        case .monoLabel: return ("GeistMono-Medium", 11, 14, 0.4, .caption2)
+        case .monoLabel: return ("GeistMono-Medium", 11, 14, 0.4, .body)
         }
     }
 }
