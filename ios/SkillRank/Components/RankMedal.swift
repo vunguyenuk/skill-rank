@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Huy chương thay số hạng ở đầu dòng skill (ý của Vu, 29/12): dùng đúng huy chương emoji của Apple.
 /// Hạng 1 🥇, hạng 2 🥈, hạng 3 🥉, từ hạng 4 là 🏅.
+/// Cỡ chữ 30 cho phần huy chương nhìn thấy khoảng 20×30, khớp Figma (bản "Huy chương emoji Apple · 29/12").
+/// Đĩa huy chương nằm thấp trong khung chữ emoji, nên nhích lên 4 điểm để tâm đĩa trùng dòng tên.
 /// Cỡ cố định như một hình vẽ. VoiceOver đọc "Hạng N" thay cho tên emoji.
 struct RankMedal: View {
     let rank: Int
@@ -17,7 +19,9 @@ struct RankMedal: View {
 
     var body: some View {
         Text(emoji)
-            .font(.system(size: 22))
+            .font(.system(size: 30))
+            .fixedSize()
+            .offset(y: -4)
             .frame(width: 28, height: 28)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.choose("Rank \(rank)", "Hạng \(rank)"))
