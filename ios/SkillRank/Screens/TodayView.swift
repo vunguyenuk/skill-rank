@@ -141,6 +141,9 @@ struct TodayView: View {
                 SkillDetailView(skill: skill, board: board)
                     // Preserve the active text size in the separately hosted sheet.
                     .environment(\.dynamicTypeSize, dynamicTypeSize)
+                    #if DEBUG
+                    .modifier(QATextSizeModifier())
+                    #endif
                     .presentationDetents([.large])
                     .presentationDragIndicator(.hidden)
                     .presentationCornerRadius(SR.Radius.sheet)

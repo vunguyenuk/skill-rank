@@ -306,7 +306,8 @@ private struct NativeTabAccentBridge: UIViewRepresentable {
 
 
 #if DEBUG
-private struct QATextSizeModifier: ViewModifier {
+/// Sheets do not inherit a dynamicTypeSize set on the root, so detail sheets apply it too.
+struct QATextSizeModifier: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if ProcessInfo.processInfo.environment["SKILLRANK_UI_LARGE_TEXT"] == "yes" {
             content.dynamicTypeSize(.accessibility3)

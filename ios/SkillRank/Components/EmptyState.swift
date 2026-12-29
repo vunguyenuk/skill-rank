@@ -46,7 +46,7 @@ struct EmptyState: View {
                         .background(Color.sr.actionSecondaryBg, in: Capsule())
                         .overlay(Capsule().strokeBorder(Color.sr.borderDefault, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
                 .padding(.top, SR.Space.s4)
             }
         }

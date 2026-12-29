@@ -83,3 +83,25 @@ visual result.
 New simulator result, full image review and any necessary Figma accessibility
 variant updates are pending; this entry records observed failure evidence and
 the corrective implementation, not a completed review.
+
+## Integrate updated base (conflict resolution; not visual approval)
+
+PR head `2e25dd7d9a5e826e6f249c287194ec265582cea4` diverged from
+`ios-b1-today` at `97d678ce6425f1ca0098a3f9075d45f622292ad8`
+(common ancestor `1a0ae2f436fc3cc4a3ef601b3e24d67f1a813b92`).
+Three-way merge verified exact GitHub blobs for all 19 PR files and the
+10 overlapping paths; manually resolved Settings, Detail, Today and XCTest.
+Keep the base's 3pt checkbox radius and Reduce Motion transitions while
+retaining the PR's black tick contrast, accessibility semantics, responsive
+action bar, measured Undo toast clearance and inherited Dynamic Type.
+Keep the base's selected bookmark glyph, DEBUG sheet text-size modifier,
+rank medals, size-specific icons and extra expanded-list review capture.
+Do not adopt the base's blanket XCTExpectFailure for accessibility audits:
+the PR's strict real-issue gate and narrowly scoped runtime retry remain.
+Existing required 38 XCTest + 7 live captures remain unchanged.
+
+Local verification: all 13 traceability tests passed; app Swift syntax parsed
+and complete XCTest source typechecked with the installed simulator SDK.
+Full app typecheck remains blocked by the host macro-server sandbox failure;
+the exact merge-head pull_request simulator workflow and actual Figma
+comparison of the required screenshots are still necessary.

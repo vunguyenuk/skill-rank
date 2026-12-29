@@ -1,12 +1,20 @@
 import SwiftUI
+import UIKit
 
 /// Icon của Teera (Hugeicons Stroke Rounded), tô theo màu chữ hoặc màu truyền vào.
+/// Ở cỡ 14, 16 và 24 dùng bản "-s14/-s16/-s24" vẽ sẵn để nét luôn dày 1.5 như Figma
+/// (icon gốc vẽ cho cỡ 20; thu nhỏ thì nét mảnh đi, phóng to thì nét dày lên).
 struct SRIcon: View {
     let name: String
     var size: CGFloat = 16
 
+    private var assetName: String {
+        let variant = "\(name)-s\(Int(size))"
+        return UIImage(named: variant) != nil ? variant : name
+    }
+
     var body: some View {
-        Image(name)
+        Image(assetName)
             .resizable()
             .frame(width: size, height: size)
             .accessibilityHidden(true)
@@ -442,6 +450,7 @@ struct DailyChart: View {
 /// Primary nền sáng rộng hết, Secondary viền, Ghost chỉ có chữ.
 struct SRButton: View {
     enum Style { case primary, secondary, ghost }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let title: String
     var icon: String?
@@ -452,10 +461,15 @@ struct SRButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: SR.Space.s8) {
-                if let icon { SRIcon(name: icon) }
+                if let icon {
+                    SRIcon(name: icon)
+                        .id(icon)
+                        .transition(reduceMotion ? .opacity : .srIconSwap)
+                }
                 Text(title).srFont(.labelMD).multilineTextAlignment(.center)
                     .padding(.vertical, SR.Space.s4)
             }
+            .animation(reduceMotion ? nil : .srIconSwap, value: icon)
             .foregroundStyle(style == .primary ? Color.sr.actionPrimaryFg : Color.sr.textPrimary)
             .padding(.horizontal, SR.Space.s20)
             .frame(maxWidth: (fullWidth ?? (style != .secondary)) ? .infinity : nil, minHeight: SR.Size.controlLg)
@@ -478,10 +492,46 @@ struct SRButton: View {
 }
 
 /// Bấm thì mờ đi một chút, như trạng thái Pressed của Teera.
+/// better-ui: bấm thì thu nhỏ còn 0.96 (không dưới 0.95), spring ngắn ngắt được.
+/// Lớp mờ 0.7 giữ làm dấu hiệu tĩnh (không chạy hoạt ảnh); bật Giảm chuyển động thì chỉ còn lớp mờ.
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+        PressableBody(configuration: configuration)
     }
+
+    private struct PressableBody: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+                .animation(reduceMotion ? nil : .spring(duration: 0.2, bounce: 0), value: configuration.isPressed)
+                .opacity(configuration.isPressed ? 0.7 : 1)
+        }
+    }
+}
+
+/// better-ui: đổi icon thì hiện dần (opacity 0→1), phóng từ 0.25 lên 1 và bớt nhoè (blur 4→0).
+struct IconSwapModifier: ViewModifier {
+    let hidden: Bool
+    func body(content: Content) -> some View {
+        content
+            .opacity(hidden ? 0 : 1)
+            .scaleEffect(hidden ? 0.25 : 1)
+            .blur(radius: hidden ? 4 : 0)
+    }
+}
+
+extension AnyTransition {
+    static var srIconSwap: AnyTransition {
+        .modifier(active: IconSwapModifier(hidden: true), identity: IconSwapModifier(hidden: false))
+    }
+}
+
+extension Animation {
+    /// Spring 0.3 giây, không nảy, dùng cho đổi icon.
+    static let srIconSwap = Animation.spring(duration: 0.3, bounce: 0)
 }
 
 /// "Toast" trong Figma: rộng hết, cao 56, bo 12, nền đảo màu, chữ 14 và nút hành động 16 Medium.

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Dòng skill trên bảng, theo component "Skill row" trong Figma:
-/// hạng (28) · khối skill · cột số · mũi tên, cách nhau 12, đệm trên dưới 16.
+/// huy chương hạng (28) · khối skill · cột số · mũi tên, cách nhau 12, đệm trên dưới 16.
 struct SkillRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let skill: BoardSkill
@@ -27,8 +27,7 @@ struct SkillRow: View {
         VStack(spacing: 0) {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: SR.Space.s8) {
-                    Text(String(format: "%02d", position))
-                        .srFont(.monoBody).foregroundStyle(Color.sr.textSecondary)
+                    RankMedal(rank: position)
                     skillBlock
                     numbers
                     meta
@@ -37,9 +36,8 @@ struct SkillRow: View {
                 .padding(.vertical, SR.Space.s16)
             } else {
             HStack(alignment: .top, spacing: SR.Space.s12) {
-                Text(String(format: "%02d", position))
-                    .srFont(.monoBody)
-                    .foregroundStyle(Color.sr.textSecondary)
+                // Huy chương emoji thay số hạng, canh giữa theo dòng tên.
+                RankMedal(rank: position)
                     .frame(height: nameLine)
 
                 // Cột điểm chỉ bám dòng tên và dòng repo; dòng meta trải hết chiều ngang tới mũi tên,
@@ -54,10 +52,8 @@ struct SkillRow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                // Icon arrow-right-01 của Teera, cỡ 16.
-                Image("teera-arrow-right-01")
-                    .resizable()
-                    .frame(width: 16, height: 16)
+                // Icon arrow-right-01 của Teera, cỡ 16, nét 1.5.
+                SRIcon(name: "teera-arrow-right-01", size: 16)
                     .foregroundStyle(Color.sr.iconSecondary)
                     .frame(width: SR.Size.disclosure, height: nameLine)
                     .accessibilityHidden(true)

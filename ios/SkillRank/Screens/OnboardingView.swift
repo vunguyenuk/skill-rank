@@ -325,7 +325,7 @@ struct NotifyTimeSheet: View {
                             .padding(.vertical, SR.Space.s4)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                         .accessibilityIdentifier("notify-preset-\(m)")
                         .accessibilityAddTraits(!choosingCustom && draft == m ? .isSelected : [])
                         presetDivider
@@ -364,7 +364,7 @@ struct NotifyTimeSheet: View {
                         .padding(.vertical, SR.Space.s4)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .accessibilityIdentifier("notify-custom")
                     .accessibilityAddTraits(choosingCustom ? .isSelected : [])
                     if choosingCustom {

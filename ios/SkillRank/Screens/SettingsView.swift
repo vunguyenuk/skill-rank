@@ -200,12 +200,13 @@ struct SettingsView: View {
     }
 }
 
-/// "SkillRank/Field Option": chấm màu 8 trong ô 18, tên Body/LG, ô chọn 22 bo 6.
+/// "SkillRank/Field Option": chấm màu 8 trong ô 18, tên Body/LG, ô chọn 22 bo 3.
 struct FieldOption: View {
     let field: SkillField
     let isSelected: Bool
     var showsDivider = true
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -220,15 +221,18 @@ struct FieldOption: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ZStack {
                     if isSelected {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.sr.accentEmber)
+                        // Góc ô tick 3: thẻ bo 16, ô cách mép 13 (16 − 13), cho góc trong và góc ngoài đồng tâm.
+                        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.sr.accentEmber)
                         SRIcon(name: "teera-tick-02", size: 14).foregroundStyle(Color.black)
                             .accessibilityHidden(true)
+                            .transition(reduceMotion ? .opacity : .srIconSwap)
                     } else {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .strokeBorder(Color.sr.textSecondary, lineWidth: 1.5)
                     }
                 }
                 .frame(width: 22, height: 22)
+                .animation(reduceMotion ? nil : .srIconSwap, value: isSelected)
             }
             .padding(.vertical, SR.Space.s12)
             .frame(minHeight: 48)
