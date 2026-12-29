@@ -39,7 +39,7 @@ final class SkillRankUITests: XCTestCase {
     // Native floating tabs permit content to scroll underneath their glass surface.
     // isHittable alone can be true for a partially obscured control. Evidence of
     // the final board action must show the entire control clear of the tab.
-    private func revealAboveFloatingTab(_ element: XCUIElement, in app: XCUIApplication) {
+    private func revealAboveFloatingTab(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 6) {
         let todayTab = tab("Today", app: app)
         XCTAssertTrue(todayTab.waitForExistence(timeout: 5), "Native Today tab must exist")
         func hasClearance() -> Bool {
@@ -51,8 +51,8 @@ final class SkillRankUITests: XCTestCase {
                 && app.frame.contains(control)
         }
 
-        reveal(element, in: app)
-        for _ in 0..<6 {
+        reveal(element, in: app, maxSwipes: maxSwipes)
+        for _ in 0..<maxSwipes {
             if hasClearance() { break }
             app.swipeUp(velocity: .slow)
         }
@@ -428,5 +428,34 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(promptText.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(promptText.frame.height, 58, "Large-text prompt must not silently fall back to standard text")
         capture("skill-detail-prompts-accessibility-large-light", app: app)
+
+        // In addition to the unchanged ten-screen, forty-group strict audit,
+        // exercise the two formerly problematic scroll surfaces at real AX3.
+        // Extra captures do not replace any of the 38 required XCTest images.
+        app.terminate()
+        app = launch(saved: true, appearance: "light")
+        tap(app.buttons["Settings"], in: app)
+        let fieldsHeading = app.staticTexts["YOUR FIELDS"].firstMatch
+        revealAboveFloatingTab(fieldsHeading, in: app, maxSwipes: 16)
+        XCTAssertGreaterThan(fieldsHeading.frame.height, 25, "Settings section heading must scale at AX3")
+        attachReview("settings-accessibility-large-light", app: app)
+        let axAppearance = app.buttons["appearance-picker"]
+        revealAboveFloatingTab(axAppearance, in: app, maxSwipes: 16)
+        XCTAssertGreaterThanOrEqual(axAppearance.frame.height, 44)
+        attachReview("settings-appearance-accessibility-large-light", app: app)
+        tap(app.buttons["Back to Today"], in: app)
+        tap(tab("Saved", app: app), in: app)
+        let compare = app.buttons["Compare the Two"]
+        revealAboveFloatingTab(compare, in: app, maxSwipes: 16)
+        compare.tap()
+        let metricsTitle = app.staticTexts["compare-metrics-title"].firstMatch
+        revealAboveFloatingTab(metricsTitle, in: app, maxSwipes: 16)
+        XCTAssertGreaterThan(metricsTitle.frame.height, 25, "Compare section heading must scale at AX3")
+        attachReview("compare-accessibility-large-light", app: app)
+        let axKeep = app.buttons["Keep qa-alpha"]
+        revealAboveFloatingTab(axKeep, in: app, maxSwipes: 16)
+        XCTAssertGreaterThanOrEqual(axKeep.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(axKeep.frame.width, 44)
+        attachReview("compare-keep-accessibility-large-light", app: app)
     }
 }

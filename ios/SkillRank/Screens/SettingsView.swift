@@ -17,6 +17,7 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance = "dark"
     @AppStorage(L10n.key) private var language = "system"
     @State private var legalLinkFailed = false
+    @State private var scrollPosition = ScrollPosition(idType: String.self)
 
     private var selected: Set<String> {
         Set(selectedFieldsRaw.split(separator: ",").map(String.init).filter { !$0.isEmpty })
@@ -30,9 +31,12 @@ struct SettingsView: View {
                 .padding(.top, SR.Space.s8)
                 .padding(.bottom, SR.Space.s8)
                 .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
-            List {
-                Group {
+            ScrollView {
+                // Only five finite sections; keep their text and controls
+                // mounted during Dynamic Type reflow, with stable scroll IDs.
+                VStack(alignment: .leading, spacing: 24) {
                     ScreenHeader(title: L10n.t("Settings"))
+                        .id("settings-title")
 
                     section(L10n.t("YOUR FIELDS"), footnote: L10n.choose("\"For you\" on Today puts these fields first.", "Mục Dành cho bạn ưu tiên những lĩnh vực này.")) {
                         VStack(spacing: 0) {
@@ -47,6 +51,7 @@ struct SettingsView: View {
                         .padding(.leading, SR.Space.s16)
                         .padding(.trailing, SR.Space.s12)
                     }
+                    .id("settings-fields")
 
                     section(L10n.t("NOTIFICATIONS"), footnote: L10n.t("Safety alerts report Warn or Fail found during daily checks of recently ranked skills. They aren't continuous monitoring, and delivery depends on iOS. Manage notification permission in iPhone Settings.")) {
                         VStack(spacing: 0) {
@@ -60,6 +65,7 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    .id("settings-notifications")
 
                     section(L10n.t("APPEARANCE"), footnote: L10n.t("Choose how SkillRank looks.")) {
                         settingValueLayout {
@@ -71,6 +77,9 @@ struct SettingsView: View {
                                 Text(L10n.t("Dark")).tag("dark")
                             }
                             .pickerStyle(.menu)
+                            .labelsHidden()
+                            .frame(minHeight: 44)
+                            .accessibilityLabel(L10n.t("Appearance"))
                             .accessibilityIdentifier("appearance-picker")
                             .tint(Color.sr.textSecondary)
                         }
@@ -78,6 +87,7 @@ struct SettingsView: View {
                         .frame(minHeight: 52)
                         .padding(.horizontal, SR.Space.s16)
                     }
+                    .id("settings-appearance")
 
                     section(L10n.choose("LANGUAGE", "NGÔN NGỮ"), footnote: L10n.choose("Changing language returns you to Today. Skill names and source descriptions remain in their original language.", "Đổi ngôn ngữ sẽ trở về Hôm nay. Tên skill và mô tả từ nguồn giữ nguyên ngôn ngữ gốc.")) {
                         settingValueLayout {
@@ -90,6 +100,9 @@ struct SettingsView: View {
                                 Text("Tiếng Việt").tag("vi")
                             }
                             .pickerStyle(.menu)
+                            .labelsHidden()
+                            .frame(minHeight: 44)
+                            .accessibilityLabel(L10n.choose("Language", "Ngôn ngữ"))
                             .accessibilityIdentifier("language-picker")
                             .tint(Color.sr.textSecondary)
                         }
@@ -97,6 +110,7 @@ struct SettingsView: View {
                         .frame(minHeight: 52)
                         .padding(.horizontal, SR.Space.s16)
                     }
+                    .id("settings-language")
 
                     section(L10n.choose("LEGAL & SUPPORT", "PHÁP LÝ & HỖ TRỢ"), footnote: L10n.choose("Policies and support open in your browser. Source and safety information is in each skill’s details.", "Chính sách và hỗ trợ mở trong trình duyệt. Thông tin nguồn và an toàn nằm trong chi tiết skill.")) {
                         VStack(spacing: 0) {
@@ -122,18 +136,17 @@ struct SettingsView: View {
                             .frame(minHeight: 52)
                         }
                     }
+                    .id("settings-legal")
                 }
-                .listRowInsets(EdgeInsets(top: 0, leading: SR.Space.s20, bottom: 0, trailing: SR.Space.s20))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
+                .scrollTargetLayout()
+                .padding(.horizontal, SR.Space.s20)
+                .padding(.top, SR.Space.s8)
+                .padding(.bottom, SR.Space.s20)
             }
-            .listStyle(.plain)
-            .listRowSpacing(24)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, SR.Space.s8, for: .scrollContent)
-            .contentMargins(.bottom, SR.Space.s20, for: .scrollContent)
-            .clipped()
-            .padding(.bottom, SR.Size.controlLg + SR.Space.s20)
+            .scrollPosition($scrollPosition, anchor: .center)
+            Color.sr.bgCanvas
+                .frame(height: SR.Size.controlLg + SR.Space.s20)
+                .accessibilityHidden(true)
         }
         .background(Color.sr.bgCanvas)
         .toolbar(.hidden, for: .navigationBar)
@@ -181,6 +194,8 @@ struct SettingsView: View {
             Text(footnote)
                 .srSemanticFont(.bodyLG)
                 .foregroundStyle(Color.sr.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -312,7 +327,7 @@ struct SettingsToggleRow: View {
     var body: some View {
         Toggle(isOn: $isOn) {
             Text(label)
-                .srFont(.bodyLG)
+                .srSemanticFont(.bodyLG)
                 .foregroundStyle(Color.sr.textPrimary)
         }
         .tint(Color.sr.accentEmber)

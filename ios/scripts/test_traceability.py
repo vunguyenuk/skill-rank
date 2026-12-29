@@ -1,6 +1,7 @@
 """Regression tests for the gate; fixture statuses below are simulated, not CI evidence."""
 import copy
 import unittest
+from unittest import mock
 import traceability as t
 from qa_contract import (
     UI_TESTS, UI_SHOTS, SMOKE_SHOTS, UI_TEST_GROUPS, UI_AUDIT_SCREENS, UI_AUDIT_GROUPS,
@@ -45,6 +46,27 @@ class TraceabilityTests(unittest.TestCase):
         changed = copy.deepcopy(self.manifest)
         changed["invariants"][1]["pattern"] = "nonexistent-typography-token"
         self.assertTrue(any("source invariant failed" in e for e in t.validate_manifest(changed)))
+
+    def test_compare_history_anchor_and_shared_meter_width_fail_closed(self):
+        original = t.read_text
+        cases = [
+            ('scrollPosition.scrollTo(id: "compare-history-chart", anchor: .top)',
+             'scrollPosition.scrollTo(id: "compare-score", anchor: .top)', "INV-04"),
+            ('proposal: .init(width: meterWidth, height: meterHeight)',
+             'proposal: .init(width: meterWidth / 2, height: meterHeight)', "INV-05"),
+            ('proposal: .init(width: bounds.width, height: meterHeight)',
+             'proposal: .init(width: bounds.width / 2, height: meterHeight)', "INV-05"),
+        ]
+        for before, after, invariant in cases:
+            def changed(path):
+                value = original(path)
+                if path.name == "CompareView.swift":
+                    self.assertIn(before, value)
+                    return value.replace(before, after, 1)
+                return value
+            with mock.patch.object(t, "read_text", side_effect=changed):
+                errors = t.validate_manifest(self.manifest)
+                self.assertTrue(any(invariant + ": source invariant failed" in e for e in errors), errors)
 
     def test_exact_device_size_partition(self):
         verify_ui_test_groups()

@@ -262,3 +262,61 @@ results and 45-image Figma comparison are not yet verified. Figma
 file access succeeded, but design reconciliation must follow the next
 actual simulator evidence, particularly the deliberately more readable
 native section typography and native list viewport, before merging.
+
+## Run #89 — strict audits improved to 7/9 cases, native List regression
+
+- [Run #89](https://github.com/vunguyenuk/skill-rank/actions/runs/52560201533),
+  pull_request exact head `b17ccb9ddcadcc5e3ddfb802705ff3e4cfda00b8`,
+  named base `97d678ce6425f1ca0098a3f9075d45f622292ad8`,
+  checkout `c7ffa12a84c41fed768af991de43ef019b57b45e`.
+- Build, unsigned release, 16/16 preflight unit tests, 42 offline tests,
+  one live decode and both automated image validators pass. All 40 audit
+  groups completed, including Compare text clipping after two bounded
+  retries. 7/9 XCTest cases pass; welcome and Detail now pass in addition
+  to the other prior successes. Compare and Settings remain failed,
+  with 52 audit issues (3 contrast, 14 clipping, 35 Dynamic Type).
+  Trace report and required iOS QA correctly fail.
+- [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52560201533/artifacts/18166043155)
+  downloaded and verified SHA-256
+  `3d47ea968766beccfaf08f529a997457ad929712151df4db23116817a1abb8fc`.
+  Report exact revision and actual 38 XCTest + seven live files verified.
+  Normal light prompt SHA-256
+  `09320e5f5059e969bcfc5fdb56434aa80f255a8733d31dc508cd7fd5b5e702f2`
+  is distinct from AX3
+  `1832ec640daf0f91db56580afef0fd6fc4b225a32283aa4e56ec8ee784151a07`.
+  No visual approval.
+- Diagnostic screenshots from both failing XCTest methods inspected.
+  In the normal-size lower Compare viewport the chart and two Keep
+  buttons are visibly present, yet all report clipping and unsupported
+  font sizes during audit resizing. Entire lower Settings section texts
+  likewise report unsupported sizes including already-native body fonts.
+  This distribution suggests lost/recycled view identities/viewport
+  geometry during size reflow rather than truly fixed fonts. Native List
+  also visibly adds duplicated Appearance/Language picker titles.
+  Figma original Compare (347:8992) and Settings (197:15262) screenshots
+  inspected; the duplicate picker titles are a confirmed deviation.
+  Native tab remains present in the failed artifact. Typography changes
+  remain subject to design reconciliation.
+
+Next revision: replace the two finite native List layouts with eagerly
+mounted ScrollView/VStack content and distinct semantic scroll targets.
+Use native ScrollPosition so reading position survives layout reflow,
+with a separate canvas spacer rather than a clipping/padding modifier
+around the scroll itself. Keep the same Compare data and live history
+target. The metric layout now shares the exact same measured meter width
+in both normal and stacked modes, with stable value/meter identities;
+Keep buttons also preserve identity when stacking. Use scalable
+subheadline metric labels, stable native picker labels and a 44-point
+minimum picker target. Remove the duplicated picker title while retaining
+its accessible name. Retain the successful welcome/Detail fixes.
+
+No changes to required XCTest method/capture counts, 40 audit groups,
+issue acceptance policy, or workflow. Traceability's two source-pattern
+invariants are updated to verify the semantically equivalent actual
+history target and the shared-width layout explicitly in both modes.
+Added a negative regression test for both source invariants and extra
+actual AX3 Settings/Compare interaction assertions/captures in the
+existing required large-text XCTest. Extra captures do not replace the
+45 required images. Local 17/17 preflight regression tests and exact
+traceability contract pass. Apple SDK unavailable in this environment,
+so simulator compile, audit and full 45-image/Figma review are pending.
