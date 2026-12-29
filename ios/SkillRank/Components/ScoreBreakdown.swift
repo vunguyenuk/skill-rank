@@ -62,16 +62,8 @@ enum ScoreParts {
     }
 
     private static func shortDate(_ date: String) -> String? {
-        let parse = DateFormatter()
-        parse.locale = Locale(identifier: "en_US_POSIX")
-        parse.timeZone = TimeZone(identifier: "UTC")
-        parse.dateFormat = "yyyy-MM-dd"
-        guard let d = parse.date(from: date) else { return nil }
-        let out = DateFormatter()
-        out.locale = Locale(identifier: "en_US")
-        out.timeZone = TimeZone(identifier: "UTC")
-        out.dateFormat = "MMM d"
-        return out.string(from: d)
+        guard let d = SRDate.boardDay(date) else { return nil }
+        return SRDate.shortDay(d)
     }
 }
 

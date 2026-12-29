@@ -64,7 +64,13 @@ struct RootView: View {
         tabAppearance == "system" ? nil : (tabAppearance == "light" ? .light : .dark)
     }
 
-    enum AppTab: Hashable { case today, saved }
+    /// Thứ tự tab và icon của Teera ở một chỗ, để cầu nối tô màu thanh tab luôn khớp số tab thật.
+    enum AppTab: Hashable, CaseIterable {
+        case today, saved
+        var outlineIcon: String { self == .today ? "teera-sun-03" : "teera-library" }
+        var solidIcon: String { self == .today ? "teera-sun-03-solid" : "teera-library-solid" }
+        var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+    }
 
     /// Bản dựng thử trên máy Mac của GitHub mở thẳng vào app để chụp màn Today và chi tiết.
     private var skipsOnboarding: Bool {
@@ -99,6 +105,14 @@ struct RootView: View {
         return Image(outline).renderingMode(.template)
     }
 
+    /// Mã skill từ liên kết skillrank://skill/<key> (dạng "chủ/kho#tên" hay "~#tên" như bộ gom ghi):
+    /// chỉ nhận chuỗi ngắn, không có khoảng trắng hay ký tự điều khiển. Liên kết lạ thì chỉ mở Today, không tìm gì.
+    static func isValidSkillKey(_ key: String) -> Bool {
+        guard !key.isEmpty, key.count <= 300 else { return false }
+        let banned = CharacterSet.whitespacesAndNewlines.union(.controlCharacters).union(.illegalCharacters)
+        return !key.unicodeScalars.contains(where: banned.contains)
+    }
+
     private var tabs: some View {
         // Icon của Teera: tab đang chọn dùng bản tô đặc, như trong Figma.
         TabView(selection: $selection) {
@@ -107,7 +121,7 @@ struct RootView: View {
                     .toolbarColorScheme(tabColorScheme, for: .tabBar)
             } label: {
                 Label { Text(L10n.t("Today")) } icon: {
-                    nativeTabIcon(outline: "teera-sun-03", solid: "teera-sun-03-solid", selected: selection == .today)
+                    nativeTabIcon(outline: AppTab.today.outlineIcon, solid: AppTab.today.solidIcon, selected: selection == .today)
                 }
             }
             Tab(value: AppTab.saved) {
@@ -115,13 +129,14 @@ struct RootView: View {
                     .toolbarColorScheme(tabColorScheme, for: .tabBar)
             } label: {
                 Label { Text(L10n.t("Saved")) } icon: {
-                    nativeTabIcon(outline: "teera-library", solid: "teera-library-solid", selected: selection == .saved)
+                    nativeTabIcon(outline: AppTab.saved.outlineIcon, solid: AppTab.saved.solidIcon, selected: selection == .saved)
                 }
             }
         }
         .tint(Color.sr.accentEmberText)
         .background {
-            NativeTabAccentBridge(selectedIndex: selection == .today ? 0 : 1,
+            NativeTabAccentBridge(selectedIndex: selection.index,
+                                  icons: AppTab.allCases.map { ($0.outlineIcon, $0.solidIcon) },
                                   dark: (tabColorScheme ?? colorScheme) == .dark)
                 .frame(width: 0, height: 0)
                 .allowsHitTesting(false)
@@ -133,7 +148,7 @@ struct RootView: View {
             selection = .today
             if url.host == "skill" {
                 let key = url.pathComponents.dropFirst().joined(separator: "/").removingPercentEncoding ?? ""
-                if !key.isEmpty { store.pendingSkillKey = key }
+                if Self.isValidSkillKey(key) { store.pendingSkillKey = key }
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -194,18 +209,22 @@ struct RootView: View {
 /// UITabBarItems with original-color selected glyphs and selected title tint.
 private struct NativeTabAccentBridge: UIViewRepresentable {
     let selectedIndex: Int
+    /// (outline, solid) theo đúng thứ tự tab; số tab lấy từ AppTab nên thêm tab không làm cầu nối lặng lẽ ngừng tô màu.
+    let icons: [(String, String)]
     let dark: Bool
 
     func makeUIView(context: Context) -> Probe { Probe(frame: .zero) }
 
     func updateUIView(_ view: Probe, context: Context) {
         view.selectedIndex = selectedIndex
+        view.icons = icons
         view.dark = dark
         view.schedule()
     }
 
     final class Probe: UIView {
         var selectedIndex = 0
+        var icons: [(String, String)] = []
         var dark = true
         private var scheduled = false
         private var lastKey: String?
@@ -233,7 +252,7 @@ private struct NativeTabAccentBridge: UIViewRepresentable {
         }
 
         private func findTabBar(in view: UIView) -> UITabBar? {
-            if let bar = view as? UITabBar, bar.items?.count == 2 { return bar }
+            if let bar = view as? UITabBar, bar.items?.count == icons.count { return bar }
             for child in view.subviews {
                 if let bar = findTabBar(in: child) { return bar }
             }
@@ -242,7 +261,8 @@ private struct NativeTabAccentBridge: UIViewRepresentable {
 
         private func apply() {
             guard let window, let bar = findTabBar(in: window),
-                  let items = bar.items, items.count == 2 else { return }
+                  let items = bar.items, !icons.isEmpty, items.count == icons.count,
+                  items.indices.contains(selectedIndex) else { return }
             let accent = UIColor(hex: dark ? 0xFA681D : 0xB8430A)
             let textAccent = UIColor(hex: dark ? 0xFCA777 : 0xB8430A)
             let identities = items.map { ObjectIdentifier($0) }
@@ -258,11 +278,9 @@ private struct NativeTabAccentBridge: UIViewRepresentable {
             lastKey = key
 
             bar.tintColor = accent
-            let outlines = ["teera-sun-03", "teera-library"]
-            let solids = ["teera-sun-03-solid", "teera-library-solid"]
             for (index, item) in items.enumerated() {
-                let colored = UIImage(named: solids[index])?.withTintColor(accent, renderingMode: .alwaysOriginal)
-                let outline = UIImage(named: outlines[index])?.withRenderingMode(.alwaysTemplate)
+                let colored = UIImage(named: icons[index].1)?.withTintColor(accent, renderingMode: .alwaysOriginal)
+                let outline = UIImage(named: icons[index].0)?.withRenderingMode(.alwaysTemplate)
                 item.selectedImage = colored
                 item.image = index == selectedIndex ? colored : outline
                 item.setTitleTextAttributes([.foregroundColor: textAccent], for: .selected)

@@ -24,7 +24,7 @@ struct SavedView: View {
     private var shown: [SavedSkill] {
         let q = query.trimmingCharacters(in: .whitespaces)
         return saved.items.filter { item in
-            (field == nil || (item.fields ?? []).contains(field!.rawValue))
+            (field.map { (item.fields ?? []).contains($0.rawValue) } ?? true)
                 && (q.isEmpty || item.name.localizedCaseInsensitiveContains(q)
                     || (item.summary ?? "").localizedCaseInsensitiveContains(q))
         }

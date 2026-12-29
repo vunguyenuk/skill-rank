@@ -669,7 +669,7 @@
           "symbol": "CompareView"
         },
         {
-          "path": "ios/SkillRank/Screens/CompareView.swift",
+          "path": "ios/SkillRank/Components/CompareHint.swift",
           "symbol": "CompareHint"
         },
         {
@@ -772,7 +772,7 @@
           "symbol": "SettingsView"
         },
         {
-          "path": "ios/SkillRank/Data/Board.swift",
+          "path": "ios/SkillRank/Data/L10n.swift",
           "symbol": "L10n"
         },
         {

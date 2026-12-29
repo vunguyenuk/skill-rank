@@ -5,6 +5,7 @@ import UIKit
 /// Mọi số lấy thẳng từ latest.json của bộ gom; số nào bộ gom chưa có thì ghi "—".
 struct SkillDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     let skill: BoardSkill
     let board: Board
 
@@ -125,7 +126,7 @@ struct SkillDetailView: View {
                     .frame(minHeight: SR.Size.controlLg)
             }
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
         .frame(maxWidth: .infinity)
         .background(Color.sr.bgRaised)
     }
@@ -241,9 +242,13 @@ struct SkillDetailView: View {
             if !installBlocked {
                 SRButton(title: copied == .install ? L10n.t("Copied — paste prompt") : L10n.t("Copy Install Prompt"),
                          icon: "teera-copy-01", style: .primary) { copy(.install) }
+                    // Điều khiển bằng giọng nói: thêm tên ngắn dễ nói.
+                    .accessibilityInputLabels([L10n.t("Copy Install Prompt"), L10n.choose("Copy prompt", "Sao chép prompt"), L10n.choose("Install", "Cài đặt")])
             }
             SRButton(title: saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save"),
                      icon: "teera-library", style: .secondary) { toggleSave(showToast: true) }
+                .accessibilityInputLabels([saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save"),
+                                           L10n.choose("Bookmark", "Đánh dấu")])
         }
         .padding(.horizontal, SR.Space.s20)
         .padding(.top, SR.Space.s12)
@@ -274,8 +279,12 @@ struct SkillDetailView: View {
         guard showToast else { withAnimation(reduceMotion ? nil : .default) { toast = nil }; return }
         let message = wasSaved ? L10n.choose("Removed \(skill.name)", "Đã xóa \(skill.name)") : L10n.choose("Saved \(skill.name)", "Đã lưu \(skill.name)")
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { toast = message }
+        UIAccessibility.post(notification: .announcement,
+                             argument: L10n.choose("\(message). Undo available.", "\(message). Có thể hoàn tác."))
+        // VoiceOver bật thì giữ nút Undo tới khi người dùng đóng trang, như màn Saved.
+        guard !voiceOverEnabled else { return }
         Task {
-            try? await Task.sleep(for: .seconds(SR.Motion.toastDuration))
+            try? await Task.sleep(for: .seconds(SR.Motion.undoToastDuration))
             if toast == message { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { toast = nil } }
         }
     }
@@ -333,18 +342,9 @@ enum ScoreText {
     }
 
     private static func nextDay(after date: String) -> String? {
-        let parse = DateFormatter()
-        parse.calendar = Calendar(identifier: .gregorian)
-        parse.locale = Locale(identifier: "en_US_POSIX")
-        parse.timeZone = TimeZone(identifier: "UTC")
-        parse.dateFormat = "yyyy-MM-dd"
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = .gmt
-        guard let d = parse.date(from: date), let next = cal.date(byAdding: .day, value: 1, to: d) else { return nil }
-        let out = DateFormatter()
-        out.locale = Locale(identifier: "en_US")
-        out.timeZone = TimeZone(identifier: "UTC")
-        out.dateFormat = "MMM d"
-        return out.string(from: next)
+        guard let d = SRDate.boardDay(date), let next = cal.date(byAdding: .day, value: 1, to: d) else { return nil }
+        return SRDate.shortDay(next)
     }
 }
