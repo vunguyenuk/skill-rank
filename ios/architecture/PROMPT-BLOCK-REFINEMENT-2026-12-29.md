@@ -105,3 +105,48 @@ and complete XCTest source typechecked with the installed simulator SDK.
 Full app typecheck remains blocked by the host macro-server sandbox failure;
 the exact merge-head pull_request simulator workflow and actual Figma
 comparison of the required screenshots are still necessary.
+
+## Run #86 — exact merged-base failure evidence and corrective scope
+
+- Pull request head: `0a5ec2483b2a31a47be5c1e8b84303bf031fb03e`.
+- Current named base: `97d678ce6425f1ca0098a3f9075d45f622292ad8`.
+- Tested pull_request checkout: `7b8a34d594bd1802296db45687cd51fad629a273`.
+- [Run #86](https://github.com/vunguyenuk/skill-rank/actions/runs/52516800790)
+  completed failure; 5/9 XCTest methods failed with 36 failures. 42 unit tests,
+  one live test, and simulator/release compilation passed. Traceability and
+  required iOS QA correctly blocked release.
+- [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52516800790/artifacts/18146302272)
+  downloaded and SHA-256 verified:
+  `c97c37b7be20a8f7f5207c864d752a653457f24920ff9e2e10892cfb0f3efe3c`.
+  The report confirms exact revision identity and all 38 required XCTest and
+  seven live screenshots. The screenshot validator passed; this is not
+  visual approval. Normal/AX3 prompt images differ (SHA-256
+  `09320e5f5059e969bcfc5fdb56434aa80f255a8733d31dc508cd7fd5b5e702f2` and
+  `464b12224d659f66e7523755de9194a1309639149f551403c1979e6e01dbf880`).
+- Diagnostic images and audit element crops inspected: welcome preview
+  combined-label bounds and fixed score height, field row separator inside
+  button bounds, and AX3 labels. The audit reported contrast and clipped
+  text on welcome, contrast on five field rows, unsupported Dynamic Type
+  on the step label and 15 AX3 elements, and audit-service timeout (-56)
+  on four screens. No full Figma visual comparison was performed.
+
+Corrections: replace pinned DEBUG/sheet Dynamic Type environments with
+the actual simulator system content size and inherited environment;
+partition the same nine XCTest methods exactly once between normal and AX3
+batches. Assert both result sets, all 32 screen/group audit completions,
+and no skipped, duplicate, unexpected, failed or accepted issues. Retain
+every audit type (union equals .all), with the existing bounded -56 retry
+per type group to isolate audit-service timeouts. Preserve original and
+merged result bundles for attachments. Allow 90 rather than 60 job minutes
+for the strict checks, not fewer checks. Make welcome and rank rows
+flexible earlier, expose preview labels, separate field separators from
+button bounds, and use a semantic monospaced step font. Keep rank medals,
+icons and the full 45 required captures; the extra review capture is not
+a replacement. No blanket XCTExpectFailure or audit exception.
+
+Local Python traceability tests: 16/16 pass; the static contract validates
+11 requirements, 43 unit/live tests, nine XCTest methods and 45 screenshots.
+New simulator execution, all strict audit outcomes, and full actual Figma
+comparison remain pending; the cloud Linux environment cannot execute Xcode
+or access the local FigCraft bridge. This is corrective implementation
+evidence, not UI approval or permission to merge.

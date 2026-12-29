@@ -2,7 +2,10 @@
 import copy
 import unittest
 import traceability as t
-from qa_contract import UI_TESTS, UI_SHOTS, SMOKE_SHOTS
+from qa_contract import (
+    UI_TESTS, UI_SHOTS, SMOKE_SHOTS, UI_TEST_GROUPS, UI_AUDIT_SCREENS, UI_AUDIT_GROUPS,
+    verify_ui_test_groups, verify_ui_test_results, verify_ui_audit_results,
+)
 
 
 class TraceabilityTests(unittest.TestCase):
@@ -42,6 +45,37 @@ class TraceabilityTests(unittest.TestCase):
         changed = copy.deepcopy(self.manifest)
         changed["invariants"][1]["pattern"] = "nonexistent-typography-token"
         self.assertTrue(any("source invariant failed" in e for e in t.validate_manifest(changed)))
+
+    def test_exact_device_size_partition(self):
+        verify_ui_test_groups()
+        default, ax3 = UI_TEST_GROUPS
+        with self.assertRaises(ValueError):
+            verify_ui_test_groups(((default[0], default[1][1:]), ax3))
+        with self.assertRaises(ValueError):
+            verify_ui_test_groups(((default[0], default[1] + ax3[1]), ax3))
+        with self.assertRaises(ValueError):
+            verify_ui_test_groups((default, (ax3[0], default[1])))
+
+    def test_required_device_size_batch_results_fail_closed(self):
+        results = [f"Test Case '-[SkillRankUITests.SkillRankUITests {m}]' passed" for m in UI_TESTS]
+        verify_ui_test_results("\n".join(results))
+        for bad in (results[:-1], results + results[:1],
+                    results[:-1] + [results[-1].replace("passed", "skipped")],
+                    results[:-1] + [results[-1].replace("passed", "failed")],
+                    results + ["Test Case '-[SkillRankUITests.SkillRankUITests testUnexpected]' passed"]):
+            with self.assertRaises(ValueError):
+                verify_ui_test_results("\n".join(bad))
+        with self.assertRaises(ValueError):
+            verify_ui_test_results("\n".join(results), UI_TEST_GROUPS[1][1])
+
+    def test_all_audit_groups_must_complete_without_issues(self):
+        lines = [f"A11Y-AUDIT complete screen={screen} group={group}"
+                 for screen in UI_AUDIT_SCREENS for group in UI_AUDIT_GROUPS]
+        verify_ui_audit_results("\n".join(lines))
+        for bad in (lines[:-1], lines + lines[:1], lines + ["A11Y-AUDIT ISSUE screen=compare-dark"],
+                    lines + ["A11Y-AUDIT accepted screen=compare-dark"]):
+            with self.assertRaises(ValueError):
+                verify_ui_audit_results("\n".join(bad))
 
     def fixture_results(self):
         raw = {"head": "expected", "base": "base", "checkout": "merge",

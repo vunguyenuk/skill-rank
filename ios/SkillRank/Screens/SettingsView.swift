@@ -209,41 +209,46 @@ struct FieldOption: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Circle().fill(field.color).frame(width: 8, height: 8).frame(width: 18, height: 18)
-                    .accessibilityHidden(true)
-                Text(L10n.t(field.rawValue))
-                    .srFont(.bodyLG)
-                    .fontWeight(.medium)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                ZStack {
-                    if isSelected {
-                        // Góc ô tick 3: thẻ bo 16, ô cách mép 13 (16 − 13), cho góc trong và góc ngoài đồng tâm.
-                        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.sr.accentEmber)
-                        SRIcon(name: "teera-tick-02", size: 14).foregroundStyle(Color.black)
-                            .accessibilityHidden(true)
-                            .transition(reduceMotion ? .opacity : .srIconSwap)
-                    } else {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .strokeBorder(Color.sr.textSecondary, lineWidth: 1.5)
+        VStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 10) {
+                    Circle().fill(field.color).frame(width: 8, height: 8).frame(width: 18, height: 18)
+                        .accessibilityHidden(true)
+                    Text(L10n.t(field.rawValue))
+                        .srFont(.bodyLG)
+                        .fontWeight(.medium)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(Color.sr.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ZStack {
+                        if isSelected {
+                            // Góc ô tick 3: thẻ bo 16, ô cách mép 13 (16 − 13), cho góc trong và góc ngoài đồng tâm.
+                            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.sr.accentEmber)
+                            SRIcon(name: "teera-tick-02", size: 14).foregroundStyle(Color.black)
+                                .accessibilityHidden(true)
+                                .transition(reduceMotion ? .opacity : .srIconSwap)
+                        } else {
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .strokeBorder(Color.sr.textSecondary, lineWidth: 1.5)
+                        }
                     }
+                    .frame(width: 22, height: 22)
+                    .animation(reduceMotion ? nil : .srIconSwap, value: isSelected)
                 }
-                .frame(width: 22, height: 22)
-                .animation(reduceMotion ? nil : .srIconSwap, value: isSelected)
+                .padding(.vertical, SR.Space.s12)
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, SR.Space.s12)
-            .frame(minHeight: 48)
-            .overlay(alignment: .bottom) {
-                if showsDivider { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(L10n.t(field.rawValue))
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            // Keep the decorative low-contrast separator outside the button's
+            // accessibility/hit bounds, not part of the label contrast audit.
+            if showsDivider {
+                Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+                    .accessibilityHidden(true)
             }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel(L10n.t(field.rawValue))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 

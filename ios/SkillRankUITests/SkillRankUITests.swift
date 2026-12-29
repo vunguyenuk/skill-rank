@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class SkillRankUITests: XCTestCase {
     private func launch(mode: String = "normal", onboarded: Bool = true,
-                        saved: Bool = false, appearance: String = "dark", largeText: Bool = false, tips: Bool = false, expanded: Bool = false) -> XCUIApplication {
+                        saved: Bool = false, appearance: String = "dark", tips: Bool = false, expanded: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment = [
@@ -13,7 +13,6 @@ final class SkillRankUITests: XCTestCase {
             "SKILLRANK_UI_ONBOARDED": onboarded ? "yes" : "no",
             "SKILLRANK_UI_SAVED": saved ? "yes" : "no",
             "SKILLRANK_UI_APPEARANCE": appearance,
-            "SKILLRANK_UI_LARGE_TEXT": largeText ? "yes" : "no",
             "SKILLRANK_UI_TIPS": tips ? "yes" : "no",
             "SKILLRANK_UI_EXPANDED": expanded ? "yes" : "no"
         ]
@@ -83,26 +82,40 @@ final class SkillRankUITests: XCTestCase {
         let previous = continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = previous }
-        // XCTest's accessibility service can time out on a complex screen.
-        // Retry only the documented runtime failure observed in #79, never an
-        // accessibility issue. Every completed audit still runs .all.
-        for attempt in 1...3 {
-            do {
-                try app.performAccessibilityAudit(for: .all) { issue in
-                    let element = issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label)" } ?? "none"
-                    let accepted = Self.acceptedAuditIssue(screen: screen, issue: issue)
-                    print("A11Y-AUDIT \(accepted ? "accepted" : "ISSUE") screen=\(screen) type=\(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
-                    return accepted
+        // One .all request times out on complex screens (#86). Run the exact
+        // same set of audit types in bounded batches, never treating a timeout
+        // or a reported issue as a pass.
+        let isolated: XCUIAccessibilityAuditType = [.contrast, .textClipped, .dynamicType]
+        let groups: [(name: String, types: XCUIAccessibilityAuditType)] = [
+            ("contrast", .contrast),
+            ("textClipped", .textClipped),
+            ("dynamicType", .dynamicType),
+            ("remaining", XCUIAccessibilityAuditType.all.subtracting(isolated))
+        ]
+        XCTAssertEqual(groups.reduce(into: XCUIAccessibilityAuditType(rawValue: 0)) {
+            $0.formUnion($1.types)
+        }, .all, "Every accessibility audit type remains mandatory")
+        for group in groups {
+            for attempt in 1...3 {
+                do {
+                    try app.performAccessibilityAudit(for: group.types) { issue in
+                        let element = issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label)" } ?? "none"
+                        let accepted = Self.acceptedAuditIssue(screen: screen, issue: issue)
+                        print("A11Y-AUDIT \(accepted ? "accepted" : "ISSUE") screen=\(screen) type=\(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
+                        return accepted
+                    }
+                    print("A11Y-AUDIT complete screen=\(screen) group=\(group.name)")
+                    break
+                } catch {
+                    let failure = error as NSError
+                    if failure.domain == "com.apple.xcode.xctest.accessibilityAudit", failure.code == -56, attempt < 3 {
+                        print("A11Y-AUDIT retry screen=\(screen) group=\(group.name) attempt=\(attempt) error=\(error)")
+                        Thread.sleep(forTimeInterval: 1)
+                        continue
+                    }
+                    XCTFail("Accessibility audit could not run on \(screen) group=\(group.name): \(error)")
+                    break
                 }
-                return
-            } catch {
-                let failure = error as NSError
-                if failure.domain == "com.apple.xcode.xctest.accessibilityAudit", failure.code == -56, attempt < 3 {
-                    print("A11Y-AUDIT retry screen=\(screen) attempt=\(attempt) error=\(error)")
-                    continue
-                }
-                XCTFail("Accessibility audit could not run on \(screen): \(error)")
-                return
             }
         }
     }
@@ -296,7 +309,12 @@ final class SkillRankUITests: XCTestCase {
     }
 
     func testColdOfflineRetryAndCachedBoard() {
-        var app = launch(mode: "offline")
+        // The standard-size loading capture belongs to the normal-size batch.
+        var app = launch(mode: "loading")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Loading today’s board")).firstMatch.waitForExistence(timeout: 5))
+        capture("today-loading-dark", app: app)
+        app.terminate()
+        app = launch(mode: "offline")
         XCTAssertTrue(app.staticTexts["Can’t load today’s board"].waitForExistence(timeout: 5))
         capture("today-offline-dark", app: app)
         tap(app.buttons["Try Again"], in: app)
@@ -359,9 +377,9 @@ final class SkillRankUITests: XCTestCase {
     func testLoadingAndAccessibilityTextSize() {
         var app = launch(mode: "loading")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Loading today’s board")).firstMatch.waitForExistence(timeout: 5))
-        capture("today-loading-dark", app: app)
+        // The runner sets the actual simulator to AX3 for this entire method.
         app.terminate()
-        app = launch(onboarded: false, appearance: "light", largeText: true)
+        app = launch(onboarded: false, appearance: "light")
         tap(app.buttons["Get Started"], in: app)
         tap(app.buttons["Skip"], in: app)
         XCTAssertTrue(app.buttons["Not Now"].waitForExistence(timeout: 5))

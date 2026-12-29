@@ -353,6 +353,7 @@
       "compare-undo-beta"
     ],
     "testColdOfflineRetryAndCachedBoard": [
+      "today-loading-dark",
       "today-offline-dark",
       "today-cached-light"
     ],
@@ -366,7 +367,6 @@
       "today-search-empty-dark"
     ],
     "testLoadingAndAccessibilityTextSize": [
-      "today-loading-dark",
       "onboarding-notifications-accessibility-large-light",
       "notification-sheet-accessibility-large-light",
       "saved-empty-accessibility-large-light",
@@ -807,8 +807,8 @@
       ],
       "sources": [
         {
-          "path": "ios/SkillRank/App/SkillRankApp.swift",
-          "symbol": "QATextSizeModifier"
+          "path": "ios/scripts/run-ui-tests.py",
+          "symbol": "set_content_size"
         },
         {
           "path": "ios/SkillRank/Screens/OnboardingView.swift",
@@ -830,7 +830,8 @@
       "ui_tests": [
         "testLoadingAndAccessibilityTextSize",
         "testTodaySearchKeyboardAndDetailSave",
-        "testSafetyTipAndUncheckedDetail"
+        "testSafetyTipAndUncheckedDetail",
+        "testColdOfflineRetryAndCachedBoard"
       ],
       "unit_tests": [],
       "ui_shots": [

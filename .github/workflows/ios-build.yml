@@ -53,7 +53,7 @@ jobs:
     needs: trace-preflight
     # Apple chỉ nhận bản dựng bằng Xcode 26 (iOS 26 SDK) từ 28/4/2026.
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Verify exact tested checkout
@@ -203,30 +203,7 @@ jobs:
         working-directory: ios
         run: |
           set -euo pipefail
-          status=0
-          xcodebuild -project SkillRank.xcodeproj -scheme SkillRank \
-            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
-            -configuration Debug -derivedDataPath build \
-            -resultBundlePath ui-tests.xcresult \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
-            test-without-building 2>&1 | tee ui-tests.log | tail -100 || status=$?
-          # Preserve failure assertions even when a later test fills the tail.
-          grep -E 'Test Case .* (passed|failed|skipped)|error:|Executed [0-9]+ tests' ui-tests.log || true
-          if [ "$status" -ne 0 ]; then exit "$status"; fi
-          grep -Eq 'TEST( EXECUTE)? SUCCEEDED' ui-tests.log
-          python3 - <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-          sys.path.insert(0, 'scripts')
-          from qa_contract import UI_TESTS
-          log = Path('ui-tests.log').read_text()
-          expected = set(UI_TESTS)
-          pattern = r"Test Case '-\[SkillRankUITests\.SkillRankUITests (test\w+)\]' (passed|failed|skipped)"
-          results = re.findall(pattern, log)
-          assert len(results) == len(expected) and set(results) == {(m, 'passed') for m in expected}, results
-          print('Verified all 9 required XCTest methods passed without skips.')
-          PY
+          python3 scripts/run-ui-tests.py
       - name: Export XCTest attachments
         id: export
         if: always()
@@ -306,7 +283,8 @@ jobs:
             ios/test.log
             ios/live-test.log
             ios/ui-tests.log
-            ios/ui-tests.xcresult/
+            ios/ui-tests*.xcresult/
+            ios/ui-tests-*.log
             ios/ui-shots/
             ios/qa/
 

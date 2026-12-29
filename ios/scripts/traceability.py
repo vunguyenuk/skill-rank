@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-from qa_contract import UI_TESTS, UI_SHOTS, SMOKE_SHOTS
+from qa_contract import UI_TESTS, UI_SHOTS, SMOKE_SHOTS, UI_AUDIT_SCREENS, verify_ui_test_groups
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "ios/architecture/traceability.json"
@@ -94,7 +94,30 @@ def validate_manifest(manifest, root=ROOT):
     validator = read_text(root / VALIDATOR)
     for name in SMOKE_SHOTS:
         check(f'"{name}":' in validator, f"Missing smoke OCR contract: {name}")
-    check("-skip-testing" not in workflow and "-only-testing" not in workflow, "Workflow filters required XCTest UI interactions")
+    # Arbitrary test filters are still forbidden. The sole runner builds a
+    # disjoint exhaustive partition by real simulator content size, and checks
+    # each group plus the merged result and all audit screens.
+    runner = read_text(root / "ios/scripts/run-ui-tests.py")
+    check("-skip-testing" not in workflow and "-only-testing" not in workflow
+          and "-skip-testing" not in runner
+          and runner.count("-only-testing:") == 1
+          and 'f"-only-testing:SkillRankUITests/SkillRankUITests/{method}" for method in methods' in runner,
+          "Workflow or runner filters required XCTest UI interactions outside the exact partition")
+    try:
+        verify_ui_test_groups()
+    except ValueError as exc:
+        errors.append(str(exc))
+    check(workflow.count("python3 scripts/run-ui-tests.py") == 1, "Required device-size XCTest runner missing or duplicated")
+    for marker in ("verify_ui_test_groups()", "for size, methods in UI_TEST_GROUPS:",
+                   "verify_ui_test_results(contents, methods)", "verify_ui_test_results(contents)",
+                   "verify_ui_audit_results(contents)", "xcresulttool", "test-without-building"):
+        check(marker in runner, f"Required XCTest runner guard missing: {marker}")
+    audit_calls = re.findall(r'\baudit\("([\w-]+)"', source)
+    check(Counter(audit_calls) == Counter(UI_AUDIT_SCREENS), "All eight screen accessibility audits are required")
+    check("XCTExpectFailure" not in source, "Accessibility failures must not be expected or ignored")
+    check("XCUIAccessibilityAuditType.all.subtracting(isolated)" in source and
+          "Every accessibility audit type remains mandatory" in source and
+          "A11Y-AUDIT complete" in source, "Full accessibility audit group coverage missing")
     coverage = {key: Counter() for key in ("ui_tests", "unit_tests", "ui_shots", "smoke_shots")}
     sets = {"ui_tests": set(UI_TESTS), "unit_tests": set(all_units), "ui_shots": set(UI_SHOTS), "smoke_shots": set(SMOKE_SHOTS)}
     for req in reqs:
@@ -134,7 +157,7 @@ def validate_manifest(manifest, root=ROOT):
         check(matched, f"{invariant['id']}: source invariant failed: {invariant['description']}")
     check(set(inv_ids) == {"INV-01", "INV-02", "INV-03", "INV-04", "INV-05", "INV-06"} and len(inv_ids) == 6, "Current source invariants changed; explicit review required")
     check("continue-on-error: true" not in workflow, "Required pipeline permits failure")
-    for marker in ("id: xctest", "id: release", "id: trace_report", "needs: trace-preflight", "test-without-building", "if-no-files-found: error"):
+    for marker in ("id: xctest", "id: release", "id: trace_report", "needs: trace-preflight", "python3 scripts/run-ui-tests.py", "if-no-files-found: error"):
         check(marker in workflow, f"Required workflow guard missing: {marker}")
     return errors
 

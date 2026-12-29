@@ -22,56 +22,61 @@ struct SkillRow: View {
 
     /// Cao của dòng tên (Title/LG 20/28): hạng, điểm và mũi tên canh giữa theo dòng này.
     private let nameLine: CGFloat = 28
+    private var usesStackedLayout: Bool { dynamicTypeSize > .large }
 
     var body: some View {
         VStack(spacing: 0) {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: SR.Space.s8) {
-                    RankMedal(rank: position)
-                    skillBlock
-                    numbers
-                    meta
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, SR.Space.s16)
-            } else {
-            HStack(alignment: .top, spacing: SR.Space.s12) {
-                // Huy chương emoji thay số hạng, canh giữa theo dòng tên.
-                RankMedal(rank: position)
-                    .frame(height: nameLine)
-
-                // Cột điểm chỉ bám dòng tên và dòng repo; dòng meta trải hết chiều ngang tới mũi tên,
-                // để đủ chỗ cho "skills.sh · GitHub" như Figma.
-                VStack(alignment: .leading, spacing: SR.Space.s4) {
-                    HStack(alignment: .top, spacing: SR.Space.s12) {
+            VStack(spacing: 0) {
+                if usesStackedLayout {
+                    VStack(alignment: .leading, spacing: SR.Space.s8) {
+                        RankMedal(rank: position)
                         skillBlock
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         numbers
+                        meta
                     }
-                    meta
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, SR.Space.s16)
+                } else {
+                    HStack(alignment: .top, spacing: SR.Space.s12) {
+                        // Huy chương emoji thay số hạng, canh giữa theo dòng tên.
+                        RankMedal(rank: position)
+                            .frame(height: nameLine)
+
+                        // Cột điểm chỉ bám dòng tên và dòng repo; dòng meta trải hết chiều ngang tới mũi tên,
+                        // để đủ chỗ cho "skills.sh · GitHub" như Figma.
+                        VStack(alignment: .leading, spacing: SR.Space.s4) {
+                            HStack(alignment: .top, spacing: SR.Space.s12) {
+                                skillBlock
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                numbers
+                            }
+                            meta
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+
+                        // Icon arrow-right-01 của Teera, cỡ 16, nét 1.5.
+                        SRIcon(name: "teera-arrow-right-01", size: 16)
+                            .foregroundStyle(Color.sr.iconSecondary)
+                            .frame(width: SR.Size.disclosure, height: nameLine)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, SR.Space.s16)
                 }
-
-                // Icon arrow-right-01 của Teera, cỡ 16, nét 1.5.
-                SRIcon(name: "teera-arrow-right-01", size: 16)
-                    .foregroundStyle(Color.sr.iconSecondary)
-                    .frame(width: SR.Size.disclosure, height: nameLine)
-                    .accessibilityHidden(true)
             }
-            .padding(.vertical, SR.Space.s16)
-            }
-
+            // Read-only welcome rows expose their individual labels; Today buttons
+            // retain the combined row label. Separators are not part of either.
+            .accessibilityElement(children: showsChange ? .combine : .contain)
             if showsDivider {
                 Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+                    .accessibilityHidden(true)
             }
         }
-        .accessibilityElement(children: .combine)
     }
 
     private var skillBlock: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
             // Nhãn "Not safety-checked" đứng ngay sau tên; tên dài thì xuống dòng dưới tên.
-            if dynamicTypeSize.isAccessibilitySize {
+            if usesStackedLayout {
                 name
                 safetyBadge
             } else {
@@ -102,14 +107,14 @@ struct SkillRow: View {
     private var safetyBadge: some View {
         if skill.isUnchecked {
             if let badgeTip {
-                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: !usesStackedLayout, vertical: true)
                     .firstVisitTip(isPresented: badgeTip, onDismiss: onBadgeTipDismiss) {
                         FirstVisitTip(title: L10n.t("Not safety-checked"),
                                       message: L10n.choose("SkillRank has no current result showing all required checks passed. Review a skill before installing it.", "SkillRank chưa có kết quả hiện tại cho thấy tất cả kiểm tra bắt buộc đã đạt. Xem kỹ skill trước khi cài đặt."),
                                       step: L10n.t("2 OF 2"), action: L10n.t("Got it"), onAction: onBadgeTip)
                     }
             } else {
-                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: !usesStackedLayout, vertical: true)
             }
         }
     }
@@ -130,7 +135,7 @@ struct SkillRow: View {
         let field = skill.fields.first.flatMap(SkillField.init(rawValue:))
         if !names.isEmpty || field != nil {
             ViewThatFits(in: .horizontal) {
-                if !dynamicTypeSize.isAccessibilitySize {
+                if !usesStackedLayout {
                     HStack(spacing: SR.Space.s4) {
                         if let field {
                             fieldLabel(field)
@@ -171,12 +176,12 @@ struct SkillRow: View {
 
     /// Cột phải: điểm nóng (số bảng xếp theo, đúng giá trị trong latest.json) và mức đổi hạng.
     private var numbers: some View {
-        VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: SR.Space.s4) {
+        VStack(alignment: usesStackedLayout ? .leading : .trailing, spacing: SR.Space.s4) {
             Text(ScoreText.number(skill.score, places: 3))
                 .srFont(.titleMD)
                 .monospacedDigit()
                 .foregroundStyle(Color.sr.textPrimary)
-                .frame(height: dynamicTypeSize.isAccessibilitySize ? nil : nameLine)
+                .frame(minHeight: usesStackedLayout ? nil : nameLine)
                 .accessibilityLabel(L10n.choose("Hot score \(ScoreText.number(skill.score, places: 3))", "Điểm xu hướng \(ScoreText.number(skill.score, places: 3))"))
                 .modifier(OptionalTip(isPresented: scoreTip, onDismiss: onScoreTipDismiss) {
                     FirstVisitTip(title: L10n.t("Hot score"),
@@ -185,7 +190,7 @@ struct SkillRow: View {
                 })
             change
         }
-        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+        .fixedSize(horizontal: !usesStackedLayout, vertical: true)
     }
 
     @ViewBuilder
