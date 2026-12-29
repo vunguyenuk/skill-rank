@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Dòng skill trên bảng, theo component "Skill row" trong Figma:
-/// hạng (28) · khối skill · cột số · mũi tên, cách nhau 12, đệm trên dưới 16.
+/// huy chương hạng (20) · khối skill · cột số · mũi tên, cách nhau 12, đệm trên dưới 16.
 struct SkillRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let skill: BoardSkill
@@ -27,8 +27,7 @@ struct SkillRow: View {
         VStack(spacing: 0) {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: SR.Space.s8) {
-                    Text(String(format: "%02d", position))
-                        .srFont(.monoBody).foregroundStyle(Color.sr.textSecondary)
+                    RankMedal(rank: position)
                     skillBlock
                     numbers
                     meta
@@ -37,10 +36,11 @@ struct SkillRow: View {
                 .padding(.vertical, SR.Space.s16)
             } else {
             HStack(alignment: .top, spacing: SR.Space.s12) {
-                Text(String(format: "%02d", position))
-                    .srFont(.monoBody)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .frame(height: nameLine)
+                // Huy chương thay số hạng (Figma SkillRank/Medal 433:1460): tâm đĩa canh giữa dòng tên,
+                // ruy băng nhô lên phần đệm trên của dòng.
+                RankMedal(rank: position)
+                    .frame(height: nameLine, alignment: .top)
+                    .offset(y: nameLine / 2 - 19)
 
                 // Cột điểm chỉ bám dòng tên và dòng repo; dòng meta trải hết chiều ngang tới mũi tên,
                 // để đủ chỗ cho "skills.sh · GitHub" như Figma.
