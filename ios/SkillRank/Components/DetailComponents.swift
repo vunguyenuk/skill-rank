@@ -209,11 +209,10 @@ struct SafetyChecks: View {
     }
 }
 
-/// SkillRank prompt block: a distinct command surface with a compact title/agent
-/// header, copy feedback and readable, selectable monospaced prompt text.
+/// SkillRank prompt block: a single Teera surface with a compact one-line header,
+/// copy feedback and readable, selectable monospaced prompt text.
 /// These are agent prompts, not shell commands; copying never executes anything.
 struct PromptBlock: View {
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: String
     let prompt: String
@@ -224,30 +223,24 @@ struct PromptBlock: View {
     let onCopy: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: SR.Space.s4) {
             header
-                .padding(.leading, SR.Space.s16)
-                .padding(.trailing, SR.Space.s8)
-                .padding(.vertical, SR.Space.s4)
-                .background(Color.sr.bgHover)
-            Rectangle()
-                .fill(Color.sr.borderDefault)
-                .frame(height: 1)
-                .accessibilityHidden(true)
             Text(styledPrompt)
                 .srFont(.promptBody)
                 .foregroundStyle(Color.sr.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(SR.Space.s16)
                 .textSelection(.enabled)
                 .accessibilityIdentifier(copyID + "-text")
         }
+        .padding(.horizontal, SR.Space.s16)
+        .padding(.top, SR.Space.s4)
+        .padding(.bottom, SR.Space.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colorScheme == .dark ? Color.sr.bgCanvas : Color.sr.bgSubtle)
-        .clipShape(RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous))
+        .background(Color.sr.bgHover)
+        .clipShape(RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous)
+            RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous)
                 .strokeBorder(Color.sr.borderDefault, lineWidth: 1)
                 .allowsHitTesting(false)
         }
@@ -272,22 +265,17 @@ struct PromptBlock: View {
     }
 
     private var heading: some View {
-        HStack(alignment: .top, spacing: SR.Space.s8) {
+        HStack(alignment: .center, spacing: SR.Space.s8) {
             Image(systemName: "chevron.left.forwardslash.chevron.right")
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(Color.sr.iconSecondary)
                 .frame(width: 20, height: 20)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: SR.Space.s2) {
-                Text(title)
-                    .srFont(.labelMD)
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text(L10n.choose("Claude or Codex", "Claude hoặc Codex"))
-                    .srFont(.captionRegular)
-                    .foregroundStyle(Color.sr.textTertiary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            Text(title)
+                .srFont(.labelMD)
+                .foregroundStyle(Color.sr.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -308,6 +296,7 @@ struct PromptBlock: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(L10n.choose("Copy \(title) prompt", "Sao chép prompt \(title)"))
+        .accessibilityHint(L10n.choose("Copies the prompt to paste into Claude or Codex.", "Sao chép prompt để dán vào Claude hoặc Codex."))
         .accessibilityValue(copied ? L10n.t("Copied") : "")
         .accessibilityIdentifier(copyID)
     }

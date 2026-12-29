@@ -152,6 +152,10 @@
       {
         "id": "411:530",
         "name": "Explicit safety tip example fixture"
+      },
+      {
+        "id": "197:19002",
+        "name": "SkillRank/Prompt Block · Dark/Light × Default/Copied"
       }
     ],
     "open_findings": [
@@ -486,7 +490,8 @@
         "197:14716",
         "197:14592",
         "197:14654",
-        "197:14969"
+        "197:14969",
+        "197:19002"
       ],
       "sources": [
         {
@@ -512,6 +517,10 @@
         {
           "path": "ios/SkillRank/Data/LocalHistory.swift",
           "symbol": "ScorePlotWindow"
+        },
+        {
+          "path": "ios/SkillRank/Components/DetailComponents.swift",
+          "symbol": "PromptBlock"
         }
       ],
       "ui_tests": [
@@ -545,7 +554,7 @@
         "Verify detail stats icons inline, search keyboard dismissal, and correct screenshot screen. Share has no dedicated verified design frame in this map.",
         "Today shows Top 10 by default; Show all exposes the remaining matching real-ranked skills, not synthetic entries.",
         "Inspect expanded/collapsed list affordance and light and scrolled detail from actual XCTest screenshots; feature-specific Figma references must be added after FigCraft connects.",
-        "Inspect the separate prompt header/body, highlighted skill/URL, icon-only copy target and feedback in Dark/Light; never mislabel agent prompts as a shell language."
+        "Inspect the single-surface prompt block with a one-line title/code glyph and no divider, highlighted skill/URL, icon-only copy target and feedback in Dark/Light; never mislabel agent prompts as a shell language."
       ]
     },
     {
@@ -793,7 +802,8 @@
       "figma": [
         "197:15159",
         "197:15089",
-        "197:14734"
+        "197:14734",
+        "197:19002"
       ],
       "sources": [
         {
