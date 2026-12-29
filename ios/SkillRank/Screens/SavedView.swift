@@ -135,7 +135,7 @@ struct SavedView: View {
                     .padding(.horizontal, SR.Space.s20)
                     .padding(.bottom, SR.Space.s12)
                     .accessibilityAction(named: Text(L10n.t("Dismiss undo"))) { clearUndo() }
-                    .transition(reduceMotion ? .identity : .move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .identity : .offset(y: 8).combined(with: .opacity))
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -169,7 +169,7 @@ struct SavedView: View {
                                 .frame(minHeight: SR.Size.controlLg)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableStyle())
                             .accessibilityIdentifier("compare-with-\(other.key)")
                         }
                     } header: {
@@ -431,7 +431,7 @@ struct FilterChip: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

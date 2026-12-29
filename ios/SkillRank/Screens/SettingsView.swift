@@ -198,6 +198,7 @@ struct FieldOption: View {
     let isSelected: Bool
     var showsDivider = true
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -212,12 +213,14 @@ struct FieldOption: View {
                         // Góc ô tick 3: thẻ bo 16, ô cách mép 13 (16 − 13), cho góc trong và góc ngoài đồng tâm.
                         RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.sr.accentEmber)
                         SRIcon(name: "teera-tick-02", size: 14).foregroundStyle(Color.sr.textInverse)
+                            .transition(reduceMotion ? .opacity : .srIconSwap)
                     } else {
                         RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .strokeBorder(Color.sr.textSecondary, lineWidth: 1.5)
                     }
                 }
                 .frame(width: 22, height: 22)
+                .animation(reduceMotion ? nil : .srIconSwap, value: isSelected)
             }
             .padding(.vertical, SR.Space.s12)
             .frame(minHeight: 48)

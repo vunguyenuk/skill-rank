@@ -87,7 +87,7 @@ struct SkillDetailView: View {
                 SRToast(message: toast, actionTitle: L10n.t("Undo")) { toggleSave(showToast: false) }
                     .padding(.horizontal, SR.Space.s20)
                     .padding(.bottom, 104)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .offset(y: 8).combined(with: .opacity))
             }
         }
         .background(Color.sr.bgRaised)
@@ -244,7 +244,8 @@ struct SkillDetailView: View {
                     .accessibilityInputLabels([L10n.t("Copy Install Prompt"), L10n.choose("Copy prompt", "Sao chép prompt"), L10n.choose("Install", "Cài đặt")])
             }
             SRButton(title: saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save"),
-                     icon: "teera-library", style: .secondary) { toggleSave(showToast: true) }
+                     icon: saved.contains(skill.key) ? "teera-library-solid" : "teera-library",
+                     style: .secondary) { toggleSave(showToast: true) }
                 .accessibilityInputLabels([saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save"),
                                            L10n.choose("Bookmark", "Đánh dấu")])
         }

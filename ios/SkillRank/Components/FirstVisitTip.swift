@@ -33,7 +33,7 @@ struct FirstVisitTip: View {
                         .frame(minHeight: SR.Size.controlLg)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
             }
             .padding(.top, SR.Space.s4)
         }

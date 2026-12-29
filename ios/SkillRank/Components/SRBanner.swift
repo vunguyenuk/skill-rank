@@ -12,7 +12,7 @@ struct SRBanner: View {
         if tone == .warning {
             SRIcon(name: "teera-alert-circle", size: 16)
         } else {
-            Image(systemName: "wifi.slash").font(.system(size: 13, weight: .medium))
+            Image(systemName: "wifi.slash").font(.system(size: 13, weight: .regular))
         }
     }
 
