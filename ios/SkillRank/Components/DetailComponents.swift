@@ -209,39 +209,121 @@ struct SafetyChecks: View {
     }
 }
 
-/// "SkillRank/Prompt Block": tiêu đề mono 11 + nút Copy 48×44, câu lệnh mono 12. Nền muted (tách khỏi nền sheet), viền subtle, bo 12.
+/// SkillRank prompt block: a distinct command surface with a compact title/agent
+/// header, copy feedback and readable, selectable monospaced prompt text.
+/// These are agent prompts, not shell commands; copying never executes anything.
 struct PromptBlock: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: String
     let prompt: String
+    let skillName: String
+    var sourceURL: String? = nil
+    let copyID: String
     var copied = false
     let onCopy: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SR.Space.s8) {
-            HStack(spacing: SR.Space.s8) {
-                Text(title)
-                    .srFont(.monoLabel)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button(copied ? L10n.t("Copied") : L10n.t("Copy"), action: onCopy)
-                    .srFont(.bodySMMedium)
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .padding(.horizontal, SR.Space.s8)
-                    .frame(minWidth: 48, minHeight: SR.Size.controlLg)
-                    .contentShape(Rectangle())
-                    .accessibilityLabel(L10n.choose("Copy \(title) prompt", "Sao chép prompt \(title)"))
-            }
-            Text(prompt)
-                .srFont(.monoBody)
-                .foregroundStyle(Color.sr.textSecondary)
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.leading, SR.Space.s16)
+                .padding(.trailing, SR.Space.s8)
+                .padding(.vertical, SR.Space.s4)
+                .background(Color.sr.bgHover)
+            Rectangle()
+                .fill(Color.sr.borderDefault)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+            Text(styledPrompt)
+                .srFont(.promptBody)
+                .foregroundStyle(Color.sr.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(SR.Space.s16)
                 .textSelection(.enabled)
+                .accessibilityIdentifier(copyID + "-text")
         }
-        .padding(.horizontal, SR.Space.s12)
-        .padding(.bottom, SR.Space.s12)
-        .background(Color.sr.bgMuted, in: RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous)
-            .strokeBorder(Color.sr.borderSubtle, lineWidth: 1))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colorScheme == .dark ? Color.sr.bgCanvas : Color.sr.bgSubtle)
+        .clipShape(RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous)
+                .strokeBorder(Color.sr.borderDefault, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var header: some View {
+        // At large Dynamic Type, or if translations are too wide, place the
+        // independent 44pt copy action on its own row instead of clipping.
+        ViewThatFits(in: .horizontal) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                HStack(spacing: SR.Space.s8) {
+                    heading.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    copyButton
+                }
+            }
+            VStack(alignment: .leading, spacing: SR.Space.s4) {
+                heading
+                copyButton.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+    }
+
+    private var heading: some View {
+        HStack(alignment: .top, spacing: SR.Space.s8) {
+            Image(systemName: "chevron.left.forwardslash.chevron.right")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Color.sr.iconSecondary)
+                .frame(width: 20, height: 20)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: SR.Space.s2) {
+                Text(title)
+                    .srFont(.labelMD)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(L10n.choose("Claude or Codex", "Claude hoặc Codex"))
+                    .srFont(.captionRegular)
+                    .foregroundStyle(Color.sr.textTertiary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var copyButton: some View {
+        Button(action: onCopy) {
+            HStack(spacing: SR.Space.s4) {
+                SRIcon(name: copied ? "teera-tick-02" : "teera-copy-01", size: 18)
+                if copied {
+                    Text(L10n.t("Copied"))
+                        .srFont(.captionMedium)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .foregroundStyle(copied ? Color.sr.statusSuccessText : Color.sr.iconPrimary)
+            .padding(.horizontal, SR.Space.s8)
+            .frame(minWidth: SR.Size.controlLg, minHeight: SR.Size.controlLg)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(L10n.choose("Copy \(title) prompt", "Sao chép prompt \(title)"))
+        .accessibilityValue(copied ? L10n.t("Copied") : "")
+        .accessibilityIdentifier(copyID)
+    }
+
+    private var styledPrompt: AttributedString {
+        // Highlight semantic tokens, never alter the prompt string or its copy.
+        var text = AttributedString(prompt)
+        if let marker = text.range(of: " \(skillName) skill") {
+            let start = text.characters.index(after: marker.lowerBound)
+            let end = text.characters.index(start, offsetBy: skillName.count)
+            text[start..<end].foregroundColor = Color.sr.accentEmberText
+        }
+        if let sourceURL, !sourceURL.isEmpty, let range = text.range(of: sourceURL) {
+            text[range].foregroundColor = Color.sr.accentEmberText
+        }
+        return text
     }
 }
 

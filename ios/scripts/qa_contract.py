@@ -43,6 +43,8 @@ UI_SHOTS = (
     "today-accessibility-large-light",
     "skill-detail-light",
     "skill-detail-scrolled-dark",
+    "skill-detail-prompts-light",
+    "skill-detail-prompts-accessibility-large-light",
     "today-show-more-dark",
     "today-show-all-dark",
     "saved-compare-menu-dark",

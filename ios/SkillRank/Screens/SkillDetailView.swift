@@ -66,10 +66,12 @@ struct SkillDetailView: View {
                     }
                 }
                 if !installBlocked {
-                    PromptBlock(title: L10n.t("Install · Claude or Codex"), prompt: installPrompt,
+                    PromptBlock(title: L10n.choose("Install", "Cài đặt"), prompt: installPrompt,
+                                skillName: skill.name, sourceURL: bareURL, copyID: "prompt-copy-install",
                                 copied: copied == .install) { copy(.install) }
                 }
-                PromptBlock(title: L10n.t("Remove · Claude or Codex"), prompt: removePrompt,
+                PromptBlock(title: L10n.choose("Remove", "Gỡ bỏ"), prompt: removePrompt,
+                            skillName: skill.name, copyID: "prompt-copy-remove",
                             copied: copied == .remove) { copy(.remove) }
                 Text(L10n.t("SkillRank never installs anything. You paste the prompt into Claude or Codex."))
                     .srFont(.bodySM)

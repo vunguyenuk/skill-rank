@@ -18,6 +18,7 @@ enum SRFont {
     case bodySM         // Geist Regular 13/18
     case bodySMMedium   // Geist Medium 13/18
     case captionMedium  // Geist Medium 12/16
+    case promptBody     // Geist Mono Regular 13/20, scales with body text
     case monoBody       // Geist Mono Regular 12/16
     case monoLabel      // Geist Mono Medium 11/14, +0.4
 
@@ -37,6 +38,7 @@ enum SRFont {
         case .bodySM: return ("Geist-Regular", 13, 18, 0, .footnote)
         case .bodySMMedium: return ("Geist-Medium", 13, 18, 0, .footnote)
         case .captionMedium: return ("Geist-Medium", 12, 16, 0, .caption)
+        case .promptBody: return ("GeistMono-Regular", 13, 20, 0, .body)
         case .monoBody: return ("GeistMono-Regular", 12, 16, 0, .caption)
         case .monoLabel: return ("GeistMono-Medium", 11, 14, 0.4, .caption2)
         }

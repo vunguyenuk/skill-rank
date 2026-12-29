@@ -307,7 +307,7 @@
   },
   "baseline": {
     "ui_tests": 9,
-    "ui_shots": 36,
+    "ui_shots": 38,
     "smoke_shots": 7,
     "unit_tests": 42,
     "live_tests": 1
@@ -323,6 +323,7 @@
       "saved-empty-light",
       "today-light-matched",
       "skill-detail-light",
+      "skill-detail-prompts-light",
       "settings-light",
       "settings-dark",
       "today-dark-after-appearance"
@@ -365,7 +366,8 @@
       "onboarding-notifications-accessibility-large-light",
       "notification-sheet-accessibility-large-light",
       "saved-empty-accessibility-large-light",
-      "today-accessibility-large-light"
+      "today-accessibility-large-light",
+      "skill-detail-prompts-accessibility-large-light"
     ]
   },
   "unit_cases": {
@@ -530,7 +532,8 @@
         "skill-detail-light",
         "skill-detail-scrolled-dark",
         "today-show-more-dark",
-        "today-show-all-dark"
+        "today-show-all-dark",
+        "skill-detail-prompts-light"
       ],
       "smoke_shots": [
         "today-dark",
@@ -541,7 +544,8 @@
         "Inspect real board row Hot Score with Geist Medium 16pt (source token titleMD) and compare spacing/contrast.",
         "Verify detail stats icons inline, search keyboard dismissal, and correct screenshot screen. Share has no dedicated verified design frame in this map.",
         "Today shows Top 10 by default; Show all exposes the remaining matching real-ranked skills, not synthetic entries.",
-        "Inspect expanded/collapsed list affordance and light and scrolled detail from actual XCTest screenshots; feature-specific Figma references must be added after FigCraft connects."
+        "Inspect expanded/collapsed list affordance and light and scrolled detail from actual XCTest screenshots; feature-specific Figma references must be added after FigCraft connects.",
+        "Inspect the separate prompt header/body, highlighted skill/URL, icon-only copy target and feedback in Dark/Light; never mislabel agent prompts as a shell language."
       ]
     },
     {
@@ -826,13 +830,15 @@
         "today-search-keyboard",
         "notification-sheet-accessibility-large-light",
         "today-search-empty-dark",
-        "today-accessibility-large-light"
+        "today-accessibility-large-light",
+        "skill-detail-prompts-accessibility-large-light"
       ],
       "smoke_shots": [],
       "review_checks": [
         "Check scalable content and hit targets at accessibility text sizes; keyboard and Reduce Motion.",
         "Simulator screenshot is not real-device VoiceOver evidence; manual test remains required.",
-        "At accessibility3, Today rank/skill name/repository/safety badge/score flow vertically without fixed-height clipping."
+        "At accessibility3, Today rank/skill name/repository/safety badge/score flow vertically without fixed-height clipping.",
+        "At accessibility sizes the prompt header stacks and the copy target stays at least 44pt; prompt is selectable and wraps without clipping."
       ]
     },
     {

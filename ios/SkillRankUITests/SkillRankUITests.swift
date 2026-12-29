@@ -113,6 +113,11 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["today-skill-qa/demo/alpha"], in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         capture("skill-detail-light", app: app)
+        reveal(app.buttons["prompt-copy-remove"], in: app)
+        app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        XCTAssertTrue(app.buttons["prompt-copy-install"].isHittable)
+        XCTAssertTrue(app.buttons["prompt-copy-remove"].isHittable)
+        capture("skill-detail-prompts-light", app: app)
         tap(app.buttons["Done"], in: app)
         tap(app.buttons["Settings"], in: app)
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
@@ -148,7 +153,19 @@ final class SkillRankUITests: XCTestCase {
         let detailScroll = app.scrollViews.firstMatch
         XCTAssertTrue(detailScroll.waitForExistence(timeout: 5))
         detailScroll.swipeUp(velocity: .slow)
+        let installCopy = app.buttons["prompt-copy-install"]
+        let removeCopy = app.buttons["prompt-copy-remove"]
+        reveal(removeCopy, in: app)
+        detailScroll.swipeUp(velocity: .slow)
+        XCTAssertTrue(installCopy.exists && installCopy.isHittable)
+        XCTAssertTrue(removeCopy.isHittable)
+        XCTAssertGreaterThanOrEqual(installCopy.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(removeCopy.frame.height, 44)
         capture("skill-detail-scrolled-dark", app: app)
+        installCopy.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: installCopy)], timeout: 1.5), .completed)
+        tap(removeCopy, in: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: removeCopy)], timeout: 1.5), .completed)
         tap(app.buttons["Save"], in: app)
         XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
         tap(app.buttons["Done"], in: app)
@@ -314,5 +331,10 @@ final class SkillRankUITests: XCTestCase {
         capture("today-accessibility-large-light", app: app)
         tap(row, in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        let accessibleCopy = app.buttons["prompt-copy-install"]
+        reveal(accessibleCopy, in: app)
+        XCTAssertGreaterThanOrEqual(accessibleCopy.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(accessibleCopy.frame.width, 44)
+        capture("skill-detail-prompts-accessibility-large-light", app: app)
     }
 }

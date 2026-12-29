@@ -236,7 +236,7 @@ jobs:
           mkdir -p shots ui-shots qa
           test -d ui-tests.xcresult
           xcrun xcresulttool export attachments --path ui-tests.xcresult --output-path ui-shots
-      - name: Collect all 36 XCTest captures
+      - name: Collect all 38 XCTest captures
         id: collect
         if: always()
         working-directory: ios
@@ -256,7 +256,7 @@ jobs:
             shots/welcome-dark.png shots/today-dark.png shots/skill-detail-dark.png \
             shots/saved-compare-hint-dark.png shots/compare-dark.png \
             shots/compare-bottom-dark.png shots/share-card.png 2>&1 | tee qa/smoke.log
-      - name: Validate all 36 UI screenshots
+      - name: Validate all 38 UI screenshots
         id: ui_images
         if: always()
         working-directory: ios
