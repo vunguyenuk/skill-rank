@@ -22,8 +22,8 @@ struct CompareView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: SR.Space.s16) {
+            List {
+                Group {
                     BackButton(title: L10n.t("Saved"), usesSemanticFont: true) { dismiss() }
                         .padding(.bottom, SR.Space.s4)
                     ScreenHeader(title: L10n.t("Compare"),
@@ -34,10 +34,15 @@ struct CompareView: View {
                     chartCard.id("compare-history-chart")
                     keepButtons
                 }
-                .padding(.horizontal, SR.Space.s20)
-                .padding(.top, SR.Space.s8)
-                .padding(.bottom, SR.Space.s20)
+                .listRowInsets(EdgeInsets(top: 0, leading: SR.Space.s20, bottom: 0, trailing: SR.Space.s20))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
+            .listStyle(.plain)
+            .listRowSpacing(SR.Space.s16)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, SR.Space.s8, for: .scrollContent)
+            .contentMargins(.bottom, SR.Space.s20, for: .scrollContent)
             // A solid top safe-area backdrop prevents scrolled score text from
             // overlapping the system status bar (observed in live run #65).
             // Keep the navigation control in the scroll content as in Figma.
@@ -71,16 +76,12 @@ struct CompareView: View {
 
     private var scoreCard: some View {
         VStack(alignment: .leading, spacing: SR.Space.s16) {
-            if dynamicTypeSize > .large {
-                VStack(alignment: .leading, spacing: SR.Space.s12) {
-                    side(first, board: a, isA: true)
-                    side(second, board: b, isA: false)
-                }
-            } else {
-                HStack(alignment: .top, spacing: SR.Space.s12) {
-                    side(first, board: a, isA: true)
-                    side(second, board: b, isA: false)
-                }
+            let layout = dynamicTypeSize > .large
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s12))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: SR.Space.s12))
+            layout {
+                side(first, board: a, isA: true)
+                side(second, board: b, isA: false)
             }
             if let sa = a?.score, let sb = b?.score, sa + sb > 0 {
                 GeometryReader { g in
@@ -182,7 +183,7 @@ struct CompareView: View {
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: SR.Space.s16) {
                 Text(L10n.t("HEAD TO HEAD"))
-                    .srSemanticFont(.monoLabel)
+                    .srSectionLabel()
                     .foregroundStyle(Color.sr.textSecondary)
                     .accessibilityAddTraits(.isHeader)
                 seriesLegend
@@ -194,15 +195,12 @@ struct CompareView: View {
     }
 
     private var seriesLegend: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: SR.Space.s16) {
-                legend(first.name, Color.sr.accentEmber)
-                legend(second.name, Color.sr.chartSeries1)
-            }
-            VStack(alignment: .leading, spacing: SR.Space.s6) {
-                legend(first.name, Color.sr.accentEmber)
-                legend(second.name, Color.sr.chartSeries1)
-            }
+        let layout = dynamicTypeSize > .large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: SR.Space.s16))
+        return layout {
+            legend(first.name, Color.sr.accentEmber)
+            legend(second.name, Color.sr.chartSeries1)
         }
     }
 
@@ -333,7 +331,9 @@ struct CompareView: View {
                     .background(Color.sr.bgCanvas, in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
                 Text(L10n.choose("Hot score per day", "Điểm nóng theo ngày"))
-                    .srSemanticFont(.titleMD)
+                    .font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("compare-history-card")
                     .foregroundStyle(Color.sr.textPrimary)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -382,14 +382,13 @@ struct CompareView: View {
                 }
             } else {
                 Text(L10n.choose("No comparable history available yet.", "Chưa có lịch sử để so sánh."))
-                    .srSemanticFont(.bodySM)
+                    .srSemanticFont(.bodyLG)
                     .foregroundStyle(Color.sr.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(SR.Space.s16)
         .srOverlayCard()
-        .accessibilityIdentifier("compare-history-card")
     }
 
     private func historyScore(_ value: Double) -> some View {
@@ -500,7 +499,7 @@ struct CompareView: View {
         HStack(spacing: SR.Space.s6) {
             Circle().fill(color).frame(width: 8, height: 8)
             Text(name)
-                .srSemanticFont(.captionRegular)
+                .srSemanticFont(.bodyLG)
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -78,7 +78,7 @@ struct SkillRow: View {
     private var skillBlock: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
             // Nhãn "Not safety-checked" đứng ngay sau tên; tên dài thì xuống dòng dưới tên.
-            if usesStackedLayout {
+            if usesStackedLayout || !showsChange {
                 name
                 safetyBadge
             } else {
@@ -109,14 +109,14 @@ struct SkillRow: View {
     private var safetyBadge: some View {
         if skill.isUnchecked {
             if let badgeTip {
-                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: !usesStackedLayout, vertical: true)
+                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: false, vertical: true)
                     .firstVisitTip(isPresented: badgeTip, onDismiss: onBadgeTipDismiss) {
                         FirstVisitTip(title: L10n.t("Not safety-checked"),
                                       message: L10n.choose("SkillRank has no current result showing all required checks passed. Review a skill before installing it.", "SkillRank chưa có kết quả hiện tại cho thấy tất cả kiểm tra bắt buộc đã đạt. Xem kỹ skill trước khi cài đặt."),
                                       step: L10n.t("2 OF 2"), action: L10n.t("Got it"), onAction: onBadgeTip)
                     }
             } else {
-                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: !usesStackedLayout, vertical: true)
+                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -136,7 +136,25 @@ struct SkillRow: View {
         let logos = shown.compactMap { SourceInfo.logo[$0] }
         let field = skill.fields.first.flatMap(SkillField.init(rawValue:))
         if !names.isEmpty || field != nil {
-            ViewThatFits(in: .horizontal) {
+            if !showsChange {
+                let layout = usesStackedLayout
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s4))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: SR.Space.s4))
+                layout {
+                    if let field { fieldLabel(field) }
+                    if !names.isEmpty {
+                        HStack(spacing: SR.Space.s4) {
+                            if !usesStackedLayout && field != nil { Text("·") }
+                            ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
+                            Text(names.joined(separator: " · "))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .srFont(.bodySM)
+                .foregroundStyle(Color.sr.textSecondary)
+            } else {
+              ViewThatFits(in: .horizontal) {
                 if !usesStackedLayout {
                     HStack(spacing: SR.Space.s4) {
                         if let field {
@@ -160,8 +178,9 @@ struct SkillRow: View {
                     }
                 }
             }
-            .srFont(.bodySM)
-            .foregroundStyle(Color.sr.textSecondary)
+              .srFont(.bodySM)
+              .foregroundStyle(Color.sr.textSecondary)
+            }
         }
     }
 

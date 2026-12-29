@@ -205,3 +205,60 @@ observed failure crops and layout code, not a claim of a passing audit.
 Changing native semantic fonts/indicator shades or viewport geometry may
 affect Figma parity: inspect the next exact artifact and reconcile Figma
 before any merge. Full Figma review is still pending.
+
+## Run #88 — remaining strict accessibility findings
+
+- [Run #88](https://github.com/vunguyenuk/skill-rank/actions/runs/52538042339),
+  event pull_request, exact head
+  `130549e4c3eb6b3371d7960a1bad7203dc549b3f`, named base
+  `97d678ce6425f1ca0098a3f9075d45f622292ad8`, checkout
+  `bcc0f9789aedcc9d47b4f6880397a1cb53466ef8`.
+- All architecture preflight (16 tests), 42 offline unit tests, one live
+  test, simulator/release compilation, screenshot collection and both
+  automated image validators passed. All 40 accessibility groups ran;
+  5 of 9 XCTest methods passed. Required iOS QA and trace report failed
+  with 34 issues (down from 66 in #87): no issue was suppressed.
+- [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52538042339/artifacts/18154809692)
+  downloaded, SHA-256 verified:
+  `faa706e199aff7c3c38d6b9b792d467b9c410736ccffde398bb70974457e4433`.
+  Exact report head/base/checkout and all 45 required physical image files
+  (38 XCTest, seven live) verified. Prompt normal and AX3 are distinct:
+  `09320e5f5059e969bcfc5fdb56434aa80f255a8733d31dc508cd7fd5b5e702f2`,
+  `91ddbc268eecff5c6a612255808059117e7da7010049d0cbdcaab56708c541c6`.
+  This is not visual sign-off.
+- Diagnostic audit screenshots inspected: Compare 3 contrast and 8 partial
+  Dynamic Type, Welcome 2 potential clipping (unidentified text), Settings 3
+  contrast, 3 potential clipping and 12 partial Dynamic Type, Detail 3 partial
+  Dynamic Type. Today and onboarding fields now pass. The Compare contrast
+  crops depict the native tab, rather than the chart title, no-history text
+  or +2 value; Settings crops depict blank/tab or status-bar pixels rather
+  than Appearance or Off. The full screenshots show the affected labels
+  outside or partly crossing the visible scroll viewport. This suggests an
+  accessibility geometry/scroll visibility problem, not simply low contrast.
+  Some compact semantic labels still report a partial supported size range.
+  The unidentified clipping reports have no reliable element image.
+
+Corrections for the next revision: give Compare and Settings finite native
+plain List rows with transparent native backgrounds and the existing
+card spacing/insets, so the scroll container can manage real visible
+cell geometry instead of a clipped lazy stack. Preserve native tab,
+all actions, actual comparison data/scale/history and chart anchor.
+Use stable adaptive layout identities for Compare sides and series
+legend, Settings appearance/language/version and value rows; stack
+earlier as text increases and allow labels to wrap. Give the chart
+card full content width; assign its identifier to the actual header
+instead of propagating the same ID to unrelated chart descendants.
+Use native body metrics for the affected Detail, Settings and Compare
+section labels and flagged secondary text with the monospaced section
+role retained. Keep the welcome preview labels and rank illustrations,
+but use stable wrapping metadata and allow the safety badge to wrap
+below the title rather than measuring duplicate candidate texts.
+No modifications to XCTest audit filters, groups, required images,
+gate policy or the live/fixture data contract.
+
+Local 16/16 traceability tests and exact static contract pass. Linux
+workspace does not have the iOS SDK; new simulator compile, audit
+results and 45-image Figma comparison are not yet verified. Figma
+file access succeeded, but design reconciliation must follow the next
+actual simulator evidence, particularly the deliberately more readable
+native section typography and native list viewport, before merging.

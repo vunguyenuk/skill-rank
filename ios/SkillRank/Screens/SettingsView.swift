@@ -30,8 +30,8 @@ struct SettingsView: View {
                 .padding(.top, SR.Space.s8)
                 .padding(.bottom, SR.Space.s8)
                 .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 24) {
+            List {
+                Group {
                     ScreenHeader(title: L10n.t("Settings"))
 
                     section(L10n.t("YOUR FIELDS"), footnote: L10n.choose("\"For you\" on Today puts these fields first.", "Mục Dành cho bạn ưu tiên những lĩnh vực này.")) {
@@ -62,9 +62,9 @@ struct SettingsView: View {
                     }
 
                     section(L10n.t("APPEARANCE"), footnote: L10n.t("Choose how SkillRank looks.")) {
-                        HStack {
+                        settingValueLayout {
                             Text(L10n.t("Appearance")).srSemanticFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
-                            Spacer()
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             Picker(L10n.t("Appearance"), selection: $appearance) {
                                 Text(L10n.t("System")).tag("system")
                                 Text(L10n.t("Light")).tag("light")
@@ -74,15 +74,16 @@ struct SettingsView: View {
                             .accessibilityIdentifier("appearance-picker")
                             .tint(Color.sr.textSecondary)
                         }
+                        .padding(.vertical, dynamicTypeSize > .large ? SR.Space.s8 : 0)
                         .frame(minHeight: 52)
                         .padding(.horizontal, SR.Space.s16)
                     }
 
                     section(L10n.choose("LANGUAGE", "NGÔN NGỮ"), footnote: L10n.choose("Changing language returns you to Today. Skill names and source descriptions remain in their original language.", "Đổi ngôn ngữ sẽ trở về Hôm nay. Tên skill và mô tả từ nguồn giữ nguyên ngôn ngữ gốc.")) {
-                        HStack {
-                            Text(L10n.choose("Language", "Ngôn ngữ")).srFont(.bodyLG)
+                        settingValueLayout {
+                            Text(L10n.choose("Language", "Ngôn ngữ")).srSemanticFont(.bodyLG)
                                 .foregroundStyle(Color.sr.textPrimary)
-                            Spacer()
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             Picker(L10n.choose("Language", "Ngôn ngữ"), selection: $language) {
                                 Text(L10n.t("System")).tag("system")
                                 Text("English").tag("en")
@@ -92,6 +93,7 @@ struct SettingsView: View {
                             .accessibilityIdentifier("language-picker")
                             .tint(Color.sr.textSecondary)
                         }
+                        .padding(.vertical, dynamicTypeSize > .large ? SR.Space.s8 : 0)
                         .frame(minHeight: 52)
                         .padding(.horizontal, SR.Space.s16)
                     }
@@ -110,21 +112,26 @@ struct SettingsView: View {
                                 openLegal("https://skill-rank-ecru.vercel.app/support")
                             }
                             .accessibilityIdentifier("legal-support")
-                            HStack {
-                                Text(L10n.choose("Version", "Phiên bản")).srFont(.bodyLG)
-                                Spacer()
+                            settingValueLayout {
+                                Text(L10n.choose("Version", "Phiên bản")).srSemanticFont(.bodyLG)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
-                                    .srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
+                                    .srSemanticFont(.bodyLG).foregroundStyle(Color.sr.textSecondary)
                             }
                             .padding(.horizontal, SR.Space.s16)
                             .frame(minHeight: 52)
                         }
                     }
                 }
-                .padding(.horizontal, SR.Space.s20)
-                .padding(.top, SR.Space.s8)
-                .padding(.bottom, SR.Space.s20)
+                .listRowInsets(EdgeInsets(top: 0, leading: SR.Space.s20, bottom: 0, trailing: SR.Space.s20))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
+            .listStyle(.plain)
+            .listRowSpacing(24)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, SR.Space.s8, for: .scrollContent)
+            .contentMargins(.bottom, SR.Space.s20, for: .scrollContent)
             .clipped()
             .padding(.bottom, SR.Size.controlLg + SR.Space.s20)
         }
@@ -154,16 +161,25 @@ struct SettingsView: View {
         }
     }
 
+    // Preserve the same native picker and text identities at each content size.
+    // Accessibility categories get full-width multiline rows instead of label
+    // compression against a trailing menu.
+    private var settingValueLayout: AnyLayout {
+        dynamicTypeSize > .large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: SR.Space.s8))
+    }
+
     private func section<Content: View>(_ title: String, footnote: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: SR.Space.s8) {
             Text(title)
-                .srFont(.monoLabel)
+                .srSectionLabel()
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             content().srCard()
             Text(footnote)
-                .srFont(.bodySM)
+                .srSemanticFont(.bodyLG)
                 .foregroundStyle(Color.sr.textSecondary)
         }
     }
@@ -257,24 +273,15 @@ struct SettingsRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: SR.Space.s8) {
-                ViewThatFits(in: .horizontal) {
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        HStack(spacing: SR.Space.s8) {
-                            Text(label).srFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
-                                .fixedSize(horizontal: true, vertical: false)
-                            Spacer(minLength: SR.Space.s4)
-                            Text(value).srFont(.bodyLG).foregroundStyle(Color.sr.textSecondary)
-                                .fixedSize(horizontal: true, vertical: false)
-                        }
+                let layout = dynamicTypeSize > .large
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s4))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: SR.Space.s8))
+                layout {
+                    Text(label).srSemanticFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !value.isEmpty {
+                        Text(value).srSemanticFont(.bodyLG).foregroundStyle(Color.sr.textSecondary)
                     }
-                    VStack(alignment: .leading, spacing: SR.Space.s4) {
-                        Text(label).srFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
-                        if !value.isEmpty {
-                            Text(value).srFont(.bodyLG).foregroundStyle(Color.sr.textSecondary)
-                        }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 SRIcon(name: "teera-arrow-right-01", size: 16)
                     .foregroundStyle(Color.sr.iconSecondary)

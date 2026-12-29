@@ -79,7 +79,7 @@ struct ScoreBreakdown: View {
         let values = ScoreParts.rounded(parts, total: skill.score)
         VStack(alignment: .leading, spacing: 10) {
             Text(L10n.t("HOW THE SCORE ADDS UP"))
-                .srFont(.monoLabel)
+                .srSectionLabel()
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)

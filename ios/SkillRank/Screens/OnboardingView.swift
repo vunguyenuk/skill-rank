@@ -36,10 +36,10 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: SR.Space.s20) {
                     HStack(spacing: SR.Space.s12) {
                         Text("SkillRank")
-                            .srFont(.headingH2)
+                            .srSemanticFont(.headingH2)
                             .foregroundStyle(Color.sr.textPrimary)
                             .accessibilityAddTraits(.isHeader)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .layoutPriority(1)
                         Spacer(minLength: 0)
                         if dynamicTypeSize <= .large {
                             Image("SharePixelStrip")

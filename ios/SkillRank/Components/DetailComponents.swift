@@ -166,7 +166,7 @@ struct SafetyChecks: View {
                 .padding(.top, SR.Space.s4)
             VStack(alignment: .leading, spacing: 10) {
                 Text(L10n.t("SAFETY CHECKS · SKILLS.SH"))
-                    .srFont(.monoLabel)
+                    .srSectionLabel()
                     .foregroundStyle(Color.sr.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)

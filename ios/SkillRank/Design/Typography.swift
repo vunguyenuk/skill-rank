@@ -78,6 +78,15 @@ extension View {
             .lineSpacing(max(0, s.lineHeight - s.size * 1.2))
     }
 
+    // Section headings need the complete body Dynamic Type size range,
+    // rather than compact caption2 sizes that repeat at several categories.
+    // Keep the monospaced visual role and allow unlimited vertical lines.
+    func srSectionLabel() -> some View {
+        self
+            .font(.system(.body, design: .monospaced).weight(.medium))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     func srSemanticFont(_ style: SRFont) -> some View {
         self
             .font(style.semantic)

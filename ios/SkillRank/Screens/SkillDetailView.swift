@@ -161,7 +161,7 @@ struct SkillDetailView: View {
             SectionTitle(title: L10n.t("Why it’s hot"))
             VStack(alignment: .leading, spacing: SR.Space.s4) {
                 Text(L10n.choose("HOT SCORE · \(board.date)", "ĐIỂM XU HƯỚNG · \(board.date)"))
-                    .srFont(.monoLabel)
+                    .srSectionLabel()
                     .foregroundStyle(Color.sr.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(ScoreText.number(skill.score, places: 3))
