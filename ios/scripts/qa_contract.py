@@ -69,7 +69,7 @@ UI_TEST_GROUPS = (
 )
 UI_AUDIT_SCREENS = (
     "onboarding-welcome-dark", "onboarding-fields-dark", "saved-empty-light",
-    "settings-light", "today-dark", "skill-detail-dark", "compare-dark",
+    "settings-light", "settings-light-appearance", "today-dark", "skill-detail-dark", "compare-dark", "compare-dark-bottom",
     "skill-detail-accessibility-large-light",
 )
 UI_AUDIT_GROUPS = ("contrast", "textClipped", "dynamicType", "remaining")
@@ -99,6 +99,6 @@ def verify_ui_audit_results(log):
     from collections import Counter
     completed = re.findall(r"(?m)^A11Y-AUDIT complete screen=([\w-]+) group=(\w+)\s*$", log)
     if Counter(completed) != Counter((screen, group) for screen in UI_AUDIT_SCREENS for group in UI_AUDIT_GROUPS):
-        raise ValueError(f"All eight screens must complete every audit group exactly once: {completed}")
+        raise ValueError(f"All required screen states must complete every audit group exactly once: {completed}")
     if re.search(r"(?m)^A11Y-AUDIT (ISSUE|accepted) ", log):
         raise ValueError("Unresolved accessibility audit finding")

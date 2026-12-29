@@ -69,6 +69,12 @@ class TraceabilityTests(unittest.TestCase):
             verify_ui_test_results("\n".join(results), UI_TEST_GROUPS[1][1])
 
     def test_all_audit_groups_must_complete_without_issues(self):
+        self.assertEqual(set(UI_AUDIT_SCREENS), {
+            "onboarding-welcome-dark", "onboarding-fields-dark", "saved-empty-light",
+            "settings-light", "settings-light-appearance", "today-dark", "skill-detail-dark",
+            "compare-dark", "compare-dark-bottom", "skill-detail-accessibility-large-light",
+        })
+        self.assertEqual(len(UI_AUDIT_SCREENS) * len(UI_AUDIT_GROUPS), 40)
         lines = [f"A11Y-AUDIT complete screen={screen} group={group}"
                  for screen in UI_AUDIT_SCREENS for group in UI_AUDIT_GROUPS]
         verify_ui_audit_results("\n".join(lines))

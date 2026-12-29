@@ -99,7 +99,7 @@ def main():
     if failures:
         print("\n".join(f"::error::{message}" for message in failures), file=sys.stderr)
         return 1
-    print("Verified all 9 required XCTest methods passed without skips and all 32 accessibility audit groups completed.")
+    print("Verified all 9 required XCTest methods passed without skips and all 40 accessibility audit groups completed.")
     return 0
 
 

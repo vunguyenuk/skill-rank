@@ -12,6 +12,7 @@ struct ScreenHeader: View {
     /// Bấm dòng tóm tắt (Today: mở màn giải thích điểm nóng).
     var summaryAction: (() -> Void)?
     var summaryHint: String = ""
+    var usesSemanticFont = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s8) {
@@ -22,7 +23,8 @@ struct ScreenHeader: View {
             }
             HStack(alignment: .center) {
                 Text(title)
-                    .srFont(.headingH2)
+                    .srFont(.headingH2, semantic: usesSemanticFont)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Color.sr.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: SR.Space.s8)
@@ -59,7 +61,8 @@ struct ScreenHeader: View {
                     .accessibilityHint(summaryHint)
                 } else {
                     Text(summary)
-                        .srFont(.bodyMD)
+                        .srFont(.bodyMD, semantic: usesSemanticFont)
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(Color.sr.textSecondary)
                 }
             }
@@ -72,6 +75,7 @@ struct ScreenHeader: View {
 struct BackButton: View {
     let title: String
     var visibleTitle: String? = nil
+    var usesSemanticFont = false
     let action: () -> Void
 
     var body: some View {
@@ -79,7 +83,8 @@ struct BackButton: View {
             HStack(spacing: SR.Space.s4) {
                 SRIcon(name: "teera-arrow-right-01", size: 24)
                     .rotationEffect(.degrees(180))
-                Text(visibleTitle ?? title).srFont(.bodyLG)
+                Text(visibleTitle ?? title).srFont(.bodyLG, semantic: usesSemanticFont)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(Color.sr.accentEmberText)
             .padding(.trailing, SR.Space.s8)

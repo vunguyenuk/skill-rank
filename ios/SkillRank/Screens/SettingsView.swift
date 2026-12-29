@@ -23,116 +23,110 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                ScreenHeader(title: L10n.t("Settings"))
-
-                section(L10n.t("YOUR FIELDS"), footnote: L10n.choose("\"For you\" on Today puts these fields first.", "Mục Dành cho bạn ưu tiên những lĩnh vực này.")) {
-                    VStack(spacing: 0) {
-                        ForEach(Array(SkillField.allCases.enumerated()), id: \.element.id) { index, field in
-                            FieldOption(field: field,
-                                        isSelected: selected.contains(field.rawValue),
-                                        showsDivider: index < SkillField.allCases.count - 1) {
-                                toggle(field)
-                            }
-                        }
-                    }
-                    .padding(.leading, SR.Space.s16)
-                    .padding(.trailing, SR.Space.s12)
-                }
-
-                section(L10n.t("NOTIFICATIONS"), footnote: L10n.t("Safety alerts report Warn or Fail found during daily checks of recently ranked skills. They aren't continuous monitoring, and delivery depends on iOS. Manage notification permission in iPhone Settings.")) {
-                    VStack(spacing: 0) {
-                        SettingsRow(label: L10n.t("Preferred alert time"), value: timeText) { pickingTime = true }
-                            .accessibilityIdentifier("notify-time-row")
-                        SettingsToggleRow(label: L10n.t("Safety alerts for saved skills"), isOn: $savedWatchOn)
-                        SettingsRow(label: L10n.t("Notifications"), value: notificationText, showsDivider: false) {
-                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                                UIApplication.shared.open(url)
-                            }
-                        }
-                    }
-                }
-
-                section(L10n.t("APPEARANCE"), footnote: L10n.t("Choose how SkillRank looks.")) {
-                    HStack {
-                        Text(L10n.t("Appearance")).srFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
-                        Spacer()
-                        Picker(L10n.t("Appearance"), selection: $appearance) {
-                            Text(L10n.t("System")).tag("system")
-                            Text(L10n.t("Light")).tag("light")
-                            Text(L10n.t("Dark")).tag("dark")
-                        }
-                        .pickerStyle(.menu)
-                        .accessibilityIdentifier("appearance-picker")
-                        .tint(Color.sr.textSecondary)
-                    }
-                    .frame(minHeight: 52)
-                    .padding(.horizontal, SR.Space.s16)
-                }
-
-                section(L10n.choose("LANGUAGE", "NGÔN NGỮ"), footnote: L10n.choose("Changing language returns you to Today. Skill names and source descriptions remain in their original language.", "Đổi ngôn ngữ sẽ trở về Hôm nay. Tên skill và mô tả từ nguồn giữ nguyên ngôn ngữ gốc.")) {
-                    HStack {
-                        Text(L10n.choose("Language", "Ngôn ngữ")).srFont(.bodyLG)
-                            .foregroundStyle(Color.sr.textPrimary)
-                        Spacer()
-                        Picker(L10n.choose("Language", "Ngôn ngữ"), selection: $language) {
-                            Text(L10n.t("System")).tag("system")
-                            Text("English").tag("en")
-                            Text("Tiếng Việt").tag("vi")
-                        }
-                        .pickerStyle(.menu)
-                        .accessibilityIdentifier("language-picker")
-                        .tint(Color.sr.textSecondary)
-                    }
-                    .frame(minHeight: 52)
-                    .padding(.horizontal, SR.Space.s16)
-                }
-
-                section(L10n.choose("LEGAL & SUPPORT", "PHÁP LÝ & HỖ TRỢ"), footnote: L10n.choose("Policies and support open in your browser. Source and safety information is in each skill’s details.", "Chính sách và hỗ trợ mở trong trình duyệt. Thông tin nguồn và an toàn nằm trong chi tiết skill.")) {
-                    VStack(spacing: 0) {
-                        SettingsRow(label: L10n.t("Privacy Policy"), value: "") {
-                            openLegal("https://skill-rank-ecru.vercel.app/privacy")
-                        }
-                        .accessibilityIdentifier("legal-privacy")
-                        SettingsRow(label: L10n.choose("Apple Standard EULA", "Điều khoản Apple (EULA)"), value: "") {
-                            openLegal("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")
-                        }
-                        .accessibilityIdentifier("legal-eula")
-                        SettingsRow(label: L10n.t("Support"), value: "") {
-                            openLegal("https://skill-rank-ecru.vercel.app/support")
-                        }
-                        .accessibilityIdentifier("legal-support")
-                        HStack {
-                            Text(L10n.choose("Version", "Phiên bản")).srFont(.bodyLG)
-                            Spacer()
-                            Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
-                                .srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
-                        }
-                        .padding(.horizontal, SR.Space.s16)
-                        .frame(minHeight: 52)
-                    }
-                }
-            }
-            .padding(.horizontal, SR.Space.s20)
-            .padding(.top, SR.Space.s8)
-            .padding(.bottom, SR.Space.s20)
-        }
-        // Keep navigation reachable when long Settings sections are scrolled.
-        .safeAreaInset(edge: .top, spacing: 0) {
+        VStack(spacing: 0) {
             BackButton(title: L10n.t("Today")) { dismiss() }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, SR.Space.s20 - 4)
                 .padding(.top, SR.Space.s8)
                 .padding(.bottom, SR.Space.s8)
                 .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
-        }
-        // Keep the last visible row away from the translucent native floating tab.
-        // Keep the native TabView and its selected Ember icon intact.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.sr.bgCanvas.frame(height: SR.Space.s12)
-                .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .bottom)
-                .accessibilityHidden(true)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 24) {
+                    ScreenHeader(title: L10n.t("Settings"))
+
+                    section(L10n.t("YOUR FIELDS"), footnote: L10n.choose("\"For you\" on Today puts these fields first.", "Mục Dành cho bạn ưu tiên những lĩnh vực này.")) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(SkillField.allCases.enumerated()), id: \.element.id) { index, field in
+                                FieldOption(field: field,
+                                            isSelected: selected.contains(field.rawValue),
+                                            showsDivider: index < SkillField.allCases.count - 1) {
+                                    toggle(field)
+                                }
+                            }
+                        }
+                        .padding(.leading, SR.Space.s16)
+                        .padding(.trailing, SR.Space.s12)
+                    }
+
+                    section(L10n.t("NOTIFICATIONS"), footnote: L10n.t("Safety alerts report Warn or Fail found during daily checks of recently ranked skills. They aren't continuous monitoring, and delivery depends on iOS. Manage notification permission in iPhone Settings.")) {
+                        VStack(spacing: 0) {
+                            SettingsRow(label: L10n.t("Preferred alert time"), value: timeText) { pickingTime = true }
+                                .accessibilityIdentifier("notify-time-row")
+                            SettingsToggleRow(label: L10n.t("Safety alerts for saved skills"), isOn: $savedWatchOn)
+                            SettingsRow(label: L10n.t("Notifications"), value: notificationText, showsDivider: false) {
+                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                                    UIApplication.shared.open(url)
+                                }
+                            }
+                        }
+                    }
+
+                    section(L10n.t("APPEARANCE"), footnote: L10n.t("Choose how SkillRank looks.")) {
+                        HStack {
+                            Text(L10n.t("Appearance")).srSemanticFont(.bodyLG).foregroundStyle(Color.sr.textPrimary)
+                            Spacer()
+                            Picker(L10n.t("Appearance"), selection: $appearance) {
+                                Text(L10n.t("System")).tag("system")
+                                Text(L10n.t("Light")).tag("light")
+                                Text(L10n.t("Dark")).tag("dark")
+                            }
+                            .pickerStyle(.menu)
+                            .accessibilityIdentifier("appearance-picker")
+                            .tint(Color.sr.textSecondary)
+                        }
+                        .frame(minHeight: 52)
+                        .padding(.horizontal, SR.Space.s16)
+                    }
+
+                    section(L10n.choose("LANGUAGE", "NGÔN NGỮ"), footnote: L10n.choose("Changing language returns you to Today. Skill names and source descriptions remain in their original language.", "Đổi ngôn ngữ sẽ trở về Hôm nay. Tên skill và mô tả từ nguồn giữ nguyên ngôn ngữ gốc.")) {
+                        HStack {
+                            Text(L10n.choose("Language", "Ngôn ngữ")).srFont(.bodyLG)
+                                .foregroundStyle(Color.sr.textPrimary)
+                            Spacer()
+                            Picker(L10n.choose("Language", "Ngôn ngữ"), selection: $language) {
+                                Text(L10n.t("System")).tag("system")
+                                Text("English").tag("en")
+                                Text("Tiếng Việt").tag("vi")
+                            }
+                            .pickerStyle(.menu)
+                            .accessibilityIdentifier("language-picker")
+                            .tint(Color.sr.textSecondary)
+                        }
+                        .frame(minHeight: 52)
+                        .padding(.horizontal, SR.Space.s16)
+                    }
+
+                    section(L10n.choose("LEGAL & SUPPORT", "PHÁP LÝ & HỖ TRỢ"), footnote: L10n.choose("Policies and support open in your browser. Source and safety information is in each skill’s details.", "Chính sách và hỗ trợ mở trong trình duyệt. Thông tin nguồn và an toàn nằm trong chi tiết skill.")) {
+                        VStack(spacing: 0) {
+                            SettingsRow(label: L10n.t("Privacy Policy"), value: "") {
+                                openLegal("https://skill-rank-ecru.vercel.app/privacy")
+                            }
+                            .accessibilityIdentifier("legal-privacy")
+                            SettingsRow(label: L10n.choose("Apple Standard EULA", "Điều khoản Apple (EULA)"), value: "") {
+                                openLegal("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")
+                            }
+                            .accessibilityIdentifier("legal-eula")
+                            SettingsRow(label: L10n.t("Support"), value: "") {
+                                openLegal("https://skill-rank-ecru.vercel.app/support")
+                            }
+                            .accessibilityIdentifier("legal-support")
+                            HStack {
+                                Text(L10n.choose("Version", "Phiên bản")).srFont(.bodyLG)
+                                Spacer()
+                                Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
+                                    .srFont(.bodySM).foregroundStyle(Color.sr.textSecondary)
+                            }
+                            .padding(.horizontal, SR.Space.s16)
+                            .frame(minHeight: 52)
+                        }
+                    }
+                }
+                .padding(.horizontal, SR.Space.s20)
+                .padding(.top, SR.Space.s8)
+                .padding(.bottom, SR.Space.s20)
+            }
+            .clipped()
+            .padding(.bottom, SR.Size.controlLg + SR.Space.s20)
         }
         .background(Color.sr.bgCanvas)
         .toolbar(.hidden, for: .navigationBar)
@@ -215,7 +209,7 @@ struct FieldOption: View {
                     Circle().fill(field.color).frame(width: 8, height: 8).frame(width: 18, height: 18)
                         .accessibilityHidden(true)
                     Text(L10n.t(field.rawValue))
-                        .srFont(.bodyLG)
+                        .srSemanticFont(.bodyLG)
                         .fontWeight(.medium)
                         .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(Color.sr.textPrimary)
@@ -223,7 +217,7 @@ struct FieldOption: View {
                     ZStack {
                         if isSelected {
                             // Góc ô tick 3: thẻ bo 16, ô cách mép 13 (16 − 13), cho góc trong và góc ngoài đồng tâm.
-                            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.sr.accentEmber)
+                            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.sr.fieldSelectionFill)
                             SRIcon(name: "teera-tick-02", size: 14).foregroundStyle(Color.black)
                                 .accessibilityHidden(true)
                                 .transition(reduceMotion ? .opacity : .srIconSwap)

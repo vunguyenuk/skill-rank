@@ -113,7 +113,7 @@ def validate_manifest(manifest, root=ROOT):
                    "verify_ui_audit_results(contents)", "xcresulttool", "test-without-building"):
         check(marker in runner, f"Required XCTest runner guard missing: {marker}")
     audit_calls = re.findall(r'\baudit\("([\w-]+)"', source)
-    check(Counter(audit_calls) == Counter(UI_AUDIT_SCREENS), "All eight screen accessibility audits are required")
+    check(Counter(audit_calls) == Counter(UI_AUDIT_SCREENS), "All ten screen-state accessibility audits are required")
     check("XCTExpectFailure" not in source, "Accessibility failures must not be expected or ignored")
     check("XCUIAccessibilityAuditType.all.subtracting(isolated)" in source and
           "Every accessibility audit type remains mandatory" in source and

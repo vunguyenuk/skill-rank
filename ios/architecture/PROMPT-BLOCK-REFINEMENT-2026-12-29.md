@@ -150,3 +150,58 @@ New simulator execution, all strict audit outcomes, and full actual Figma
 comparison remain pending; the cloud Linux environment cannot execute Xcode
 or access the local FigCraft bridge. This is corrective implementation
 evidence, not UI approval or permission to merge.
+
+## Run #87 — actual system Dynamic Type now passes; remaining visual audit findings
+
+- [Run #87](https://github.com/vunguyenuk/skill-rank/actions/runs/52527959358),
+  exact head `0c71a16dcddd44c01832ef9f51a1d4025935e110`,
+  named base `97d678ce6425f1ca0098a3f9075d45f622292ad8`,
+  checkout `cd0c9315742c20c95f0620e9f2e8787fb1af644a`, pull_request.
+- Measure, architecture preflight (16 tests), 42 unit tests, one live test,
+  simulator/release compilation, export and both screenshot validators passed.
+  5/9 XCTest methods passed; four failed with 66 audit issues. All 32 required
+  audit groups actually completed (one bounded textClipped retry in Compare);
+  the real AX3 batch, including all four Detail audit groups, passed.
+  Traceability and required iOS QA correctly failed closed.
+- [Artifact #87](https://github.com/vunguyenuk/skill-rank/actions/runs/52527959358/artifacts/18149958351)
+  downloaded and verified SHA-256
+  `10d7059bba7fa2fcfdaacd564aecfb71e628f482fc77b93ef046a2cd5aceaf03`.
+  Report and actual 38 XCTest + 7 live images match the exact revision.
+  Their automated validators pass, not Figma review. Prompt normal
+  `09320e5f5059e969bcfc5fdb56434aa80f255a8733d31dc508cd7fd5b5e702f2`
+  differs from AX3
+  `14ee27b1ef27cd4319fe800034394d9c48372263a4fd788960ca8de6241fbb55`.
+- Diagnostic audit screenshots inspected (66 issues): Compare 12 contrast
+  and 16 partial Dynamic Type; welcome six contrast and five potential
+  clipping; fields five contrast; Settings seven contrast, one potential
+  clipping, two partial Dynamic Type; Today six contrast and three potential
+  clipping, and Detail three partial Dynamic Type. Compare crop of chart
+  title/no-history text is visibly occluded by native floating tab; Settings
+  appearance crops are blank/offscreen. Compare card pixels show several
+  near-identical background shades where the elevation is composited across
+  content. Field label crops remain visually legible, but report contrast
+  problems, and light field dots/checkbox use insufficiently distinct fills.
+  Emoji crops are color pictographs classified as text. No audit result has
+  been accepted or suppressed.
+
+Corrective implementation for the subsequent revision: move the existing
+card elevations to the shape backgrounds with flat interiors, preserve
+outer radii and borders; strengthen the light-specific field indicator
+hues and checkbox fill (native selected tab Ember unchanged); keep the
+Apple rank medals as native rendered illustrations with meaningful rank
+labels, rather than fixed-size text. Use semantic system fonts for the
+flagged Compare labels and compact headings, leaving prompt Geist Mono
+intact, and allow larger text to wrap/stack earlier; release vertical
+row constraints and keep separators outside interactive bounds.
+Give Settings and Compare clipped scroll viewports above the floating tab
+and lazy sections; explicitly audit the lower Appearance and chart/Keep
+viewports in addition to all original eight screens (40 groups total).
+No change to shared score scales, server history or keep/undo semantics.
+Keep the nine XCTest methods and exact 45 required screenshots.
+
+The 16 local traceability tests and static contract pass; actual Apple
+simulator compile/audit is pending. These corrections are based on the
+observed failure crops and layout code, not a claim of a passing audit.
+Changing native semantic fonts/indicator shades or viewport geometry may
+affect Figma parity: inspect the next exact artifact and reconcile Figma
+before any merge. Full Figma review is still pending.

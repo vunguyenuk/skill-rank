@@ -42,18 +42,18 @@ enum SR {
 extension View {
     /// Thẻ của Teera: nền raised, viền subtle, bo 16, bóng raised.
     func srCard(radius: CGFloat = SR.Radius.xl) -> some View {
-        self
-            .background(Color.sr.bgRaised, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.sr.borderSubtle, lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.06), radius: 3, x: 0, y: 1)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return self
+            .background {
+                shape.fill(Color.sr.bgRaised)
+                    .shadow(color: .black.opacity(0.06), radius: 3, x: 0, y: 1)
+            }
+            .overlay(shape.strokeBorder(Color.sr.borderSubtle, lineWidth: 1))
     }
 }
 
 /// Thẻ nổi của Compare v3: nền color/bg/hover, viền color/border/default, bo 20,
-/// bóng Teera Elevation/Overlay (0/4 blur 8 đen 32%, 0/16 blur 40 đen 40%, viền sáng trong 0/1 trắng 6%).
+/// bóng Teera Elevation/Overlay (0/4 blur 8 đen 32%, 0/16 blur 40 đen 40%), chỉ trên nền thẻ.
 /// Ở chế độ sáng bóng đen đó quá nặng trên nền trắng nên giảm độ đậm.
 private struct SROverlayCard: ViewModifier {
     @Environment(\.colorScheme) private var scheme
@@ -62,10 +62,14 @@ private struct SROverlayCard: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: SR.Radius.sheet, style: .continuous)
         let dark = scheme == .dark
         return content
-            .background(shape.fill(Color.sr.bgHover.shadow(.inner(color: .white.opacity(0.06), radius: 0, x: 0, y: 1))))
+            .background {
+                // Elevation belongs to the card surface. A flat opaque interior
+                // keeps large and small label contrast stable, independently of the shadow.
+                shape.fill(Color.sr.bgHover)
+                    .shadow(color: .black.opacity(dark ? 0.32 : 0.06), radius: 4, x: 0, y: 4)
+                    .shadow(color: .black.opacity(dark ? 0.40 : 0.08), radius: 20, x: 0, y: 16)
+            }
             .overlay(shape.strokeBorder(Color.sr.borderDefault, lineWidth: 1))
-            .shadow(color: .black.opacity(dark ? 0.32 : 0.06), radius: 4, x: 0, y: 4)
-            .shadow(color: .black.opacity(dark ? 0.40 : 0.08), radius: 20, x: 0, y: 16)
     }
 }
 

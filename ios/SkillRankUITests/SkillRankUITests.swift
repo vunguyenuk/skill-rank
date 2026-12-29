@@ -184,6 +184,8 @@ final class SkillRankUITests: XCTestCase {
         capture("settings-light", app: app)
         audit("settings-light", app: app)
         let picker = app.buttons["appearance-picker"]
+        revealAboveFloatingTab(picker, in: app)
+        audit("settings-light-appearance", app: app)
         tap(picker, in: app)
         tap(app.buttons["Dark"], in: app)
         // The native liquid-glass transition must settle before evidence is captured.
@@ -280,6 +282,10 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
         capture("compare-dark", app: app)
         audit("compare-dark", app: app)
+        // Also audit the real lower chart/Keep viewport, without the floating tab
+        // covering the chart's labels. This is additional required coverage.
+        revealAboveFloatingTab(app.buttons["Keep qa-alpha"], in: app)
+        audit("compare-dark-bottom", app: app)
         for (kept, removed) in [("alpha", "beta"), ("beta", "alpha")] {
             if kept == "beta" {
                 tap(app.buttons["saved-actions-qa/demo/beta"], in: app)

@@ -3,7 +3,7 @@ import CoreText
 
 // Kiểu chữ của Teera dùng trên màn Today, ghép với cỡ chữ động của iPhone (relativeTo)
 // để chữ to nhỏ theo cài đặt Cỡ chữ trong máy.
-enum SRFont {
+enum SRFont: Equatable {
     case numberHero     // Geist SemiBold 40/48, -1.2
     case headingH2      // Geist SemiBold 32/40, -0.6
     case navTitle       // Geist SemiBold 17/22 (tiêu đề nhỏ trên thanh khi cuộn)
@@ -21,6 +21,29 @@ enum SRFont {
     case promptBody     // Geist Mono Regular 13/20, scales with body text
     case monoBody       // Geist Mono Regular 12/16
     case monoLabel      // Geist Mono Medium 11/14, +0.4
+
+    // Use true semantic system fonts for compact headings and audited
+    // comparison labels whose custom font sizes were not recognized at
+    // all content categories. Prompt prose retains the bundled Geist Mono.
+    var semantic: Font {
+        switch self {
+        case .numberHero, .headingH2: return .largeTitle.weight(.semibold)
+        case .navTitle: return .headline.weight(.semibold)
+        case .headingH3: return .title2.weight(.semibold)
+        case .titleLG, .statValue: return .title3.weight(.medium)
+        case .titleMD: return .headline.weight(.medium)
+        case .bodyLG: return .body
+        case .labelMD: return .subheadline.weight(.medium)
+        case .captionRegular: return .caption
+        case .bodyMD: return .subheadline
+        case .bodySM: return .footnote
+        case .bodySMMedium: return .footnote.weight(.medium)
+        case .captionMedium: return .caption.weight(.medium)
+        case .promptBody: return .system(.body, design: .monospaced)
+        case .monoBody: return .system(.caption, design: .monospaced)
+        case .monoLabel: return .system(.caption2, design: .monospaced).weight(.medium)
+        }
+    }
 
     var spec: (name: String, size: CGFloat, lineHeight: CGFloat, tracking: CGFloat, relativeTo: Font.TextStyle) {
         switch self {
@@ -46,12 +69,19 @@ enum SRFont {
 }
 
 extension View {
-    func srFont(_ style: SRFont) -> some View {
+    func srFont(_ style: SRFont, semantic: Bool = false) -> some View {
         let s = style.spec
+        let font = (semantic || style == .monoLabel) ? style.semantic : Font.custom(s.name, size: s.size, relativeTo: s.relativeTo)
         return self
-            .font(.custom(s.name, size: s.size, relativeTo: s.relativeTo))
+            .font(font)
             .tracking(s.tracking)
             .lineSpacing(max(0, s.lineHeight - s.size * 1.2))
+    }
+
+    func srSemanticFont(_ style: SRFont) -> some View {
+        self
+            .font(style.semantic)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

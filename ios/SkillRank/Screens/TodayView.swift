@@ -242,7 +242,7 @@ struct TodayView: View {
                         } label: {
                             SkillRow(skill: skill,
                                      position: index + 1,
-                                     showsDivider: index < visibleRows.count - 1,
+                                     showsDivider: false,
                                      firstDay: board.firstDay,
                                      scoreTip: index == 0 ? $showScoreTip : nil,
                                      badgeTip: index == firstUnchecked ? $showBadgeTip : nil,
@@ -255,6 +255,10 @@ struct TodayView: View {
                         .buttonStyle(PressableStyle())
                         .accessibilityHint(L10n.t("Opens the skill’s details"))
                         .accessibilityIdentifier("today-skill-\(skill.key)")
+                        if index < visibleRows.count - 1 {
+                            Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+                                .accessibilityHidden(true)
+                        }
                     }
                 }
                 .padding(.horizontal, SR.Space.s16)

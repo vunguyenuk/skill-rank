@@ -48,6 +48,7 @@ struct SkillRow: View {
                             HStack(alignment: .top, spacing: SR.Space.s12) {
                                 skillBlock
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                    .layoutPriority(1)
                                 numbers
                             }
                             meta
@@ -63,6 +64,7 @@ struct SkillRow: View {
                     .padding(.vertical, SR.Space.s16)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             // Read-only welcome rows expose their individual labels; Today buttons
             // retain the combined row label. Separators are not part of either.
             .accessibilityElement(children: showsChange ? .combine : .contain)
@@ -168,9 +170,8 @@ struct SkillRow: View {
             Circle().fill(field.color).frame(width: 8, height: 8)
                 .accessibilityHidden(true)
             Text(L10n.t(field.rawValue))
-                .srFont(.bodySMMedium)
+                .srSemanticFont(.bodySMMedium)
                 .foregroundStyle(Color.sr.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
