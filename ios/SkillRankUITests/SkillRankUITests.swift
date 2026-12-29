@@ -78,6 +78,27 @@ final class SkillRankUITests: XCTestCase {
                                  "Native scroll viewport must end above the tab: scroll=\(scroll.frame), tab=\(todayTab.frame)")
     }
 
+    // Containment must preserve real child text, not replace it with an
+    // accessibility-only surrogate or hide it when the section is scrolled.
+    private func assertReadableWithinNativeScroll(_ element: XCUIElement, in app: XCUIApplication) {
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+        let scroll = app.scrollViews.firstMatch
+        guard element.waitForExistence(timeout: 5), scroll.exists else {
+            XCTFail("Missing real text or native scroll container")
+            return
+        }
+        let frame = element.frame
+        XCTAssertFalse(frame.isEmpty)
+        XCTAssertTrue(scroll.frame.insetBy(dx: -2, dy: -2).contains(frame),
+                      "Accessible text must have a visible frame in the real viewport: \(element.label), \(frame)")
+        // The design's 20-point horizontal screen margin must also survive
+        // scrolling and font-size reflow; allow 2pt for screenshot rounding.
+        XCTAssertGreaterThanOrEqual(frame.minX, app.frame.minX + 18)
+        XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX - 18)
+    }
+
     private func capture(_ name: String, app: XCUIApplication) {
         XCTAssertEqual(app.state, .runningForeground)
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -204,6 +225,9 @@ final class SkillRankUITests: XCTestCase {
         audit("settings-light", app: app)
         let picker = app.buttons["appearance-picker"]
         revealAboveFloatingTab(picker, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["APPEARANCE"].firstMatch, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["Appearance"].firstMatch, in: app)
+        attachReview("settings-appearance-light", app: app)
         audit("settings-light-appearance", app: app)
         tap(picker, in: app)
         tap(app.buttons["Dark"], in: app)
@@ -305,6 +329,9 @@ final class SkillRankUITests: XCTestCase {
         // Also audit the real lower chart/Keep viewport, without the floating tab
         // covering the chart's labels. This is additional required coverage.
         revealAboveFloatingTab(app.buttons["Keep qa-alpha"], in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["compare-history-card"].firstMatch, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["No comparable history available yet."].firstMatch, in: app)
+        attachReview("compare-bottom-fixture-dark", app: app)
         audit("compare-dark-bottom", app: app)
         for (kept, removed) in [("alpha", "beta"), ("beta", "alpha")] {
             if kept == "beta" {

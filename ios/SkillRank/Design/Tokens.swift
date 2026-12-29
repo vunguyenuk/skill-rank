@@ -95,6 +95,10 @@ struct SRTabScrollViewport<Content: View>: View {
                 .frame(height: SR.Space.s8)
                 .accessibilityHidden(true)
         }
+        // Make the real bounded viewport an accessibility container, not an
+        // ungrouped set of children with frames extending into the glass tab.
+        // .contain preserves every child (including native scroll actions).
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder

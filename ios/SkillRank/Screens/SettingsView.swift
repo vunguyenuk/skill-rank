@@ -141,10 +141,11 @@ struct SettingsView: View {
                         .id("settings-legal")
                     }
                     .scrollTargetLayout()
-                    .padding(.horizontal, SR.Space.s20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, SR.Space.s8)
                     .padding(.bottom, SR.Space.s20)
                 }
+                .contentMargins(.horizontal, SR.Space.s20, for: .scrollContent)
                 .scrollPosition($scrollPosition, anchor: .center)
             }
         }
@@ -197,6 +198,9 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        // Keep the heading, controls and explanatory text in one navigable
+        // semantic section. All actual child elements remain present.
+        .accessibilityElement(children: .contain)
     }
 
     private func toggle(_ field: SkillField) {

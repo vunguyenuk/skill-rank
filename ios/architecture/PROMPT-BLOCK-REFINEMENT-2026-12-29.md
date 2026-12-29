@@ -434,3 +434,67 @@ viewport and the AX3 startup recovery; neither is claimed fixed
 until the CI evidence arrives. No Figma change yet: restore the
 existing native-tab design treatment, then reconcile actual visual
 evidence with Figma before merging.
+
+## Run #92 — real AX3 runner recovered; offscreen accessibility bounds remain
+
+- [Run #92](https://github.com/vunguyenuk/skill-rank/actions/runs/52614106711):
+  pull_request head `7afdb2a624ca225bd24550a157db817c17e0ce38`,
+  named base `97d678ce6425f1ca0098a3f9075d45f622292ad8`,
+  checkout `6e38fa83cb71245947d31230578583db89c845db`.
+  18/18 preflight, 42 offline tests, one real live decode, simulator
+  and unsigned release builds, attachment export, collectors and both
+  image validators pass. The same-device reboot between batches worked:
+  the actual AX3 XCTest and its new Settings/Compare viewport assertions
+  pass, together with the corresponding standard-size frame assertions.
+- [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52614106711/artifacts/18187451695)
+  downloaded and verified SHA-256
+  `773ff83265702039f3e8c426815cd723710a8edd5742789cddf790db20d87605`.
+  Exact report revision and all 45 physical required files verified
+  (38 XCTest + seven live). Normal light prompt SHA-256
+  `09320e5f5059e969bcfc5fdb56434aa80f255a8733d31dc508cd7fd5b5e702f2`
+  differs from actual AX3
+  `b43475e342e190476ccc169de45c3b0bb3751bcea19a6be52b2180a24d762b9a`.
+  Not visual approval.
+- Seven of nine XCTest methods passed, 39/40 audit groups completed.
+  Nine audit issues (five contrast, four Dynamic Type), down from 24
+  in #91; one Compare top textClipped audit still timed out after all
+  bounded attempts. Settings Dynamic Type passes again. Compare and
+  Settings methods, trace report and required QA correctly fail.
+- Inspected all nine diagnostic element images and actual top/lower
+  Compare and Settings screenshots. The visual overlap/fade at the
+  tab is gone; the real native scroll frame clearance assertions pass.
+  All five remaining contrast crops contain tab, canvas or status-bar
+  pixels instead of the reported text: two chart labels below the
+  top Compare viewport, two Appearance labels below the top Settings
+  viewport, and the Compare summary above the lower viewport. The
+  four lower Compare Dynamic Type crops show the visible chart header,
+  no-history message and both actual Keep controls. This is consistent
+  with section recreation during the audit's text-size reflow, not
+  a fixed-font design. The failed artifact also exposes a real lateral
+  layout regression: after scrolling, Compare cards and Settings
+  sections are flush to the left instead of their 20pt screen inset.
+
+Next revision: keep the proven 8pt bounded native-tab viewport and
+bottom edge-effect behavior, but establish explicit accessibility
+containment at the viewport and each logical section using
+`accessibilityElement(children: .contain)` (not ignore, combine,
+synthetic replacement, or visibility gating). The real headings,
+values, controls and scroll actions remain children and must be
+exercised. Return Compare's finite section stack to eager mounting
+to preserve those child identities during native Dynamic Type changes;
+Settings already passed its dynamic-size audit, so retain its stack
+strategy. Move the 20pt horizontal margins into the native scroll
+content margins and explicitly fill its available width outside the
+section target layout to prevent lateral position drift.
+
+Add assertions that the real chart and empty-history labels and
+Appearance headings/labels are exposed and inside the visible native
+scroll area after scrolling, with their original screen insets; retain
+two additional lower-screen review captures. The 38 required XCTest
+captures, seven live captures, 40 strict audit groups, test count,
+audit acceptance policy, shared-scale/history data and simulator
+reboot are unchanged. All 18 local traceability tests and exact
+contract pass; the new accessibility geometry and scrolling behavior
+must be verified by the next iOS simulator run. No Figma edits were
+made for this repair of deviations from the existing design, and
+the complete 45-image visual sign-off remains pending.
