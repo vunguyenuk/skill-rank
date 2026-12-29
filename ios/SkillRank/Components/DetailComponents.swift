@@ -166,12 +166,20 @@ struct SafetyChecks: View {
                 } else {
                     ForEach(Array(audit.results.enumerated()), id: \.offset) { _, r in
                         HStack(spacing: SR.Space.s12) {
+                            Circle()
+                                .fill(Self.statusColor(r.status, text: false))
+                                .frame(width: 8, height: 8)
+                                .accessibilityHidden(true)
                             Text(r.provider)
                                 .srFont(.bodySM)
                                 .foregroundStyle(Color.sr.textSecondary)
-                                .lineLimit(1)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            SRBadge(label: Self.label(r.status), tone: Self.tone(r.status)).fixedSize()
+                            Text(Self.label(r.status))
+                                .srFont(.bodySM)
+                                .foregroundStyle(Self.statusColor(r.status, text: true))
+                                .multilineTextAlignment(.trailing)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(minHeight: 22)
                         .accessibilityElement(children: .combine)
@@ -191,12 +199,12 @@ struct SafetyChecks: View {
         }
     }
 
-    static func tone(_ status: String) -> SRBadge.Tone {
+    private static func statusColor(_ status: String, text: Bool) -> Color {
         switch status.lowercased() {
-        case "pass": return .success
-        case "warn": return .warning
-        case "fail": return .danger
-        default: return .neutral
+        case "pass": return text ? Color.sr.statusSuccessText : Color.sr.statusSuccessFg
+        case "warn": return text ? Color.sr.statusWarningText : Color.sr.statusWarningFg
+        case "fail": return text ? Color.sr.statusDangerText : Color.sr.statusDangerFg
+        default: return text ? Color.sr.textSecondary : Color.sr.iconSecondary
         }
     }
 }

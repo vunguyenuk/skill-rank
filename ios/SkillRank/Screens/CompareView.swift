@@ -26,7 +26,7 @@ struct CompareView: View {
                 VStack(alignment: .leading, spacing: SR.Space.s20) {
                     BackButton(title: L10n.t("Saved")) { dismiss() }
                     ScreenHeader(title: L10n.t("Compare"),
-                                 summary: L10n.choose("Both cover \(Overlap.list(shared)). Keep one so they don’t give clashing advice.", "Cả hai đề cập \(Overlap.list(shared)). Giữ một skill để tránh hướng dẫn mâu thuẫn."))
+                                 summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."))
                     VStack(alignment: .leading, spacing: SR.Space.s16) {
                         scoreCard
                         headToHead
@@ -49,11 +49,11 @@ struct CompareView: View {
             }
             .background(Color.sr.bgCanvas)
             .toolbar(.hidden, for: .navigationBar)
-            .task { await store.loadHistoryIfNeeded() }
+            .task(id: store.board?.revision) { await store.loadHistoryIfNeeded() }
             // Wait for actual history-driven content rather than anchoring an empty chart.
             // This affects only the explicit simulator smoke capture launch.
             .onChange(of: days.count, initial: true) { _, count in
-                guard count > 0, ProcessInfo.processInfo.arguments.contains("-ci-compare-bottom") else { return }
+                guard count > 0, BoardStore.captureFlag("-ci-compare-bottom") else { return }
                 Task { @MainActor in
                     // Give SwiftUI a layout pass after the history data changes.
                     do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
@@ -554,7 +554,7 @@ struct CompareHint: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
-            Text(L10n.choose("\(first.name) and \(second.name) give similar advice.", "\(first.name) và \(second.name) có hướng dẫn tương tự."))
+            Text(L10n.choose("\(first.name) and \(second.name) share keywords in their descriptions.", "\(first.name) và \(second.name) có từ khóa chung trong mô tả."))
                 .srFont(.bodyMD)
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

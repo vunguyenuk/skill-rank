@@ -10,10 +10,10 @@ from qa_contract import UI_TESTS, UI_SHOTS, SMOKE_SHOTS
 QA = Path("qa")
 STAGES = [
     ("XCODE", "Xcode / SDK"), ("BOOT", "Start simulator boot"), ("UNIT", "Unit tests"),
-    ("LIVE", "Live board/history decode"), ("BUILD", "Simulator build"),
+    ("LIVE", "Live board/history decode"), ("BUILD", "Simulator build"), ("RELEASE", "Unsigned Release build & debug-flag isolation"),
     ("CAPTURE", "Live smoke capture"), ("XCTEST", "9 XCTest interactions"),
-    ("EXPORT", "Export XCTest attachments"), ("COLLECT", "Collect 29 UI screenshots"),
-    ("SMOKE", "Validate 7 live screenshots"), ("UI_IMAGES", "Validate 29 UI screenshots")
+    ("EXPORT", "Export XCTest attachments"), ("COLLECT", "Collect 36 UI screenshots"),
+    ("SMOKE", "Validate 7 live screenshots"), ("UI_IMAGES", "Validate 36 UI screenshots")
 ]
 
 def content(path):
@@ -49,7 +49,7 @@ def report():
     smoke = images(QA / "smoke.log", ["shots/" + n + ".png" for n in SMOKE_SHOTS])
     ui = images(QA / "ui-images.log", ["shots/ui-" + n + ".png" for n in UI_SHOTS])
     diagnoses = {}
-    for file in ("test.log", "live-test.log", "build.log", "ui-tests.log", "qa/collect.log", "qa/smoke.log", "qa/ui-images.log"):
+    for file in ("test.log", "live-test.log", "build.log", "release-build.log", "release-test.log", "ui-tests.log", "qa/collect.log", "qa/smoke.log", "qa/ui-images.log"):
         lines = [l.strip() for l in content(file).splitlines() if re.search(r"\berror:|::error|Test Case .* (failed|skipped)|Fatal error|Traceback", l, re.I)]
         if lines:
             diagnoses[file] = lines[-20:]

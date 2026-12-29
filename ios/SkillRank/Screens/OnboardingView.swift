@@ -91,7 +91,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: SR.Space.s20) {
-                    BackButton(title: L10n.t("Welcome")) { step = 0 }
+                    BackButton(title: L10n.t("Welcome"), visibleTitle: L10n.choose("Back", "Quay lại")) { step = 0 }
                     stepHeader(L10n.t("STEP 1 OF 2"), title: L10n.t("What do you work on?"),
                                body: L10n.t("“For you” on Today puts these fields first. You can switch to All any time."))
                     VStack(spacing: 0) {
@@ -130,7 +130,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
               VStack(alignment: .leading, spacing: SR.Space.s20) {
-                BackButton(title: L10n.t("Fields")) { step = 1 }
+                BackButton(title: L10n.t("Fields"), visibleTitle: L10n.choose("Back", "Quay lại")) { step = 1 }
                 stepHeader(L10n.t("STEP 2 OF 2"), title: L10n.t("Choose a notification time"),
                            body: L10n.t("Get an alert when a new skill enters the global Top 10. Delivery depends on iOS background refresh. Safety alerts for saved skills are optional in Settings."))
                 NotificationPreview(minutes: dailyBoardMinutes)
@@ -174,7 +174,18 @@ struct OnboardingView: View {
     private func stepHeader(_ step: String, title: String, body: String) -> some View {
         VStack(alignment: .leading, spacing: SR.Space.s20) {
             Text(step).srFont(.monoLabel).foregroundStyle(Color.sr.textTertiary)
-            Text(title).srFont(.headingH2).foregroundStyle(Color.sr.textPrimary).accessibilityAddTraits(.isHeader)
+            Group {
+                if dynamicTypeSize > .large {
+                    Text(title).srFont(.headingH2)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        Text(title).srFont(.headingH2).fixedSize(horizontal: true, vertical: false)
+                        Text(title).srFont(.headingH3)
+                    }
+                }
+            }
+            .foregroundStyle(Color.sr.textPrimary)
+            .accessibilityAddTraits(.isHeader)
             Text(body).srFont(.bodyMD).foregroundStyle(Color.sr.textSecondary)
         }
     }
@@ -237,6 +248,16 @@ struct NotifyTimeSheet: View {
         _detent = State(initialValue: (textSize.isAccessibilitySize || custom) ? .large : .medium)
     }
 
+    private func presetSubtitle(_ minute: Int) -> String? {
+        if minute == DailyNotification.boardOutPreset() {
+            return L10n.t("When the board comes out")
+        }
+        if minute == options.first && DailyNotification.boardOutPreset() == nil {
+            return L10n.choose("Suggested time", "Giờ gợi ý")
+        }
+        return nil
+    }
+
     private var earliest: Date {
         let m = DailyNotification.earliestAllowed()
         return Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? Date()
@@ -255,10 +276,17 @@ struct NotifyTimeSheet: View {
         })
     }
 
+    private var presetDivider: some View {
+        Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+            .padding(.horizontal, SR.Space.s16)
+            .accessibilityHidden(true)
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: SR.Space.s12) {
+                  VStack(spacing: 0) {
                     ForEach(options, id: \.self) { m in
                         Button {
                             choosingCustom = false
@@ -272,16 +300,16 @@ struct NotifyTimeSheet: View {
                                         Text(DailyNotification.label(m)).srFont(.bodyLG).foregroundStyle(.primary)
                                             .fixedSize(horizontal: true, vertical: false)
                                         Spacer(minLength: 8)
-                                        if m == DailyNotification.boardOutPreset() {
-                                            Text(L10n.t("When the board comes out"))
+                                        if let subtitle = presetSubtitle(m) {
+                                            Text(subtitle)
                                                 .srFont(.bodySM).foregroundStyle(.secondary)
                                                 .fixedSize(horizontal: true, vertical: false)
                                         }
                                     }
                                     VStack(alignment: .leading, spacing: SR.Space.s4) {
                                         Text(DailyNotification.label(m)).srFont(.bodyLG).foregroundStyle(.primary)
-                                        if m == DailyNotification.boardOutPreset() {
-                                            Text(L10n.t("When the board comes out"))
+                                        if let subtitle = presetSubtitle(m) {
+                                            Text(subtitle)
                                                 .srFont(.bodySM).foregroundStyle(.secondary)
                                         }
                                     }
@@ -291,12 +319,16 @@ struct NotifyTimeSheet: View {
                                     .foregroundStyle(Color.sr.accentEmberText)
                                     .opacity(!choosingCustom && draft == m ? 1 : 0)
                                     .accessibilityHidden(true)
-                            }.frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                            .frame(minHeight: 44)
+                            .padding(.horizontal, SR.Space.s16)
+                            .padding(.vertical, SR.Space.s4)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                         .accessibilityIdentifier("notify-preset-\(m)")
                         .accessibilityAddTraits(!choosingCustom && draft == m ? .isSelected : [])
+                        presetDivider
                     }
                     Button {
                         choosingCustom = true
@@ -326,24 +358,42 @@ struct NotifyTimeSheet: View {
                                 Image(systemName: "chevron.down").foregroundStyle(.secondary)
                                     .accessibilityHidden(true)
                             }
-                        }.frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .frame(minHeight: 44)
+                        .padding(.horizontal, SR.Space.s16)
+                        .padding(.vertical, SR.Space.s4)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                     .accessibilityIdentifier("notify-custom")
                     .accessibilityAddTraits(choosingCustom ? .isSelected : [])
                     if choosingCustom {
+                        presetDivider
                         DatePicker(L10n.t("Custom alert time"), selection: customDate, in: earliest...latest, displayedComponents: .hourAndMinute)
                             .datePickerStyle(.wheel)
                             .labelsHidden()
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, SR.Space.s8)
                             .accessibilityIdentifier("notify-wheel")
                     }
-                } footer: {
-                    Text(L10n.t("You can change this later in Settings.")).srFont(.bodySM)
+                  }
+                  // One true rounded outline around the selectable rows and native wheel.
+                  // Keep the platform sheet/toolbar/detents; don't fake the system chrome.
+                  .background(Color.sr.bgRaised, in: RoundedRectangle(cornerRadius: SR.Radius.xl))
+                  .overlay {
+                      RoundedRectangle(cornerRadius: SR.Radius.xl)
+                          .strokeBorder(Color.sr.borderDefault, lineWidth: 1)
+                          .allowsHitTesting(false)
+                          .accessibilityHidden(true)
+                  }
+                  Text(L10n.t("You can change this later in Settings."))
+                      .srFont(.bodySM)
+                      .foregroundStyle(Color.sr.textTertiary)
                 }
+                .padding(.horizontal, SR.Space.s20)
+                .padding(.top, SR.Space.s12)
+                .padding(.bottom, SR.Space.s20)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
             .background(Color.sr.bgRaised)
             .navigationTitle(L10n.t("Notify me at"))
             .navigationBarTitleDisplayMode(.inline)

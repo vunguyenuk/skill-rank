@@ -37,6 +37,8 @@ struct Board: Codable, Equatable {
         safetyNotices = (try? c.decode(Lossy<SafetyNotice>.self, forKey: .safetyNotices).items) ?? []
     }
 
+    var revision: BoardRevision? { BoardRevision(day: date, generatedAt: generatedAt) }
+
     func safetyNotice(for key: String) -> SafetyNotice? {
         safetyNotices.first { $0.key == key && !$0.riskyResults.isEmpty }
     }

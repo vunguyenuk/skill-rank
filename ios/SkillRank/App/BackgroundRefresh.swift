@@ -1,17 +1,20 @@
 import SwiftUI
 import BackgroundTasks
 import UserNotifications
+import OSLog
 
 /// Tải bảng mới khi iPhone cho app chạy nền (sau 7:15 giờ Việt Nam), để đặt thông báo hằng ngày có nội dung
 /// trước giờ người dùng chọn. iPhone tự quyết lúc nào chạy; nếu không kịp chạy trước giờ đó thì hôm ấy không gửi.
 enum BackgroundRefresh {
+    private static let logger = Logger(subsystem: "com.vunguyenuk.skillrank", category: "BackgroundRefresh")
     static let identifier = "com.vunguyenuk.skillrank.board-refresh"
 
     /// Xin chạy lần tới, không sớm hơn lúc bảng tiếp theo có thể ra.
     static func submit(after generatedAt: String?) {
         let request = BGAppRefreshTaskRequest(identifier: identifier)
         request.earliestBeginDate = generatedAt.flatMap(BoardStore.nextBoardExpected(after:)) ?? Date().addingTimeInterval(3600)
-        try? BGTaskScheduler.shared.submit(request)
+        do { try BGTaskScheduler.shared.submit(request) }
+        catch { logger.error("Background refresh scheduling failed: \(error.localizedDescription, privacy: .private)") }
     }
 
     /// Việc chạy nền: tải latest.json, đặt thông báo, rồi xin lượt sau.
@@ -20,7 +23,8 @@ enum BackgroundRefresh {
         request.timeoutInterval = BoardStore.requestTimeout
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let board = try? JSONDecoder().decode(Board.self, from: data) else {
+              let board = try? JSONDecoder().decode(Board.self, from: data),
+              board.revision != nil else {
             submit(after: nil)
             return
         }

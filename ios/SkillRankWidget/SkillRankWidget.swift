@@ -147,6 +147,9 @@ struct TopSkillsProvider: TimelineProvider {
         if let (data, response) = try? await URLSession.shared.data(for: request),
            (response as? HTTPURLResponse)?.statusCode == 200,
            let board = try? JSONDecoder().decode(WidgetBoard.self, from: data) {
+            let cached = readCache()
+            let prior = cached.flatMap { BoardRevision(day: $0.date, generatedAt: $0.generatedAt ?? "") }
+            guard BoardRevision.accepts(day: board.date, generatedAt: board.generatedAt ?? "", over: prior) else { return cached }
             try? data.write(to: cacheURL, options: .atomic)
             return board
         }

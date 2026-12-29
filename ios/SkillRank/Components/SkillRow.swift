@@ -3,6 +3,7 @@ import SwiftUI
 /// Dòng skill trên bảng, theo component "Skill row" trong Figma:
 /// hạng (28) · khối skill · cột số · mũi tên, cách nhau 12, đệm trên dưới 16.
 struct SkillRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let skill: BoardSkill
     /// Vị trí trong danh sách đang xem (01, 02…).
     let position: Int
@@ -24,6 +25,17 @@ struct SkillRow: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: SR.Space.s8) {
+                    Text(String(format: "%02d", position))
+                        .srFont(.monoBody).foregroundStyle(Color.sr.textSecondary)
+                    skillBlock
+                    numbers
+                    meta
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, SR.Space.s16)
+            } else {
             HStack(alignment: .top, spacing: SR.Space.s12) {
                 Text(String(format: "%02d", position))
                     .srFont(.monoBody)
@@ -51,6 +63,7 @@ struct SkillRow: View {
                     .accessibilityHidden(true)
             }
             .padding(.vertical, SR.Space.s16)
+            }
 
             if showsDivider {
                 Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
@@ -62,16 +75,21 @@ struct SkillRow: View {
     private var skillBlock: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
             // Nhãn "Not safety-checked" đứng ngay sau tên; tên dài thì xuống dòng dưới tên.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: SR.Space.s8) { name; safetyBadge }
-                VStack(alignment: .leading, spacing: SR.Space.s4) { name; safetyBadge }
+            if dynamicTypeSize.isAccessibilitySize {
+                name
+                safetyBadge
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: SR.Space.s8) { name; safetyBadge }
+                    VStack(alignment: .leading, spacing: SR.Space.s4) { name; safetyBadge }
+                }
             }
             // Như skills.sh: dòng dưới tên là kho chủ/tên kho (anthropics/skills).
             if let repoLine {
                 Text(repoLine)
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.middle)
             }
         }
@@ -81,7 +99,7 @@ struct SkillRow: View {
         Text(skill.name)
             .srFont(.titleLG)
             .foregroundStyle(Color.sr.textPrimary)
-            .lineLimit(1)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .frame(minHeight: nameLine)
     }
 
@@ -89,14 +107,14 @@ struct SkillRow: View {
     private var safetyBadge: some View {
         if skill.isUnchecked {
             if let badgeTip {
-                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize()
+                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
                     .firstVisitTip(isPresented: badgeTip, onDismiss: onBadgeTipDismiss) {
                         FirstVisitTip(title: L10n.t("Not safety-checked"),
                                       message: L10n.choose("SkillRank has no current result showing all required checks passed. Review a skill before installing it.", "SkillRank chưa có kết quả hiện tại cho thấy tất cả kiểm tra bắt buộc đã đạt. Xem kỹ skill trước khi cài đặt."),
                                       step: L10n.t("2 OF 2"), action: L10n.t("Got it"), onAction: onBadgeTip)
                     }
             } else {
-                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize()
+                SRBadge(label: L10n.t("Not safety-checked"), tone: .warning).fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
             }
         }
     }
@@ -116,31 +134,45 @@ struct SkillRow: View {
         let logos = shown.compactMap { SourceInfo.logo[$0] }
         let field = skill.fields.first.flatMap(SkillField.init(rawValue:))
         if !names.isEmpty || field != nil {
-            HStack(spacing: SR.Space.s4) {
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s4)) : AnyLayout(HStackLayout(spacing: SR.Space.s4))
+            layout {
                 if let field {
                     HStack(spacing: SR.Space.s6) {
                         Circle().fill(field.color).frame(width: 8, height: 8)
                         Text(L10n.t(field.rawValue))
                     }
-                    if !names.isEmpty { Text("·") }
+                    if !names.isEmpty && !dynamicTypeSize.isAccessibilitySize { Text("·") }
                 }
-                ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
-                if !names.isEmpty { Text(names.joined(separator: " · ")) }
+                if dynamicTypeSize.isAccessibilitySize {
+                    // Each source retains its own logo/label as a unit instead of
+                    // leaving orphaned icons on a separate VoiceOver/text row.
+                    ForEach(shown, id: \.self) { source in
+                        if let label = SourceInfo.displayName[source] {
+                            HStack(alignment: .center, spacing: SR.Space.s6) {
+                                if let asset = SourceInfo.logo[source] { SourceLogo(asset: asset) }
+                                Text(label).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                } else {
+                    ForEach(logos, id: \.self) { SourceLogo(asset: $0) }
+                    if !names.isEmpty { Text(names.joined(separator: " · ")) }
+                }
             }
             .srFont(.bodySM)
             .foregroundStyle(Color.sr.textSecondary)
-            .lineLimit(1)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
         }
     }
 
     /// Cột phải: điểm nóng (số bảng xếp theo, đúng giá trị trong latest.json) và mức đổi hạng.
     private var numbers: some View {
-        VStack(alignment: .trailing, spacing: SR.Space.s4) {
+        VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: SR.Space.s4) {
             Text(ScoreText.number(skill.score, places: 3))
                 .srFont(.titleMD)
                 .monospacedDigit()
                 .foregroundStyle(Color.sr.textPrimary)
-                .frame(height: nameLine)
+                .frame(height: dynamicTypeSize.isAccessibilitySize ? nil : nameLine)
                 .accessibilityLabel(L10n.choose("Hot score \(ScoreText.number(skill.score, places: 3))", "Điểm xu hướng \(ScoreText.number(skill.score, places: 3))"))
                 .modifier(OptionalTip(isPresented: scoreTip, onDismiss: onScoreTipDismiss) {
                     FirstVisitTip(title: L10n.t("Hot score"),
@@ -149,7 +181,7 @@ struct SkillRow: View {
                 })
             change
         }
-        .fixedSize()
+        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
     }
 
     @ViewBuilder
@@ -199,6 +231,23 @@ struct BoardColumnLabel: View {
             .padding(.trailing, SR.Size.disclosure + SR.Space.s12)
             .padding(.top, SR.Space.s12)
             .accessibilityHidden(true)
+    }
+}
+
+/// Compact loading-board placeholder, matching the seven separated rows in Figma 197:14734.
+struct BoardLoadingRow: View {
+    let showsDivider: Bool
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: SR.Space.s12) {
+                RoundedRectangle(cornerRadius: 4).fill(Color.sr.bgMuted).frame(width: 22, height: 14)
+                RoundedRectangle(cornerRadius: 4).fill(Color.sr.bgMuted).frame(height: 14)
+                RoundedRectangle(cornerRadius: 4).fill(Color.sr.bgMuted).frame(width: 52, height: 14)
+            }
+            .padding(.vertical, SR.Space.s16)
+            if showsDivider { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
+        }
+        .accessibilityHidden(true)
     }
 }
 

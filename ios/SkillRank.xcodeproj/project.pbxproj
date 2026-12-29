@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5E1A00000000000000000030 /* BoardRevision.swift in Widget Sources */ = {isa = PBXBuildFile; fileRef = 5E1A00000000000000000031 /* BoardRevision.swift */; };
 		5E1A00000000000000000011 /* SkillRankWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E1A00000000000000000010 /* SkillRankWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -36,6 +37,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		5E1A00000000000000000031 /* BoardRevision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BoardRevision.swift; path = SkillRank/Data/BoardRevision.swift; sourceTree = SOURCE_ROOT; };
 		5E1A00000000000000000010 /* SkillRankWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SkillRankWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E1A00000000000000000001 /* SkillRank.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SkillRank.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E1A00000000000000000022 /* SkillRankUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SkillRankUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -219,6 +221,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5E1A00000000000000000030 /* BoardRevision.swift in Widget Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

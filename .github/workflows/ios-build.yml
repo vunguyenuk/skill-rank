@@ -3,7 +3,7 @@ name: iOS build
 # Dựng app iPhone trên máy Mac của GitHub, mở trên máy ảo iPhone và chụp màn hình.
 on:
   push:
-    branches: ["ios-*", "!ios-ui-qa-p2-20261226"]
+    branches: ["ios-*", "!ios-ui-qa-p2-20261226", "!ios-apple-hardening-20261228"]
     paths: ["ios/**", ".github/workflows/ios-build.yml"]
   pull_request:
     branches: ["ios-b1-today"]
@@ -110,6 +110,17 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log
           APP=$(find build/Build/Products -name "SkillRank.app" -maxdepth 3 | head -1)
           echo "::notice title=Built app::encryption key=$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$APP/Info.plist" 2>&1) icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$APP/Info.plist" 2>&1) sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist" 2>&1)"
+      - name: Release device compilation and test-only launch flag isolation (unsigned)
+        id: release
+        working-directory: ios
+        run: |
+          set -o pipefail
+          swift test -c release --filter HardeningRegressionTests.testCaptureFlagsAreInertInRelease 2>&1 | tee release-test.log | tail -35
+          grep -Eq 'Executed 1 test, with 0 failures' release-test.log
+          xcodebuild -project SkillRank.xcodeproj -scheme SkillRank -sdk iphoneos \
+            -destination 'generic/platform=iOS' -configuration Release -derivedDataPath release-build \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee release-build.log | grep -E "error:|warning:|BUILD"
+          grep -q "BUILD SUCCEEDED" release-build.log
       - name: Run on iPhone simulator and screenshot
         id: capture
         working-directory: ios
@@ -225,7 +236,7 @@ jobs:
           mkdir -p shots ui-shots qa
           test -d ui-tests.xcresult
           xcrun xcresulttool export attachments --path ui-tests.xcresult --output-path ui-shots
-      - name: Collect all 29 XCTest captures
+      - name: Collect all 36 XCTest captures
         id: collect
         if: always()
         working-directory: ios
@@ -245,7 +256,7 @@ jobs:
             shots/welcome-dark.png shots/today-dark.png shots/skill-detail-dark.png \
             shots/saved-compare-hint-dark.png shots/compare-dark.png \
             shots/compare-bottom-dark.png shots/share-card.png 2>&1 | tee qa/smoke.log
-      - name: Validate all 29 UI screenshots
+      - name: Validate all 36 UI screenshots
         id: ui_images
         if: always()
         working-directory: ios
@@ -263,6 +274,7 @@ jobs:
           QA_UNIT: ${{ steps.unit.outcome }}
           QA_LIVE: ${{ steps.live.outcome }}
           QA_BUILD: ${{ steps.build.outcome }}
+          QA_RELEASE: ${{ steps.release.outcome }}
           QA_CAPTURE: ${{ steps.capture.outcome }}
           QA_XCTEST: ${{ steps.xctest.outcome }}
           QA_EXPORT: ${{ steps.export.outcome }}
@@ -288,6 +300,8 @@ jobs:
           if-no-files-found: error
           path: |
             ios/build.log
+            ios/release-build.log
+            ios/release-test.log
             ios/shots/
             ios/test.log
             ios/live-test.log

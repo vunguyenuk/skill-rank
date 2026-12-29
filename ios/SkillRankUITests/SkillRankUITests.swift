@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class SkillRankUITests: XCTestCase {
     private func launch(mode: String = "normal", onboarded: Bool = true,
-                        saved: Bool = false, appearance: String = "dark", largeText: Bool = false, tips: Bool = false) -> XCUIApplication {
+                        saved: Bool = false, appearance: String = "dark", largeText: Bool = false, tips: Bool = false, expanded: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment = [
@@ -14,14 +14,15 @@ final class SkillRankUITests: XCTestCase {
             "SKILLRANK_UI_SAVED": saved ? "yes" : "no",
             "SKILLRANK_UI_APPEARANCE": appearance,
             "SKILLRANK_UI_LARGE_TEXT": largeText ? "yes" : "no",
-            "SKILLRANK_UI_TIPS": tips ? "yes" : "no"
+            "SKILLRANK_UI_TIPS": tips ? "yes" : "no",
+            "SKILLRANK_UI_EXPANDED": expanded ? "yes" : "no"
         ]
         app.launch()
         XCTAssertEqual(app.state, .runningForeground)
         return app
     }
 
-    private func tap(_ element: XCUIElement, in app: XCUIApplication) {
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         if !element.waitForExistence(timeout: 3) || !element.isHittable {
             for _ in 0..<6 {
                 if element.exists && element.isHittable { break }
@@ -29,7 +30,35 @@ final class SkillRankUITests: XCTestCase {
             }
         }
         XCTAssertTrue(element.exists && element.isHittable, "Missing or not hittable: \(element)")
+    }
+
+    private func tap(_ element: XCUIElement, in app: XCUIApplication) {
+        reveal(element, in: app)
         element.tap()
+    }
+
+    // Native floating tabs permit content to scroll underneath their glass surface.
+    // isHittable alone can be true for a partially obscured control. Evidence of
+    // the final board action must show the entire control clear of the tab.
+    private func revealAboveFloatingTab(_ element: XCUIElement, in app: XCUIApplication) {
+        let todayTab = tab("Today", app: app)
+        XCTAssertTrue(todayTab.waitForExistence(timeout: 5), "Native Today tab must exist")
+        func hasClearance() -> Bool {
+            guard element.exists, element.isHittable, todayTab.exists else { return false }
+            let control = element.frame
+            let tabFrame = todayTab.frame
+            return !control.isEmpty && !tabFrame.isEmpty
+                && control.maxY <= tabFrame.minY - 12
+                && app.frame.contains(control)
+        }
+
+        reveal(element, in: app)
+        for _ in 0..<6 {
+            if hasClearance() { break }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(hasClearance(),
+                      "Board action must be entirely visible above native tab before screenshot; control: \(element.frame), tab: \(todayTab.frame)")
     }
 
     private func capture(_ name: String, app: XCUIApplication) {
@@ -81,6 +110,10 @@ final class SkillRankUITests: XCTestCase {
         tap(tab("Today", app: app), in: app)
         XCTAssertTrue(app.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
         capture("today-light-matched", app: app)
+        tap(app.buttons["today-skill-qa/demo/alpha"], in: app)
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        capture("skill-detail-light", app: app)
+        tap(app.buttons["Done"], in: app)
         tap(app.buttons["Settings"], in: app)
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
         capture("settings-light", app: app)
@@ -112,6 +145,10 @@ final class SkillRankUITests: XCTestCase {
         tap(row, in: app)
         XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
         capture("skill-detail-dark", app: app)
+        let detailScroll = app.scrollViews.firstMatch
+        XCTAssertTrue(detailScroll.waitForExistence(timeout: 5))
+        detailScroll.swipeUp(velocity: .slow)
+        capture("skill-detail-scrolled-dark", app: app)
         tap(app.buttons["Save"], in: app)
         XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
         tap(app.buttons["Done"], in: app)
@@ -120,6 +157,21 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(savedTab.waitForExistence(timeout: 5) && savedTab.isHittable)
         savedTab.tap()
         XCTAssertTrue(app.buttons["saved-row-qa/demo/alpha"].waitForExistence(timeout: 5))
+        app.terminate()
+        let fullBoard = launch(expanded: true)
+        let overflow = fullBoard.buttons["today-skill-qa/demo/extra-12"]
+        let more = fullBoard.buttons["today-show-more"]
+        XCTAssertFalse(overflow.exists)
+        revealAboveFloatingTab(more, in: fullBoard)
+        XCTAssertEqual(more.label, "Show all 12 skills")
+        capture("today-show-more-dark", app: fullBoard)
+        more.tap()
+        XCTAssertTrue(overflow.waitForExistence(timeout: 5), "Expanded view must contain remaining real matching rows")
+        revealAboveFloatingTab(more, in: fullBoard)
+        XCTAssertEqual(more.label, "Show Top 10")
+        capture("today-show-all-dark", app: fullBoard)
+        tap(overflow, in: fullBoard)
+        XCTAssertTrue(fullBoard.buttons["Done"].waitForExistence(timeout: 5))
     }
 
     func testRepeatedUndoRestoresBothSavedItems() {
@@ -146,7 +198,16 @@ final class SkillRankUITests: XCTestCase {
         capture("compare-dark", app: app)
         for (kept, removed) in [("alpha", "beta"), ("beta", "alpha")] {
             if kept == "beta" {
-                tap(app.buttons["Compare the Two"], in: app)
+                tap(app.buttons["saved-actions-qa/demo/beta"], in: app)
+                let compareAction = app.buttons["Compare with…"]
+                XCTAssertTrue(compareAction.waitForExistence(timeout: 5))
+                capture("saved-compare-menu-dark", app: app)
+                tap(compareAction, in: app)
+                let candidate = app.buttons["compare-with-qa/demo/alpha"]
+                XCTAssertTrue(candidate.waitForExistence(timeout: 5))
+                XCTAssertFalse(app.buttons["compare-with-qa/demo/beta"].exists, "Do not offer the source skill as its own pair")
+                capture("saved-compare-picker-dark", app: app)
+                tap(candidate, in: app)
                 XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
             }
             tap(app.buttons["Keep qa-\(kept)"], in: app)
@@ -246,5 +307,12 @@ final class SkillRankUITests: XCTestCase {
         tap(tab("Saved", app: app), in: app)
         capture("saved-empty-accessibility-large-light", app: app)
         XCTAssertTrue(tab("Today", app: app).exists)
+        tap(tab("Today", app: app), in: app)
+        let row = app.buttons["today-skill-qa/demo/alpha"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(row.frame.height, 100, "Accessibility rows must expand instead of clipping text into fixed heights")
+        capture("today-accessibility-large-light", app: app)
+        tap(row, in: app)
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
     }
 }

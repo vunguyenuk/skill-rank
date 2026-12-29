@@ -40,6 +40,13 @@ UI_SHOTS = (
     "onboarding-notifications-accessibility-large-light",
     "notification-sheet-accessibility-large-light",
     "saved-empty-accessibility-large-light",
+    "today-accessibility-large-light",
+    "skill-detail-light",
+    "skill-detail-scrolled-dark",
+    "today-show-more-dark",
+    "today-show-all-dark",
+    "saved-compare-menu-dark",
+    "saved-compare-picker-dark",
 )
 SMOKE_SHOTS = (
     "welcome-dark",
