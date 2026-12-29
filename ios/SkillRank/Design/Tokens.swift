@@ -76,3 +76,35 @@ private struct SROverlayCard: ViewModifier {
 extension View {
     func srOverlayCard() -> some View { modifier(SROverlayCard()) }
 }
+
+/// A pushed screen with a visible native tab needs a real scroll viewport,
+/// not text that fades under the tab's glass. The TabView still owns the
+/// bottom safe area. Reserve only a small 8-point clearance as a
+/// non-scrolling sibling; all content remains reachable through ScrollView.
+struct SRTabScrollViewport<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            scrollContent
+            Color.sr.bgCanvas
+                .frame(height: SR.Space.s8)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private var scrollContent: some View {
+        if #available(iOS 26.0, *) {
+            // Native iOS 26 scroll-edge blur is for overlapping controls.
+            // This viewport intentionally ends before those controls.
+            content.scrollEdgeEffectHidden(true, for: .bottom)
+        } else {
+            content
+        }
+    }
+}

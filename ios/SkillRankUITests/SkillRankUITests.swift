@@ -60,6 +60,24 @@ final class SkillRankUITests: XCTestCase {
                       "Board action must be entirely visible above native tab before screenshot; control: \(element.frame), tab: \(todayTab.frame)")
     }
 
+    // Pushed Compare and Settings use a bounded scroll viewport. The actual
+    // native scroll frame, not an overlaid mask, must stop above the glass tab.
+    private func assertNativeTabScrollViewport(in app: XCUIApplication) {
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+        let scroll = app.scrollViews.firstMatch
+        let todayTab = tab("Today", app: app)
+        guard scroll.waitForExistence(timeout: 5), todayTab.waitForExistence(timeout: 5) else {
+            XCTFail("Missing native scroll viewport or tab")
+            return
+        }
+        XCTAssertFalse(scroll.frame.isEmpty)
+        XCTAssertFalse(todayTab.frame.isEmpty)
+        XCTAssertLessThanOrEqual(scroll.frame.maxY, todayTab.frame.minY + 2,
+                                 "Native scroll viewport must end above the tab: scroll=\(scroll.frame), tab=\(todayTab.frame)")
+    }
+
     private func capture(_ name: String, app: XCUIApplication) {
         XCTAssertEqual(app.state, .runningForeground)
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -181,6 +199,7 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["Done"], in: app)
         tap(app.buttons["Settings"], in: app)
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        assertNativeTabScrollViewport(in: app)
         capture("settings-light", app: app)
         audit("settings-light", app: app)
         let picker = app.buttons["appearance-picker"]
@@ -280,6 +299,7 @@ final class SkillRankUITests: XCTestCase {
         tap(tab("Saved", app: app), in: app)
         tap(app.buttons["Compare the Two"], in: app)
         XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
+        assertNativeTabScrollViewport(in: app)
         capture("compare-dark", app: app)
         audit("compare-dark", app: app)
         // Also audit the real lower chart/Keep viewport, without the floating tab
@@ -435,6 +455,7 @@ final class SkillRankUITests: XCTestCase {
         app.terminate()
         app = launch(saved: true, appearance: "light")
         tap(app.buttons["Settings"], in: app)
+        assertNativeTabScrollViewport(in: app)
         let fieldsHeading = app.staticTexts["YOUR FIELDS"].firstMatch
         revealAboveFloatingTab(fieldsHeading, in: app, maxSwipes: 16)
         XCTAssertGreaterThan(fieldsHeading.frame.height, 25, "Settings section heading must scale at AX3")
@@ -448,6 +469,7 @@ final class SkillRankUITests: XCTestCase {
         let compare = app.buttons["Compare the Two"]
         revealAboveFloatingTab(compare, in: app, maxSwipes: 16)
         compare.tap()
+        assertNativeTabScrollViewport(in: app)
         let metricsTitle = app.staticTexts["compare-metrics-title"].firstMatch
         revealAboveFloatingTab(metricsTitle, in: app, maxSwipes: 16)
         XCTAssertGreaterThan(metricsTitle.frame.height, 25, "Compare section heading must scale at AX3")

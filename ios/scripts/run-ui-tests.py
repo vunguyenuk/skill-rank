@@ -20,6 +20,17 @@ def set_content_size(device, size):
     if size not in re.findall(r"[a-z]+(?:-[a-z]+)*", reported.lower()):
         raise RuntimeError(f"Expected simulator content size {size}, got {reported}")
 
+def restart_simulator_for_next_batch(device):
+    """Restart the same device without erase; clear previous AX daemon session."""
+    print(f"Restart simulator before next required content-size batch: {device}", flush=True)
+    commands = [
+        ["xcrun", "simctl", "shutdown", device],
+        ["xcrun", "simctl", "boot", device],
+        ["xcrun", "simctl", "bootstatus", device, "-b"],
+    ]
+    for command in commands:
+        subprocess.run(command, check=True)
+
 
 def main():
     verify_ui_test_groups()
@@ -29,6 +40,7 @@ def main():
     combined = Path("ui-tests.log")
     with combined.open("w") as log:
         try:
+            needs_restart = False
             for size, methods in UI_TEST_GROUPS:
                 bundle = Path(f"ui-tests-{size}.xcresult")
                 group_log = Path(f"ui-tests-{size}.log")
@@ -36,6 +48,12 @@ def main():
                 log.write(f"QA-CONTENT-SIZE {size}\n")
                 log.flush()
                 try:
+                    # The standard-size audit changes real system text size
+                    # repeatedly. Run AX3 in a fresh simulator/AX daemon
+                    # session, rather than reusing the wedged UI runner (#91).
+                    # Do not erase device state, retry tests, or waive failures.
+                    if needs_restart:
+                        restart_simulator_for_next_batch(device)
                     set_content_size(device, size)
                     command = [
                         "xcodebuild", "-project", "SkillRank.xcodeproj", "-scheme", "SkillRank",
@@ -69,6 +87,7 @@ def main():
                 except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
                     failures.append(f"{size}: {exc}")
                 finally:
+                    needs_restart = True
                     if bundle.is_dir():
                         bundles.append(bundle)
         finally:

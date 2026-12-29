@@ -1,5 +1,8 @@
 """Regression tests for the gate; fixture statuses below are simulated, not CI evidence."""
 import copy
+import runpy
+import subprocess
+from pathlib import Path
 import unittest
 from unittest import mock
 import traceability as t
@@ -77,6 +80,24 @@ class TraceabilityTests(unittest.TestCase):
             verify_ui_test_groups(((default[0], default[1] + ax3[1]), ax3))
         with self.assertRaises(ValueError):
             verify_ui_test_groups((default, (ax3[0], default[1])))
+
+    def test_restart_for_second_batch_is_boot_checked_and_fail_closed(self):
+        runner = runpy.run_path(str(Path(__file__).with_name("run-ui-tests.py")))
+        restart = runner["restart_simulator_for_next_batch"]
+        expected = [
+            mock.call(["xcrun", "simctl", "shutdown", "device"], check=True),
+            mock.call(["xcrun", "simctl", "boot", "device"], check=True),
+            mock.call(["xcrun", "simctl", "bootstatus", "device", "-b"], check=True),
+        ]
+        with mock.patch("subprocess.run") as run:
+            restart("device")
+            self.assertEqual(run.call_args_list, expected)
+        with mock.patch("subprocess.run", side_effect=[
+            None, None, subprocess.CalledProcessError(1, "bootstatus"),
+        ]) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                restart("device")
+            self.assertEqual(run.call_args_list, expected)
 
     def test_required_device_size_batch_results_fail_closed(self):
         results = [f"Test Case '-[SkillRankUITests.SkillRankUITests {m}]' passed" for m in UI_TESTS]

@@ -369,3 +369,68 @@ no test, required capture, validator or gate is weakened. No changes to
 the Figma file in this revision: native safe-area behavior is being
 restored toward the existing reference; revised simulator output and
 all 45 image comparisons are still required before signing off or merging.
+
+## Run #91 — native edge-fade regression and AX runner initialization failure
+
+- [Run #91](https://github.com/vunguyenuk/skill-rank/actions/runs/52592909656):
+  pull_request head `1919e655b4b191e496ee52f39fedd2f5fbdd192b`,
+  named base `97d678ce6425f1ca0098a3f9075d45f622292ad8`, checkout
+  `da705811de7c9af5cafe8eaee9aa35b8a7bfe4a2`. Preflight 17/17,
+  42 offline tests, live decode, simulator and unsigned release builds,
+  seven real smoke captures and their validation pass.
+- [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52592909656/artifacts/18178439420)
+  downloaded and exact SHA-256 verified:
+  `66b4a2b996a3a434fa17036a23b50ed1084d0f44ff83a9dcd53bcb2897ec1c14`.
+  Exact report revision verified, only 40 of 45 physical required
+  screenshots (33 XCTest + seven live). The real AX3 batch failed
+  to initialize, with `XCTDaemonErrorDomain Code=18` and
+  `Timed out waiting for AX loaded notification`; all five of its
+  mandatory screenshots are missing. Attachment export succeeded, but the collector, image validator
+  and required QA correctly failed; no AX3/regular byte comparison
+  is possible in this run.
+- Six of nine required XCTest methods passed; Compare and Settings
+  failed and the AX3 test did not execute. 35/40 audit groups completed.
+  24 audit issues: six contrast, two potentially inaccessible-text
+  reports and sixteen Dynamic Type issues (all in the top Settings
+  audit). The lower Compare contrast audit exhausted its bounded
+  timeout retries. No visual approval.
+- Compared actual full run #90 vs #91 screenshots and all six contrast
+  diagnostic crops. Removing the physical viewport boundary restored
+  a larger reading area but introduced a native iOS 26 scroll-edge
+  fade under the floating tab. The Compare chart title is visibly
+  obscured by the tab, its no-history message darkened by the edge
+  fade, and the Settings disclaimer and Appearance text fade into
+  the tab. The +2 crop is actually high contrast and its audit report
+  does not itself establish a bad text color. The two unidentified
+  accessible-text reports have no isolated reliable element crop.
+  These are regressions, not successful fixes.
+
+Next revision: use one shared, bounded native tab scroll viewport
+for Compare and Settings, with a small 8-point non-scrolling canvas
+clearance rather than the run #90 extra 64 points. Disable the native
+bottom scroll-edge effect on iOS 26 for this intentionally
+non-overlapping viewport. Retain real TabView, selected ember,
+semantic scroll-position IDs, native scalable fonts, actual history,
+shared meter widths, complete content and actions. Lazy-mount complete
+sections with the existing stable scroll target identities so offscreen
+sections need not be laid out behind the tab, rather than suppressing
+their accessibility nodes. Settings-only field rows use compact spacing
+and a minimum 44-point target; onboarding row size is unchanged.
+Added real native scroll-frame clearance assertions in both normal-size
+and AX3 Compare/Settings interaction tests; the original 40 audit groups
+and required evidence are unchanged.
+
+Restart the same simulator (no erase) and require boot completion
+before the second required content-size batch to isolate the AX daemon
+from the preceding repeated system-size audit session. Run each
+original method exactly once at its required size; no test retry,
+skip, acceptance, fake capture, or gate weakening. Boot errors fail
+the existing required batch; a regression test verifies all three
+checked simctl commands and failure propagation. All 18 local
+traceability tests and the exact 43 unit/live, nine XCTest, 40 audit
+group and 45-image contract pass. Apple SDK and simulator are not
+available in this workspace. The next real run must verify the
+viewport and the AX3 startup recovery; neither is claimed fixed
+until the CI evidence arrives. No Figma change yet: restore the
+existing native-tab design treatment, then reconcile actual visual
+evidence with Figma before merging.

@@ -22,34 +22,33 @@ struct CompareView: View {
     private var b: BoardSkill? { store.board?.skills.first { $0.key == second.key } }
 
     var body: some View {
-        ScrollView {
-            // Finite comparison data stays mounted at every content size.
-            // Native List produced unsupported lower chart/Keep nodes
-            // in the dynamic-size audit; this layout avoids cell recycling.
-            VStack(alignment: .leading, spacing: SR.Space.s16) {
-                BackButton(title: L10n.t("Saved"), usesSemanticFont: true) { dismiss() }
-                    .padding(.bottom, SR.Space.s4)
-                    .id("compare-back")
-                ScreenHeader(title: L10n.t("Compare"),
-                             summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."), usesSemanticFont: true)
-                    .padding(.bottom, SR.Space.s4)
-                    .id("compare-title")
-                scoreCard.id("compare-score")
-                headToHead.id("compare-metrics")
-                chartCard.id("compare-history-chart")
-                keepButtons.id("compare-keep")
+        SRTabScrollViewport {
+            ScrollView {
+                // Materialize sections at the scroll edge, not every offscreen
+                // chart/Keep element behind the floating tab. Stable native
+                // section IDs preserve the reading position during text reflow.
+                LazyVStack(alignment: .leading, spacing: SR.Space.s16) {
+                    BackButton(title: L10n.t("Saved"), usesSemanticFont: true) { dismiss() }
+                        .padding(.bottom, SR.Space.s4)
+                        .id("compare-back")
+                    ScreenHeader(title: L10n.t("Compare"),
+                                 summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."), usesSemanticFont: true)
+                        .padding(.bottom, SR.Space.s4)
+                        .id("compare-title")
+                    scoreCard.id("compare-score")
+                    headToHead.id("compare-metrics")
+                    chartCard.id("compare-history-chart")
+                    keepButtons.id("compare-keep")
+                }
+                .scrollTargetLayout()
+                .padding(.horizontal, SR.Space.s20)
+                .padding(.top, SR.Space.s8)
+                .padding(.bottom, SR.Space.s20)
             }
-            .scrollTargetLayout()
-            .padding(.horizontal, SR.Space.s20)
-            .padding(.top, SR.Space.s8)
-            .padding(.bottom, SR.Space.s20)
+            // Retain a semantic reading position when font changes reflow the
+            // content, instead of retaining an obsolete pixel offset.
+            .scrollPosition($scrollPosition, anchor: .center)
         }
-        // Retain a semantic reading position when font changes reflow the
-        // content, instead of retaining an obsolete pixel offset.
-        .scrollPosition($scrollPosition, anchor: .center)
-        // Let the native TabView supply the scroll view’s bottom safe area.
-        // A second fixed-height spacer clipped the metric/chart content well
-        // above the tab; the scroll accessibility frame still included it.
         // A solid top safe-area backdrop prevents scrolled score text from
         // overlapping the system status bar (observed in live run #65).
         // Keep the navigation control in the scroll content as in Figma.
