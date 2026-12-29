@@ -320,3 +320,52 @@ existing required large-text XCTest. Extra captures do not replace the
 45 required images. Local 17/17 preflight regression tests and exact
 traceability contract pass. Apple SDK unavailable in this environment,
 so simulator compile, audit and full 45-image/Figma review are pending.
+
+## Run #90 — four remaining contrast reports, dynamic-size audits pass
+
+- [Run #90](https://github.com/vunguyenuk/skill-rank/actions/runs/52582386058),
+  pull_request exact head `769d88584bfab9b857d22c8beaff4c88f0048c0d`,
+  named base `97d678ce6425f1ca0098a3f9075d45f622292ad8`, checkout
+  `8517538607c6e94d290f9d27710a91c9aaaf2923`.
+- 17/17 preflight, 42 offline unit tests, one live decode, simulator and
+  unsigned release build, screenshot export and both image validators pass.
+  All 40 accessibility audit groups completed. 7/9 XCTest methods pass,
+  including the real AX3 Settings and Compare interaction assertions with
+  their extra review captures. Reported audit issues dropped from 52 to
+  four: zero clipping and zero Dynamic Type reports. Both lower-screen
+  Compare and Settings audit groups pass. Trace report and required iOS QA
+  correctly remain failed because four contrast issues remain.
+- [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52582386058/artifacts/18174456587)
+  downloaded through the GitHub connector; verified SHA-256
+  `1a9e9cdf6782625e9dafd840b8b41c1dee6338bd94f38a3f19e09d32cd99fc4f`.
+  Verified exact revision metadata and 45 actual required files (38 XCTest
+  and seven live). Normal light prompt SHA-256
+  `09320e5f5059e969bcfc5fdb56434aa80f255a8733d31dc508cd7fd5b5e702f2`
+  differs from AX3
+  `9ab365c168397466fa170ba8df48b9cbbdc116860b2145bc6dd77ecb832895d7`.
+  These checks are not visual approval.
+- Inspected all four failed element crops with their full app screenshots:
+  Compare chart title crop depicts the native tab; the Places moved up
+  crop shows the title physically cut off at the bottom of the content
+  viewport (starts at y=714.33pt in the 402x874pt screen). Settings safety
+  disclaimer crop contains the first truncated line, blank canvas and
+  native tab; Appearance section title crop is blank. Both top-screen
+  screenshots show a large fixed blank strip between the scrolling
+  content and native tab. This is a confirmed double-reservation/
+  viewport problem rather than evidence of insufficient foreground
+  contrast for those four labels. Reopened Figma original Compare
+  (347:8992) and Settings (197:15262); the unwarranted blank strip is
+  inconsistent with the native-tab and scroll content treatment there.
+
+Next revision: remove the separate fixed-height canvas spacer on both
+screens and return the scroll viewport to the native tab's safe area
+(as on Today). Compare uses a direct ScrollView; Settings retains the
+fixed back control. Slightly tighten the Compare metric group and
+Settings section rhythm using existing 12pt and 16pt spacing tokens.
+Keep the working eager stable scroll identities, semantic Dynamic
+Type fonts, shared scale and real history, navigation and all controls;
+no content or accessibility nodes are hidden, no issue is accepted, and
+no test, required capture, validator or gate is weakened. No changes to
+the Figma file in this revision: native safe-area behavior is being
+restored toward the existing reference; revised simulator output and
+all 45 image comparisons are still required before signing off or merging.

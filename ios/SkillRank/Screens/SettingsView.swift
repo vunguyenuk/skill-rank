@@ -34,7 +34,7 @@ struct SettingsView: View {
             ScrollView {
                 // Only five finite sections; keep their text and controls
                 // mounted during Dynamic Type reflow, with stable scroll IDs.
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: SR.Space.s16) {
                     ScreenHeader(title: L10n.t("Settings"))
                         .id("settings-title")
 
@@ -144,9 +144,8 @@ struct SettingsView: View {
                 .padding(.bottom, SR.Space.s20)
             }
             .scrollPosition($scrollPosition, anchor: .center)
-            Color.sr.bgCanvas
-                .frame(height: SR.Size.controlLg + SR.Space.s20)
-                .accessibilityHidden(true)
+            // The native tab supplies the bottom safe area; do not double
+            // reserve it with a sibling that clips the notification footnote.
         }
         .background(Color.sr.bgCanvas)
         .toolbar(.hidden, for: .navigationBar)
