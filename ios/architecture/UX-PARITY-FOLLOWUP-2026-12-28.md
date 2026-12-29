@@ -49,3 +49,30 @@ Still open: true Figma frame creation/verification, selected text color controll
 
 Visual correction from Run #73: restore the Figma 292:5817 continuous rounded 1pt preset-group outline, 52pt standard rows and dividers, including wheel inside same group when expanded. Keep native NavigationStack toolbar, presentation detents, wheel DatePicker, >44pt touch targets, draft/cancel/done logic, subtitle based on real timezone. This changes only the presentation content; all 43 existing required captures/gates retained; new exact-head CI and visual check required. No claim of pixel-perfect parity: iOS native selected tab text stays system monochrome, native sheet controls differ, live data varies, and new Figma frame creation is blocked until Vũ reconnects FigCraft.
 
+
+## Figma sync completed — 2026-12-28
+
+The earlier blocked proposal is now historical. FigCraft reconnected to actual Skill Hot document E66TxmX8A0Raqy0U66zZFj on Mobile design page 197:13781. [QA section 415:11269](https://www.figma.com/design/E66TxmX8A0Raqy0U66zZFj?node-id=415-11269) contains 11 actual editable states:
+
+- 415:11270 Top 10, 415:11292 expanded 12, 415:11314 manual Compare menu, 415:11331 manual Compare picker.
+- 415:11348 Today large Dynamic Type Light, 415:11365 full-height large time sheet, 415:11400 cached Light, 415:11417 Saved empty large Light.
+- 415:13338 custom time wheel Dark, 415:13373 onboarding large Light, 415:13624 share card using app-owned icon and strip assets.
+
+Existing reference frames retained; native tab variants use monochrome selected label and ember glyph (dark #FA681D / light #B8430A), matching the system behavior. Accessibility Body text style added. Version snapshots saved before component change and after sync. Exported and inspected 33 actual Figma reference PNGs. Native keyboard, locale text and live data are adaptations rather than exact frame/fixture matches.
+
+## Run #74 — actual visual evidence (2026-12-29)
+
+[Run #74](https://github.com/vunguyenuk/skill-rank/actions/runs/52329064020) exact pull_request head `2bae24cbab4b6294e24998d6c08ac3e701ca9de4`, base `8be72f7052db985730223c0799696897b6f12dbc`, checkout `0d55b50444cbcdc569507976d7c6ffc3fde4014b`. Four jobs and all 12 stages PASS. Artifact [18067722096](https://github.com/vunguyenuk/skill-rank/actions/runs/52329064020/artifacts/18067722096), 27,950,595 bytes; downloaded SHA-256 `56bb1721820f000c271aed86f201d2c1580384afb3fdfe3a7c7a5d488146c707` matches GitHub, ZIP test OK. All 43 named captures present, 36 XCTest matched to raw attachment bytes and seven independent live smoke images. Traceability identity, unit/UI inventories match; release-review gate remains manual.
+
+All 43 PNGs visually inspected in side-by-side pairs with 33 actual previously exported Figma PNG references. 42 satisfy the reviewed visual checks within native/layout/live-data limits; one **capture-evidence issue** requires correction. No pixel-perfect or formal release approval.
+
+| Group | Reviewed | Findings |
+|---|---:|---|
+| Onboarding/time | 7/7 | Status safe area; Back/CTA; continuous rounded preset outline and native wheel within group; full-height Dynamic Type, readable choices and actions |
+| Today/states | 11/11 | Selected Today ember glyph in Dark/Light; 7 skeleton rows; offline/cache/retry; keyboard/empty; safety tip; vertically expanded accessibility row with GitHub glyph adjacent to text |
+| Detail/share | 6/6 | Live Share now visible; conditional checked pixel strip, unchecked glow only; provider-leading safety state; Light, fixed footer and truthful no-history state; share format and current live data |
+| Saved/Compare | 12/12 | Native Saved ember glyph; shared scales, 6 days of real live history (Dec 23–28); no fabricated fixture history; both Keep directions and Undo, multi-Undo, Light/large empty |
+| Settings | 3/3 | Dark/Light, Vietnamese/legal rows, safety alert toggle and native chrome |
+| New feature states | 4/4 | Expanded ranks 11–12 and collapse button, native manual menu/picker all visible. **Top 10 screenshot** captures Show all button partly underneath floating tab because reveal accepted isHittable before final scroll |
+
+Top 10 root cause: the native floating tab intentionally layers over scrolling content until it reaches the viewport end. Run #73 shows the same unchanged Today layout at full scroll, with all of the Show all 12 skills control above the tab; #74 expanded capture also shows the full bottom action above tab. #74 XCTest passed its tap and reached real expanded rows. This is transient capture position, not proof of a product layout regression. Strengthen XCTest for both board-action captures: retain visibility/hittability and additionally require the full accessibility frame to clear the native Today tab by >=12pt; use bounded slow scrolls if needed, assert expected Show all 12 skills label. Fail closed if clearance cannot be reached. No production source, workflow, screenshot inventory or gates changed. Swift frontend parse and simulator-SDK XCTest typecheck with Xcode 27.3 pass locally; 13 traceability tests pass. Local simulator CoreSimulator service unavailable in restricted session; actual new XCTest result and new 43-image review must come from the exact next PR run. Do not merge, mark ready, publish or treat CI success as manual approval.

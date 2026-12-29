@@ -37,6 +37,30 @@ final class SkillRankUITests: XCTestCase {
         element.tap()
     }
 
+    // Native floating tabs permit content to scroll underneath their glass surface.
+    // isHittable alone can be true for a partially obscured control. Evidence of
+    // the final board action must show the entire control clear of the tab.
+    private func revealAboveFloatingTab(_ element: XCUIElement, in app: XCUIApplication) {
+        let todayTab = tab("Today", app: app)
+        XCTAssertTrue(todayTab.waitForExistence(timeout: 5), "Native Today tab must exist")
+        func hasClearance() -> Bool {
+            guard element.exists, element.isHittable, todayTab.exists else { return false }
+            let control = element.frame
+            let tabFrame = todayTab.frame
+            return !control.isEmpty && !tabFrame.isEmpty
+                && control.maxY <= tabFrame.minY - 12
+                && app.frame.contains(control)
+        }
+
+        reveal(element, in: app)
+        for _ in 0..<6 {
+            if hasClearance() { break }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(hasClearance(),
+                      "Board action must be entirely visible above native tab before screenshot; control: \(element.frame), tab: \(todayTab.frame)")
+    }
+
     private func capture(_ name: String, app: XCUIApplication) {
         XCTAssertEqual(app.state, .runningForeground)
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -138,11 +162,12 @@ final class SkillRankUITests: XCTestCase {
         let overflow = fullBoard.buttons["today-skill-qa/demo/extra-12"]
         let more = fullBoard.buttons["today-show-more"]
         XCTAssertFalse(overflow.exists)
-        reveal(more, in: fullBoard)
+        revealAboveFloatingTab(more, in: fullBoard)
+        XCTAssertEqual(more.label, "Show all 12 skills")
         capture("today-show-more-dark", app: fullBoard)
         more.tap()
         XCTAssertTrue(overflow.waitForExistence(timeout: 5), "Expanded view must contain remaining real matching rows")
-        reveal(more, in: fullBoard)
+        revealAboveFloatingTab(more, in: fullBoard)
         XCTAssertEqual(more.label, "Show Top 10")
         capture("today-show-all-dark", app: fullBoard)
         tap(overflow, in: fullBoard)
