@@ -30,8 +30,8 @@ struct TopSkillsWidget: Widget {
                 }
         }
         .contentMarginsDisabled()
-        .configurationDisplayName("Hot skills today")
-        .description("The top 3 skills on today’s SkillRank board.")
+        .configurationDisplayName(WL10n.choose("Hot skills today", "Skill xu hướng hôm nay"))
+        .description(WL10n.choose("The top 3 skills on today’s SkillRank board.", "3 skill đứng đầu bảng SkillRank hôm nay."))
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -79,8 +79,8 @@ struct TopSkillsEntry: TimelineEntry {
 
     /// "DEC 24", hoặc "BOARD OF DEC 23" khi bảng chưa cập nhật.
     var headerDate: String? {
-        guard let label = boardDateLabel?.uppercased() else { return nil }
-        return isStale ? "BOARD OF \(label)" : label
+        guard let label = boardDateLabel?.uppercased(with: WL10n.locale) else { return nil }
+        return isStale ? WL10n.choose("BOARD OF \(label)", "BẢNG NGÀY \(label)") : label
     }
 
     var boardDateLabel: String? {
@@ -91,8 +91,8 @@ struct TopSkillsEntry: TimelineEntry {
         p.dateFormat = "yyyy-MM-dd"
         guard let d = p.date(from: raw) else { return raw }
         let o = DateFormatter()
-        o.locale = Locale(identifier: "en_US")
-        o.dateFormat = "MMM d"
+        o.locale = WL10n.locale
+        o.dateFormat = WL10n.isVietnamese ? "d MMM" : "MMM d"
         return o.string(from: d)
     }
 
@@ -104,7 +104,7 @@ struct TopSkillsEntry: TimelineEntry {
 }
 
 struct TopSkillsProvider: TimelineProvider {
-    static let latestURL = URL(string: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json")!
+    static let latestURL = URL(constant: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json")
 
     private var cacheURL: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("widget-latest.json")
@@ -162,6 +162,32 @@ struct TopSkillsProvider: TimelineProvider {
     }
 }
 
+extension URL {
+    /// Địa chỉ cố định viết sẵn trong code (bản riêng của widget, cùng cách với app).
+    init(constant: StaticString) {
+        guard let url = URL(string: "\(constant)") else { preconditionFailure("Invalid constant URL: \(constant)") }
+        self = url
+    }
+}
+
+// MARK: - Ngôn ngữ
+
+/// Widget chưa đọc được lựa chọn ngôn ngữ trong app (cần App Group, tức cần tài khoản Apple Developer),
+/// nên theo ngôn ngữ của máy, giống lựa chọn "Theo máy" mặc định của app.
+enum WL10n {
+    static var isVietnamese: Bool {
+        for language in Locale.preferredLanguages {
+            let base = language.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first
+            if base == "vi" { return true }
+            if base == "en" { return false }
+        }
+        return false
+    }
+    static var locale: Locale { Locale(identifier: isVietnamese ? "vi_VN" : "en_US") }
+    static func choose(_ english: String, _ vietnamese: String) -> String { isVietnamese ? vietnamese : english }
+    static var openToLoad: String { choose("Open SkillRank to load today’s board.", "Mở SkillRank để tải bảng hôm nay.") }
+}
+
 // MARK: - Giao diện (màu và chữ của Teera, như app)
 
 enum WColor {
@@ -215,7 +241,7 @@ struct TopSkillsView: View {
             } else if let board = entry.board, let first = board.top3.first {
                 content(top: first, rest: Array(board.top3.dropFirst()))
             } else {
-                Text("Open SkillRank to load today’s board.")
+                Text(WL10n.openToLoad)
                     .font(.custom("Geist-Regular", size: 14))
                     .foregroundStyle(WColor.textSecondary)
             }
@@ -246,7 +272,7 @@ struct TopSkillsView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .accessibilityHidden(true)
             // Ngày của bảng ngay sau "HOT TODAY" với dấu " · " (bản nhỏ không có ngày).
-            (Text("HOT TODAY").foregroundStyle(WColor.textPrimary)
+            (Text(WL10n.choose("HOT TODAY", "XU HƯỚNG HÔM NAY")).foregroundStyle(WColor.textPrimary)
              + Text(!isSmall ? (entry.headerDate.map { " · \($0)" } ?? "") : "").foregroundStyle(WColor.textSecondary))
                 .font(.custom("GeistMono-Medium", size: 11))
                 .tracking(0.4)
@@ -329,7 +355,7 @@ struct TopSkillsView: View {
 
     static func link(_ key: String) -> URL {
         let path = key.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? key
-        return URL(string: "skillrank://skill/\(path)") ?? URL(string: "skillrank://today")!
+        return URL(string: "skillrank://skill/\(path)") ?? URL(constant: "skillrank://today")
     }
 
     /// Luôn 3 số lẻ, đúng số trong latest.json (8.770).
@@ -347,8 +373,8 @@ struct LockScreenTopWidget: Widget {
             LockScreenTopView(entry: entry)
                 .containerBackground(for: .widget) { Color.clear }
         }
-        .configurationDisplayName("Top skill today")
-        .description("The #1 skill on today’s SkillRank board and its hot score.")
+        .configurationDisplayName(WL10n.choose("Top skill today", "Skill số 1 hôm nay"))
+        .description(WL10n.choose("The #1 skill on today’s SkillRank board and its hot score.", "Skill số 1 trên bảng SkillRank hôm nay và điểm xu hướng của nó."))
         .supportedFamilies([.accessoryRectangular, .accessoryInline])
     }
 }
@@ -375,7 +401,7 @@ struct LockScreenTopView: View {
         if let first = top.first {
             Text("#1 \(first.name) · \(first.score.map(TopSkillsView.score) ?? "—")")
         } else {
-            Text("SkillRank: open to load the board")
+            Text(WL10n.choose("SkillRank: open to load the board", "SkillRank: mở app để tải bảng"))
         }
     }
 
@@ -409,7 +435,7 @@ struct LockScreenTopView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
         } else {
-            Text("Open SkillRank to load today’s board.")
+            Text(WL10n.openToLoad)
                 .font(.caption)
         }
     }

@@ -14,6 +14,8 @@ struct SourceLogo: View {
             .scaledToFit()
             .foregroundStyle(scheme == .dark ? Color.white : Color.black)
             .frame(width: SR.Size.sourceLogoGlyph, height: SR.Size.sourceLogoGlyph)
+            // Logo màu gốc (Awesome list) giữ màu khi bật Đảo màu; logo GitHub đổi màu theo nền nên để iPhone đảo.
+            .accessibilityIgnoresInvertColors(asset != "Logo-GitHub")
             .frame(width: SR.Size.sourceLogo, height: SR.Size.sourceLogo)
             .background(Color.sr.bgMuted, in: Circle())
             .overlay(Circle().strokeBorder(Color.sr.borderDefault, lineWidth: 1))

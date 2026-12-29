@@ -271,14 +271,10 @@ struct CompareView: View {
 
     private var points: [Point] {
         guard let h = store.historyForBoard else { return [] }
-        let parse = DateFormatter()
-        parse.locale = Locale(identifier: "en_US_POSIX")
-        parse.timeZone = .gmt
-        parse.dateFormat = "yyyy-MM-dd"
         var out: [Point] = []
         for item in [first, second] {
             for (day, p) in (h.skills[item.key] ?? [:]) where day >= scoreFormulaSince {
-                if let d = parse.date(from: day) { out.append(Point(key: item.key, day: d, score: p.score)) }
+                if let d = SRDate.boardDay(day) { out.append(Point(key: item.key, day: d, score: p.score)) }
             }
         }
         return out.sorted { $0.day < $1.day }
@@ -309,11 +305,7 @@ struct CompareView: View {
     }
 
     private static var dayLabel: DateFormatter {
-        let f = DateFormatter()
-        f.locale = L10n.locale
-        f.timeZone = .gmt
-        f.setLocalizedDateFormatFromTemplate("MMMd")
-        return f
+        SRDate.formatter(template: "MMMd", locale: L10n.locale, timeZone: .gmt)
     }
 
     /// Real history only: a missing day breaks its corresponding line. The no-history
@@ -543,25 +535,5 @@ struct CompareView: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityHint(L10n.choose("Removes \(drop.name) from Saved", "Xóa \(drop.name) khỏi Đã lưu"))
-    }
-}
-
-/// "Compare hint" trong tab Saved: hai skill cho lời khuyên giống nhau và nút "Compare the Two".
-struct CompareHint: View {
-    let first: SavedSkill
-    let second: SavedSkill
-    let action: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SR.Space.s12) {
-            Text(L10n.choose("\(first.name) and \(second.name) share keywords in their descriptions.", "\(first.name) và \(second.name) có từ khóa chung trong mô tả."))
-                .srFont(.bodyMD)
-                .foregroundStyle(Color.sr.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            SRButton(title: L10n.t("Compare the Two"), icon: "teera-git-compare", style: .secondary, action: action)
-        }
-        .padding(SR.Space.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .srCard()
     }
 }

@@ -9,17 +9,9 @@ struct ShareCard: View {
     static let size = CGSize(width: 360, height: 450)
 
     private var dateText: String {
-        let p = DateFormatter()
-        p.calendar = Calendar(identifier: .gregorian)
-        p.locale = Locale(identifier: "en_US_POSIX")
-        p.timeZone = .gmt
-        p.dateFormat = "yyyy-MM-dd"
-        guard let d = p.date(from: boardDate) else { return boardDate }
-        let o = DateFormatter()
-        o.locale = Locale(identifier: "en_US")
-        o.timeZone = .gmt
-        o.dateFormat = "MMMM d, yyyy"
-        return o.string(from: d)
+        // Ngày theo ngôn ngữ đang chọn, như dòng chữ đi kèm ("December 29, 2026" hoặc "29 tháng 12, 2026").
+        guard let d = SRDate.boardDay(boardDate) else { return boardDate }
+        return SRDate.formatter(template: "yMMMMd", locale: L10n.locale, timeZone: .gmt).string(from: d)
     }
 
     var body: some View {

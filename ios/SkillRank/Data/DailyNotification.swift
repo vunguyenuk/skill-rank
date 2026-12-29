@@ -15,7 +15,7 @@ enum DailyNotification {
     static let standardPresets = [8 * 60, 9 * 60, 12 * 60, 18 * 60]
 
     /// Bảng ra lúc 7:00 giờ Việt Nam; chừa 15 phút cho bộ gom chạy, nên 7:15 giờ Việt Nam.
-    static let vietnam = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? TimeZone(secondsFromGMT: 7 * 3600)!
+    static let vietnam = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? TimeZone(secondsFromGMT: 7 * 3600) ?? .gmt
     static let boardReadyMinuteVN = 7 * 60 + 15
 
     /// Giờ (phút trong ngày, giờ của máy) mà lúc đó bảng mới nhất đã là bảng của hôm nay.

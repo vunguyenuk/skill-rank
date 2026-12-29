@@ -155,7 +155,7 @@ jobs:
           }
           # Lần mở đầu hiện màn giới thiệu; preserve any failed real captures.
           capture_screen shots/welcome-dark.png || capture_failed=1
-          LOG="$(xcrun simctl get_app_container "$DEVICE" com.vunguyenuk.skillrank data)/Library/Caches/request-log.txt"
+          LOG="$(xcrun simctl get_app_container "$DEVICE" com.vunguyenuk.skillrank data)/Library/Application Support/Board/request-log.txt"
           echo "::notice title=Requests on first launch::$(tr '\n' ';' < "$LOG" 2>/dev/null)"
           : > "$LOG" || true
           # Mở lại ngay: đếm số lần hỏi máy chủ khi đã có bảng trong máy.
@@ -166,7 +166,7 @@ jobs:
           : > "$LOG" || true
           # Giả như bảng trong máy là của hôm qua (giữ nguyên dấu phiên bản): app phải hỏi "có bản mới chưa"
           # và máy chủ trả 304, không tải lại bảng.
-          CACHE="$(xcrun simctl get_app_container "$DEVICE" com.vunguyenuk.skillrank data)/Library/Caches"
+          CACHE="$(xcrun simctl get_app_container "$DEVICE" com.vunguyenuk.skillrank data)/Library/Application Support/Board"
           perl -pi -e 's/"generatedAt":"[^"]*"/"generatedAt":"2026-01-01T00:00:00.000Z"/' "$CACHE/latest-board.json"
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank
@@ -315,6 +315,50 @@ jobs:
         run: |
           echo "### Artifact upload: ${{ steps.upload.outcome }}" >> "$GITHUB_STEP_SUMMARY"
           echo "[Diagnostics and actual screenshots](${{ steps.upload.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"
+      # Artifact downloads are not reachable from the review session, so a few review images are
+      # also printed to the log as small JPEGs (base64 between BEGIN/END markers). Not a gate.
+      - name: Print review screenshots to log
+        if: always()
+        working-directory: ios
+        run: |
+          set +e
+          mkdir -p review
+          if [ -f ui-shots/manifest.json ]; then
+            python3 - <<'PY'
+          import json, pathlib, shutil
+          src = pathlib.Path('ui-shots'); out = pathlib.Path('review')
+          def visit(node):
+              if isinstance(node, list):
+                  for item in node: visit(item)
+              elif isinstance(node, dict):
+                  name = node.get('suggestedHumanReadableName') or node.get('name') or ''
+                  exported = node.get('exportedFileName') or ''
+                  if name.startswith('extra-') and exported.lower().endswith('.png') and (src / exported).is_file():
+                      shutil.copyfile(src / exported, out / (name.split('_')[0].removesuffix('.png') + '.png'))
+                  for child in node.values():
+                      if isinstance(child, (list, dict)): visit(child)
+          visit(json.loads((src / 'manifest.json').read_text()))
+          PY
+          fi
+          for f in shots/ui-skill-detail-dark.png shots/ui-settings-light.png shots/ui-today-vietnamese-dark.png; do
+            [ -f "$f" ] && cp "$f" review/
+          done
+          if [ -n "${SIMULATOR_UDID:-}" ]; then
+            xcrun simctl terminate "$SIMULATOR_UDID" com.vunguyenuk.skillrank >/dev/null 2>&1
+            xcrun simctl launch "$SIMULATOR_UDID" com.vunguyenuk.skillrank >/dev/null 2>&1
+            sleep 0.2
+            xcrun simctl io "$SIMULATOR_UDID" screenshot review/launch-moment.png >/dev/null 2>&1
+          fi
+          for f in review/*.png; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f" .png)
+            sips -s format jpeg -s formatOptions 70 --resampleWidth 390 "$f" --out "review/$name.jpg" >/dev/null 2>&1 || continue
+            echo "=====BEGIN $name====="
+            base64 -i "review/$name.jpg" | tr -d '\n'
+            echo
+            echo "=====END $name====="
+          done
+
   qa-gate:
     name: Required iOS QA
     if: always()

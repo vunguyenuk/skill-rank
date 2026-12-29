@@ -19,20 +19,20 @@ struct SRColors {
     // Chữ
     let textPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
     let textSecondary = Color(dark: 0xCFCFCF, light: 0x565656)
-    let textTertiary = Color(dark: 0xA0A0A0, light: 0x666666)  // neutral/500 trên nền tối để đủ tương phản 4.5:1
+    let textTertiary = Color(dark: 0xA0A0A0, light: 0x666666, highDark: 0xC4C4C4, highLight: 0x4D4D4D)  // neutral/500 trên nền tối để đủ tương phản 4.5:1
 
     // Icon
     let iconPrimary = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
-    let iconSecondary = Color(dark: 0xA0A0A0, light: 0x666666)
+    let iconSecondary = Color(dark: 0xA0A0A0, light: 0x666666, highDark: 0xC4C4C4, highLight: 0x4D4D4D)
 
     // Viền
-    let borderSubtle = Color(dark: 0x3D3D3D, light: 0xECECEC)  // Figma color/border/subtle, bản tối đổi thành #3D3D3D ngày 23/12
-    let borderDefault = Color(dark: 0x323232, light: 0xE3E3E3)
-    let borderStrong = Color(dark: 0x3A3A3A, light: 0xCFCFCF)
+    let borderSubtle = Color(dark: 0x3D3D3D, light: 0xECECEC, highDark: 0x6E6E6E, highLight: 0x8F8F8F)  // Figma color/border/subtle, bản tối đổi thành #3D3D3D ngày 23/12
+    let borderDefault = Color(dark: 0x323232, light: 0xE3E3E3, highDark: 0x6E6E6E, highLight: 0x8F8F8F)
+    let borderStrong = Color(dark: 0x3A3A3A, light: 0xCFCFCF, highDark: 0x767676, highLight: 0x767676)
 
     // Nút phụ, ô lọc
     let actionSecondaryBg = Color(dark: 0x1E1E1E, light: 0xFFFFFF)
-    let actionSecondaryBorder = Color(dark: 0x323232, light: 0xE3E3E3)
+    let actionSecondaryBorder = Color(dark: 0x323232, light: 0xE3E3E3, highDark: 0x6E6E6E, highLight: 0x8F8F8F)
     let actionPrimaryBg = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
     let actionPrimaryFg = Color(dark: 0x0A0A0A, light: 0xF9FBFF)
 
@@ -40,7 +40,7 @@ struct SRColors {
     let chartSeries1 = Color(dark: 0xF2F2F2, light: 0x0A0A0A)
 
     // Điểm nhấn
-    let accentEmber = Color(dark: 0xFA681D, light: 0xFA681D)
+    let accentEmber = Color(dark: 0xFA681D, light: 0xFA681D, highLight: 0xB8430A)  // cam đậm khi Tăng tương phản: icon và ô tick đạt 3:1
     let accentEmberText = Color(dark: 0xFCA777, light: 0xB8430A)
 
     // Chấm màu lĩnh vực (color/space/* của Teera)
@@ -71,9 +71,14 @@ struct SRColors {
 
 extension Color {
     /// Màu đổi theo chế độ sáng tối của máy.
-    init(dark: UInt32, light: UInt32) {
+    /// highDark/highLight: màu khi người dùng bật Tăng tương phản (Cài đặt > Trợ năng). Không bật thì giữ đúng màu Teera.
+    init(dark: UInt32, light: UInt32, highDark: UInt32? = nil, highLight: UInt32? = nil) {
         self.init(uiColor: UIColor { traits in
-            UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+            let isDark = traits.userInterfaceStyle == .dark
+            if traits.accessibilityContrast == .high, let high = isDark ? highDark : highLight {
+                return UIColor(hex: high)
+            }
+            return UIColor(hex: isDark ? dark : light)
         })
     }
 }

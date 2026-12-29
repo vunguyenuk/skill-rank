@@ -69,14 +69,48 @@ final class SkillRankUITests: XCTestCase {
         add(shot)
     }
 
+    /// Extra review image for a human (not part of the required screenshot contract).
+    private func attachReview(_ name: String, app: XCUIApplication) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "extra-" + name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Apple's automated accessibility audit (WWDC23 "Perform accessibility audits") for the screen on display.
+    /// Every issue is printed with its screen, then fails the test unless it is listed in `acceptedAuditIssue`.
+    private func audit(_ screen: String, app: XCUIApplication) {
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+        do {
+            try app.performAccessibilityAudit(for: .all) { issue in
+                let element = issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label)" } ?? "none"
+                let accepted = Self.acceptedAuditIssue(screen: screen, issue: issue)
+                print("A11Y-AUDIT \(accepted ? "accepted" : "ISSUE") screen=\(screen) type=\(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
+                return accepted
+            }
+        } catch {
+            XCTFail("Accessibility audit could not run on \(screen): \(error)")
+        }
+    }
+
+    /// Issues reviewed and accepted, each with its reason. Empty until a real run shows otherwise.
+    private static func acceptedAuditIssue(screen: String, issue: XCUIAccessibilityAuditIssue) -> Bool {
+        false
+    }
+
     private func tab(_ name: String, app: XCUIApplication) -> XCUIElement {
         app.tabBars.buttons[name].firstMatch
     }
 
     func testOnboardingBackSkipAndNativeTimeSheet() {
         let app = launch(onboarded: false)
+        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 5))
+        audit("onboarding-welcome-dark", app: app)
         tap(app.buttons["Get Started"], in: app)
         capture("onboarding-fields-dark", app: app)
+        audit("onboarding-fields-dark", app: app)
         tap(app.buttons["Back to Welcome"], in: app)
         tap(app.buttons["Get Started"], in: app)
         tap(app.buttons["Skip"], in: app)
@@ -107,6 +141,7 @@ final class SkillRankUITests: XCTestCase {
         tap(tab("Saved", app: app), in: app)
         XCTAssertTrue(app.staticTexts["Save skills to compare them later"].waitForExistence(timeout: 5))
         capture("saved-empty-light", app: app)
+        audit("saved-empty-light", app: app)
         tap(tab("Today", app: app), in: app)
         XCTAssertTrue(app.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
         capture("today-light-matched", app: app)
@@ -117,6 +152,7 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["Settings"], in: app)
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
         capture("settings-light", app: app)
+        audit("settings-light", app: app)
         let picker = app.buttons["appearance-picker"]
         tap(picker, in: app)
         tap(app.buttons["Dark"], in: app)
@@ -137,6 +173,8 @@ final class SkillRankUITests: XCTestCase {
     func testTodaySearchKeyboardAndDetailSave() {
         let app = launch()
         let field = app.textFields["Search skills"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        audit("today-dark", app: app)
         tap(field, in: app)
         field.typeText("qa-alpha")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
@@ -145,6 +183,7 @@ final class SkillRankUITests: XCTestCase {
         tap(row, in: app)
         XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
         capture("skill-detail-dark", app: app)
+        audit("skill-detail-dark", app: app)
         let detailScroll = app.scrollViews.firstMatch
         XCTAssertTrue(detailScroll.waitForExistence(timeout: 5))
         detailScroll.swipeUp(velocity: .slow)
@@ -196,6 +235,7 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["Compare the Two"], in: app)
         XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
         capture("compare-dark", app: app)
+        audit("compare-dark", app: app)
         for (kept, removed) in [("alpha", "beta"), ("beta", "alpha")] {
             if kept == "beta" {
                 tap(app.buttons["saved-actions-qa/demo/beta"], in: app)
@@ -314,5 +354,9 @@ final class SkillRankUITests: XCTestCase {
         capture("today-accessibility-large-light", app: app)
         tap(row, in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        // Detail sheet at the largest tested text size: the top bar must grow, not clip Share and Done.
+        XCTAssertTrue(app.buttons["Done"].isHittable)
+        attachReview("skill-detail-accessibility-large-light", app: app)
+        audit("skill-detail-accessibility-large-light", app: app)
     }
 }

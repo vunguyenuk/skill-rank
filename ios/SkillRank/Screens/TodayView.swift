@@ -198,6 +198,7 @@ struct TodayView: View {
                     }
                     .buttonStyle(PressableStyle())
                     .accessibilityLabel(L10n.t("Settings"))
+                    .accessibilityInputLabels([L10n.t("Settings"), L10n.choose("Preferences", "Tùy chọn")])
                 }
                 .padding(.trailing, SR.Space.s20 - 10)
             }
@@ -359,11 +360,8 @@ struct TodayView: View {
     // MARK: - Chữ trên đầu màn
 
     private static var boardLocalDateString: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .gmt
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: Date())
+        SRDate.formatter(format: "yyyy-MM-dd", locale: SRDate.posix,
+                         timeZone: TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .gmt).string(from: Date())
     }
 
     private var summaryLine: String? {

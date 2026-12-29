@@ -15,8 +15,7 @@ final class ScoreHistory {
         let dir = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         url = dir.appendingPathComponent("score-history.json")
-        if let data = try? Data(contentsOf: url),
-           let saved = try? JSONDecoder().decode([String: [String: Double]].self, from: data) {
+        if let saved = DataLog.read([String: [String: Double]].self, from: url) {
             days = saved
         }
     }
@@ -26,7 +25,7 @@ final class ScoreHistory {
         // Giữ 30 ngày gần nhất tính tới ngày của bảng.
         let keep = Set(Self.dates(endingAt: days.keys.max() ?? board.date))
         days = days.filter { keep.contains($0.key) }
-        if let data = try? JSONEncoder().encode(days) { try? data.write(to: url, options: .atomic) }
+        if let data = try? JSONEncoder().encode(days) { DataLog.write(data, to: url) }
     }
 
     /// 30 ô từ 29 ngày trước tới ngày của bảng; nil là ngày không có số.

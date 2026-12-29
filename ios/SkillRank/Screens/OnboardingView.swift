@@ -46,6 +46,7 @@ struct OnboardingView: View {
                                 .scaledToFit()
                                 .frame(maxWidth: 190, maxHeight: 58)
                                 .accessibilityHidden(true)
+                                .accessibilityIgnoresInvertColors()
                         }
                     }
                     Text(L10n.t("Discover trending agent skills every day in the fields you choose. See why each one is popular, how much room it takes up in Claude, and copy a prompt for Claude or Codex."))
@@ -145,6 +146,7 @@ struct OnboardingView: View {
                         .resizable().scaledToFit().frame(height: 220)
                         .frame(maxWidth: .infinity)
                         .accessibilityHidden(true)
+                        .accessibilityIgnoresInvertColors()
                 } else {
                     Image(systemName: "bell.badge")
                         .font(.system(size: 80)).foregroundStyle(Color.sr.accentEmber)
@@ -197,10 +199,7 @@ struct NotificationPreview: View {
 
     private var timeText: String {
         let d = Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()
-        let f = DateFormatter()
-        f.locale = L10n.locale
-        f.setLocalizedDateFormatFromTemplate("j:mm")
-        return f.string(from: d)
+        return SRDate.formatter(template: "j:mm", locale: L10n.locale).string(from: d)
     }
 
     var body: some View {

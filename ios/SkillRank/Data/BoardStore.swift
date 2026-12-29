@@ -16,9 +16,9 @@ final class BoardStore {
     var pendingSkillKey: String?
 
     /// latest.json công khai trên Vercel Blob của dự án skill-rank.
-    static let latestURL = URL(string: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json")!
+    static let latestURL = URL(constant: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json")
     /// history.json cùng kho, bộ gom đăng mỗi sáng cùng với bảng.
-    static let historyURL = URL(string: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json")!
+    static let historyURL = URL(constant: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json")
 
     private(set) var board: Board?
     private(set) var phase: Phase = .loading
@@ -47,6 +47,23 @@ final class BoardStore {
         var boardCheckedAt: Date?
         var historyETag: String?
         var historyLastModified: String?
+        /// Máy chủ báo quá tải (429): trước giờ này khỏi hỏi lại, trừ khi người dùng kéo để tải lại.
+        var retryNotBefore: Date?
+    }
+
+    /// Đọc Retry-After (số giây, hoặc một mốc giờ HTTP). Không có thì chờ 5 phút.
+    static func retryDate(from header: String?, now: Date = Date()) -> Date {
+        if let header {
+            if let seconds = TimeInterval(header.trimmingCharacters(in: .whitespaces)), seconds >= 0 {
+                return now.addingTimeInterval(min(seconds, 6 * 3600))
+            }
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.timeZone = .gmt
+            f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+            if let date = f.date(from: header), date > now { return min(date, now.addingTimeInterval(6 * 3600)) }
+        }
+        return now.addingTimeInterval(300)
     }
 
     /// All screenshot arguments are inert in Release, including live-data smoke tests.
@@ -91,10 +108,11 @@ final class BoardStore {
     init(session: URLSession = .shared, cacheDirectory: URL? = nil, historyDirectory: URL? = nil) {
         self.session = session
         history = ScoreHistory(directory: historyDirectory)
-        let caches = cacheDirectory ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        self.cacheURL = caches.appendingPathComponent("latest-board.json")
-        self.historyCacheURL = caches.appendingPathComponent("history.json")
-        self.metaURL = caches.appendingPathComponent("fetch-meta.json")
+        // Bảng để xem khi mất mạng nằm trong Application Support: iOS có thể tự xoá thư mục Caches khi máy đầy.
+        let folder = cacheDirectory ?? Self.storageFolder()
+        self.cacheURL = folder.appendingPathComponent("latest-board.json")
+        self.historyCacheURL = folder.appendingPathComponent("history.json")
+        self.metaURL = folder.appendingPathComponent("fetch-meta.json")
         #if DEBUG
         if let mode = Self.uiTestMode {
             if mode == "loading" { phase = .loading }
@@ -107,13 +125,11 @@ final class BoardStore {
             return
         }
         #endif
-        if let data = try? Data(contentsOf: metaURL), let m = try? JSONDecoder().decode(FetchMeta.self, from: data) {
+        if let m = DataLog.read(FetchMeta.self, from: metaURL) {
             meta = m
         }
-        if let data = try? Data(contentsOf: historyCacheURL) {
-            published = try? JSONDecoder().decode(BoardHistory.self, from: data)
-        }
-        if let data = try? Data(contentsOf: cacheURL), let saved = try? JSONDecoder().decode(Board.self, from: data) {
+        published = DataLog.read(BoardHistory.self, from: historyCacheURL)
+        if let saved = DataLog.read(Board.self, from: cacheURL) {
             board = saved
             history.record(saved)
             savedAt = meta.boardCheckedAt
@@ -172,6 +188,7 @@ final class BoardStore {
         // Mở app gọi tải hai lần cùng lúc (khi mở và khi app hiện lên): chỉ hỏi máy chủ một lần.
         guard !refreshing else { return }
         guard Self.shouldAsk(force: force, generatedAt: board?.generatedAt, isOffline: isOffline, now: Date()) else { return }
+        if !force, let wait = meta.retryNotBefore, Date() < wait, board != nil { return }
         refreshing = true
         defer { refreshing = false }
         if board == nil { phase = .loading }
@@ -188,6 +205,12 @@ final class BoardStore {
             Self.logRequest("latest", response, data.count, directory: cacheURL.deletingLastPathComponent())
             #endif
             let http = response as? HTTPURLResponse
+            if http?.statusCode == 429 {
+                meta.retryNotBefore = Self.retryDate(from: http?.value(forHTTPHeaderField: "Retry-After"))
+                saveMeta()
+                throw URLError(.badServerResponse)
+            }
+            meta.retryNotBefore = nil
             if http?.statusCode == 304, board != nil {
                 // Máy chủ báo bảng chưa đổi: không tải lại gì.
                 meta.boardCheckedAt = Date()
@@ -209,7 +232,7 @@ final class BoardStore {
                 }
                 board = fresh
                 history.record(fresh)
-                try? data.write(to: cacheURL, options: .atomic)
+                DataLog.write(data, to: cacheURL)
                 meta.boardETag = http?.value(forHTTPHeaderField: "ETag")
                 meta.boardLastModified = http?.value(forHTTPHeaderField: "Last-Modified")
                 meta.boardCheckedAt = Date()
@@ -220,6 +243,7 @@ final class BoardStore {
             isOffline = false
             phase = .loaded
         } catch {
+            DataLog.logger.notice("Board refresh failed: \(String(describing: error), privacy: .public)")
             if board != nil {
                 isOffline = true
                 phase = .loaded
@@ -278,7 +302,7 @@ final class BoardStore {
             let fresh = try JSONDecoder().decode(BoardHistory.self, from: data)
             guard let board, Self.historyMatches(fresh, board: board) else { return }
             published = fresh
-            try? data.write(to: historyCacheURL, options: .atomic)
+            DataLog.write(data, to: historyCacheURL)
             meta.historyETag = http?.value(forHTTPHeaderField: "ETag")
             meta.historyLastModified = http?.value(forHTTPHeaderField: "Last-Modified")
             saveMeta()
@@ -299,7 +323,32 @@ final class BoardStore {
     }
     #endif
 
+    /// Thư mục giữ bảng trong máy. Lần đầu chạy bản này thì chuyển các tệp cũ từ Caches sang.
+    private static func storageFolder() -> URL {
+        let fm = FileManager.default
+        let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        guard var folder = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                       appropriateFor: nil, create: true)
+            .appendingPathComponent("Board", isDirectory: true) else { return caches }
+        do {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true  // tải lại được, không cần sao lưu lên iCloud
+            try folder.setResourceValues(values)
+        } catch {
+            return caches
+        }
+        for name in ["latest-board.json", "history.json", "fetch-meta.json"] {
+            let old = caches.appendingPathComponent(name)
+            let new = folder.appendingPathComponent(name)
+            if !fm.fileExists(atPath: new.path), fm.fileExists(atPath: old.path) {
+                try? fm.moveItem(at: old, to: new)
+            }
+        }
+        return folder
+    }
+
     private func saveMeta() {
-        if let data = try? JSONEncoder().encode(meta) { try? data.write(to: metaURL, options: .atomic) }
+        if let data = try? JSONEncoder().encode(meta) { DataLog.write(data, to: metaURL) }
     }
 }

@@ -65,6 +65,7 @@ struct DetailPanel<Content: View>: View {
                             .frame(maxWidth: 146)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .accessibilityHidden(true)
+                            .accessibilityIgnoresInvertColors()
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous))
@@ -216,6 +217,11 @@ struct PromptBlock: View {
     var copied = false
     let onCopy: () -> Void
 
+    /// "Install · Claude or Codex" -> "Install".
+    static func shortName(_ title: String) -> String {
+        title.components(separatedBy: " · ").first ?? title
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s8) {
             HStack(spacing: SR.Space.s8) {
@@ -230,6 +236,8 @@ struct PromptBlock: View {
                     .frame(minWidth: 48, minHeight: SR.Size.controlLg)
                     .contentShape(Rectangle())
                     .accessibilityLabel(L10n.choose("Copy \(title) prompt", "Sao chép prompt \(title)"))
+                    // Hai nút Copy trên cùng trang: cho gọi tên theo phần đầu ("Copy Install", "Copy Remove").
+                    .accessibilityInputLabels([L10n.choose("Copy \(Self.shortName(title))", "Sao chép \(Self.shortName(title))"), L10n.t("Copy")])
             }
             Text(prompt)
                 .srFont(.monoBody)
@@ -299,16 +307,8 @@ struct DailyChart: View {
     }
 
     private func dateLabel(_ date: String) -> String {
-        let parser = DateFormatter()
-        parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.timeZone = .gmt
-        parser.dateFormat = "yyyy-MM-dd"
-        guard let parsed = parser.date(from: date) else { return date }
-        let formatter = DateFormatter()
-        formatter.locale = L10n.locale
-        formatter.timeZone = .gmt
-        formatter.setLocalizedDateFormatFromTemplate("MMMd")
-        return formatter.string(from: parsed)
+        guard let parsed = SRDate.boardDay(date) else { return date }
+        return SRDate.shortDay(parsed)
     }
 
     private var axisLabels: some View {

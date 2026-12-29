@@ -98,7 +98,7 @@ struct OpenSkillIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & OpensIntent {
         let path = skill.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? skill.id
-        let url = URL(string: "skillrank://skill/\(path)") ?? URL(string: "skillrank://today")!
+        let url = URL(string: "skillrank://skill/\(path)") ?? URL(constant: "skillrank://today")
         return .result(opensIntent: OpenURLIntent(url))
     }
 }

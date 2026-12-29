@@ -19,6 +19,7 @@ struct EmptyState: View {
                     .frame(height: 160)
                     .padding(.bottom, SR.Space.s12)
                     .accessibilityHidden(true)
+                    .accessibilityIgnoresInvertColors()
             } else {
                 SRIcon(name: icon, size: 20)
                     .foregroundStyle(Color.sr.iconPrimary)
