@@ -138,6 +138,9 @@ struct TodayView: View {
         .sheet(item: $openSkill, onDismiss: dismissSearchKeyboard) { skill in
             if let board = store.board {
                 SkillDetailView(skill: skill, board: board)
+                    #if DEBUG
+                    .modifier(QATextSizeModifier())
+                    #endif
                     .presentationDetents([.large])
                     .presentationDragIndicator(.hidden)
                     .presentationCornerRadius(SR.Radius.sheet)

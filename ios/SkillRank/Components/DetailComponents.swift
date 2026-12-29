@@ -1,12 +1,20 @@
 import SwiftUI
+import UIKit
 
 /// Icon của Teera (Hugeicons Stroke Rounded), tô theo màu chữ hoặc màu truyền vào.
+/// Ở cỡ 14, 16 và 24 dùng bản "-s14/-s16/-s24" vẽ sẵn để nét luôn dày 1.5 như Figma
+/// (icon gốc vẽ cho cỡ 20; thu nhỏ thì nét mảnh đi, phóng to thì nét dày lên).
 struct SRIcon: View {
     let name: String
     var size: CGFloat = 16
 
+    private var assetName: String {
+        let variant = "\(name)-s\(Int(size))"
+        return UIImage(named: variant) != nil ? variant : name
+    }
+
     var body: some View {
-        Image(name)
+        Image(assetName)
             .resizable()
             .frame(width: size, height: size)
             .accessibilityHidden(true)

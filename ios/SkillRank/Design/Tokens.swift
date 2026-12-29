@@ -40,11 +40,11 @@ enum SR {
 
 extension View {
     /// Thẻ của Teera: nền raised, viền subtle, bo 16, bóng raised.
-    func srCard() -> some View {
+    func srCard(radius: CGFloat = SR.Radius.xl) -> some View {
         self
-            .background(Color.sr.bgRaised, in: RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous))
+            .background(Color.sr.bgRaised, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous)
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(Color.sr.borderSubtle, lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.06), radius: 3, x: 0, y: 1)

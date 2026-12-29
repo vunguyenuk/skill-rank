@@ -54,10 +54,8 @@ struct SkillRow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                // Icon arrow-right-01 của Teera, cỡ 16.
-                Image("teera-arrow-right-01")
-                    .resizable()
-                    .frame(width: 16, height: 16)
+                // Icon arrow-right-01 của Teera, cỡ 16, nét 1.5.
+                SRIcon(name: "teera-arrow-right-01", size: 16)
                     .foregroundStyle(Color.sr.iconSecondary)
                     .frame(width: SR.Size.disclosure, height: nameLine)
                     .accessibilityHidden(true)

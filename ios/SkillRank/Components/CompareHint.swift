@@ -16,6 +16,7 @@ struct CompareHint: View {
         }
         .padding(SR.Space.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .srCard()
+        // Góc thẻ = góc nút (22) + khoảng cách tới mép (16), để góc trong và góc ngoài đồng tâm.
+        .srCard(radius: 38)
     }
 }

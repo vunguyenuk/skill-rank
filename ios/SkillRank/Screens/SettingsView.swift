@@ -209,10 +209,11 @@ struct FieldOption: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ZStack {
                     if isSelected {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.sr.accentEmber)
+                        // Góc ô tick 3: thẻ bo 16, ô cách mép 13 (16 − 13), cho góc trong và góc ngoài đồng tâm.
+                        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.sr.accentEmber)
                         SRIcon(name: "teera-tick-02", size: 14).foregroundStyle(Color.sr.textInverse)
                     } else {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
                             .strokeBorder(Color.sr.textSecondary, lineWidth: 1.5)
                     }
                 }

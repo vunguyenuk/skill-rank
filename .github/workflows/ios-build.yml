@@ -323,6 +323,14 @@ jobs:
         run: |
           set +e
           mkdir -p review
+          if [ -f ui-tests.log ]; then
+            echo "::group::Accessibility audit findings"
+            grep -E 'A11Y-AUDIT' ui-tests.log | sed -E 's/^[[:space:]]+//' | sort | uniq -c
+            echo "::endgroup::"
+            echo "::group::UI test failures"
+            grep -E "error: |failed \(|Test case .* failed|XCTAssert" ui-tests.log | head -80
+            echo "::endgroup::"
+          fi
           if [ -f ui-shots/manifest.json ]; then
             python3 - <<'PY'
           import json, pathlib, shutil
