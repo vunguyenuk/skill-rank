@@ -13,6 +13,7 @@ struct CompareView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var tickHeight: CGFloat = 16
+    @State private var scrollPosition = ScrollPosition(idType: String.self)
 
     /// Ngày đổi công thức điểm: biểu đồ chỉ dùng các ngày từ đây.
     private let scoreFormulaSince = "2026-12-23"
@@ -21,44 +22,65 @@ struct CompareView: View {
     private var b: BoardSkill? { store.board?.skills.first { $0.key == second.key } }
 
     var body: some View {
-        ScrollViewReader { proxy in
+        SRTabScrollViewport {
             ScrollView {
-                VStack(alignment: .leading, spacing: SR.Space.s20) {
-                    BackButton(title: L10n.t("Saved")) { dismiss() }
+                // This is a finite set of cards. Keep the same native text
+                // identities mounted through Dynamic Type reflow instead of
+                // recycling the lower chart and Keep controls.
+                VStack(alignment: .leading, spacing: SR.Space.s16) {
+                    BackButton(title: L10n.t("Saved"), usesSemanticFont: true) { dismiss() }
+                        .padding(.bottom, SR.Space.s4)
+                        .id("compare-back")
                     ScreenHeader(title: L10n.t("Compare"),
-                                 summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."))
-                    VStack(alignment: .leading, spacing: SR.Space.s16) {
-                        scoreCard
-                        headToHead
-                        chartCard.id("compare-history-chart")
-                        keepButtons
-                    }
+                                 summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."), usesSemanticFont: true)
+                        .padding(.bottom, SR.Space.s4)
+                        .accessibilityElement(children: .contain)
+                        .id("compare-title")
+                    scoreCard
+                        .accessibilityElement(children: .contain)
+                        .id("compare-score")
+                    headToHead
+                        .accessibilityElement(children: .contain)
+                        .id("compare-metrics")
+                    chartCard
+                        .accessibilityElement(children: .contain)
+                        .id("compare-history-chart")
+                    keepButtons
+                        .accessibilityElement(children: .contain)
+                        .id("compare-keep")
                 }
-                .padding(.horizontal, SR.Space.s20)
+                .scrollTargetLayout()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, SR.Space.s8)
                 .padding(.bottom, SR.Space.s20)
             }
-            // A solid top safe-area backdrop prevents scrolled score text from
-            // overlapping the system status bar (observed in live run #65).
-            // Keep the navigation control in the scroll content as in Figma.
-            .safeAreaInset(edge: .top, spacing: 0) {
-                Color.sr.bgCanvas
-                    .frame(height: 1)
-                    .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
-                    .accessibilityHidden(true)
-            }
-            .background(Color.sr.bgCanvas)
-            .toolbar(.hidden, for: .navigationBar)
-            .task(id: store.board?.revision) { await store.loadHistoryIfNeeded() }
-            // Wait for actual history-driven content rather than anchoring an empty chart.
-            // This affects only the explicit simulator smoke capture launch.
-            .onChange(of: days.count, initial: true) { _, count in
-                guard count > 0, BoardStore.captureFlag("-ci-compare-bottom") else { return }
-                Task { @MainActor in
-                    // Give SwiftUI a layout pass after the history data changes.
-                    do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-                    proxy.scrollTo("compare-history-chart", anchor: .top)
-                }
+            // Native content margins are outside the target layout, keeping
+            // the same left/right card insets at every semantic scroll position.
+            .contentMargins(.horizontal, SR.Space.s20, for: .scrollContent)
+            // Retain a semantic reading position when font changes reflow the
+            // content, instead of retaining an obsolete pixel offset.
+            .scrollPosition($scrollPosition, anchor: .center)
+        }
+        // A solid top safe-area backdrop prevents scrolled score text from
+        // overlapping the system status bar (observed in live run #65).
+        // Keep the navigation control in the scroll content as in Figma.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.sr.bgCanvas
+                .frame(height: 1)
+                .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
+                .accessibilityHidden(true)
+        }
+        .background(Color.sr.bgCanvas)
+        .toolbar(.hidden, for: .navigationBar)
+        .task(id: store.board?.revision) { await store.loadHistoryIfNeeded() }
+        // Wait for actual history-driven content rather than anchoring an empty chart.
+        // This affects only the explicit simulator smoke capture launch.
+        .onChange(of: days.count, initial: true) { _, count in
+            guard count > 0, BoardStore.captureFlag("-ci-compare-bottom") else { return }
+            Task { @MainActor in
+                // Give SwiftUI a layout pass after the history data changes.
+                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+                scrollPosition.scrollTo(id: "compare-history-chart", anchor: .top)
             }
         }
     }
@@ -67,7 +89,10 @@ struct CompareView: View {
 
     private var scoreCard: some View {
         VStack(alignment: .leading, spacing: SR.Space.s16) {
-            HStack(alignment: .top, spacing: SR.Space.s12) {
+            let layout = dynamicTypeSize > .large
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s12))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: SR.Space.s12))
+            layout {
                 side(first, board: a, isA: true)
                 side(second, board: b, isA: false)
             }
@@ -94,24 +119,23 @@ struct CompareView: View {
             HStack(spacing: SR.Space.s6) {
                 if isA { dot }
                 Text(item.name)
-                    .srFont(.labelMD)
+                    .srSemanticFont(.labelMD)
+                    .accessibilityIdentifier(isA ? "compare-score-name-first" : "compare-score-name-second")
                     .foregroundStyle(Color.sr.textPrimary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
                 if !isA { dot }
             }
             Text(metaLine(item, board: board))
-                .srFont(.captionRegular)
+                .srSemanticFont(.captionRegular)
                 .foregroundStyle(Color.sr.textSecondary)
-                .lineLimit(1)
             if let score = board?.score {
                 Text(ScoreText.number(score, places: 3))
-                    .srFont(.headingH3)
+                    .srSemanticFont(.headingH3)
                     .foregroundStyle(isA ? Color.sr.accentEmberText : Color.sr.textSecondary)
                     .monospacedDigit()
             } else {
                 Text(L10n.t("Not on today’s board"))
-                    .srFont(.bodySM)
+                    .srSemanticFont(.bodySM)
                     .foregroundStyle(Color.sr.textTertiary)
                     .frame(minHeight: 32)
             }
@@ -171,11 +195,10 @@ struct CompareView: View {
     private var headToHead: some View {
         let rows = self.rows
         if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: SR.Space.s16) {
-                Text(L10n.t("HEAD TO HEAD"))
-                    .srFont(.monoLabel)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: SR.Space.s12) {
+                SRViewportText(text: L10n.t("HEAD TO HEAD"), role: .section,
+                               foreground: Color.sr.textSecondary, surface: Color.sr.bgHover,
+                               identifier: "compare-metrics-title", isHeader: true)
                 seriesLegend
                 ForEach(rows) { row in rowView(row) }
             }
@@ -185,15 +208,14 @@ struct CompareView: View {
     }
 
     private var seriesLegend: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: SR.Space.s16) {
-                legend(first.name, Color.sr.accentEmber)
-                legend(second.name, Color.sr.chartSeries1)
-            }
-            VStack(alignment: .leading, spacing: SR.Space.s6) {
-                legend(first.name, Color.sr.accentEmber)
-                legend(second.name, Color.sr.chartSeries1)
-            }
+        let layout = dynamicTypeSize > .large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: SR.Space.s16))
+        return layout {
+            legend(first.name, Color.sr.accentEmber)
+                .accessibilityIdentifier("compare-legend-first")
+            legend(second.name, Color.sr.chartSeries1)
+                .accessibilityIdentifier("compare-legend-second")
         }
     }
 
@@ -205,30 +227,19 @@ struct CompareView: View {
         let fb = largest > 0 ? max(row.b, 0) / largest : 0
         return VStack(alignment: .leading, spacing: SR.Space.s6) {
             Text(row.label)
-                .srFont(.captionRegular)
+                .srSemanticFont(.bodyMD)
                 .foregroundStyle(Color.sr.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: SR.Space.s4) {
-                    metricValue(row.textA)
-                    tickMeter(fraction: fa, color: Color.sr.accentEmber)
-                    metricValue(row.textB)
-                    tickMeter(fraction: fb, color: Color.sr.chartSeries1)
-                }
-            } else {
-                // One shared trailing value column: unequal digit counts cannot
-                // change either series' tick width or distort the comparison.
-                HStack(alignment: .top, spacing: SR.Space.s12) {
-                    VStack(spacing: SR.Space.s6) {
-                        tickMeter(fraction: fa, color: Color.sr.accentEmber)
-                        tickMeter(fraction: fb, color: Color.sr.chartSeries1)
-                    }
-                    VStack(alignment: .trailing, spacing: SR.Space.s6) {
-                        metricValue(row.textA).frame(height: tickHeight)
-                        metricValue(row.textB).frame(height: tickHeight)
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
-                }
+                .accessibilityIdentifier("compare-metric-\(row.id)-title")
+            // One layout, four stable subviews. At large types each value moves
+            // above its own meter; at standard type both use a shared value
+            // column and equal meter width.
+            ComparisonMetricLayout(stacked: dynamicTypeSize > .large, meterHeight: tickHeight) {
+                metricValue(row.textA)
+                    .accessibilityIdentifier("compare-metric-\(row.id)-first")
+                tickMeter(fraction: fa, color: Color.sr.accentEmber)
+                metricValue(row.textB)
+                    .accessibilityIdentifier("compare-metric-\(row.id)-second")
+                tickMeter(fraction: fb, color: Color.sr.chartSeries1)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -237,10 +248,9 @@ struct CompareView: View {
 
     private func metricValue(_ value: String) -> some View {
         Text(value)
-            .srFont(dynamicTypeSize.isAccessibilitySize ? .labelMD : .captionRegular)
+            .srSemanticFont(.bodyMD)
             .monospacedDigit()
             .foregroundStyle(Color.sr.textPrimary)
-            .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
     }
 
     private func tickMeter(fraction: Double, color: Color) -> some View {
@@ -323,20 +333,20 @@ struct CompareView: View {
                     .padding(6)
                     .background(Color.sr.bgCanvas, in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
-                Text(L10n.choose("Hot score per day", "Điểm nóng theo ngày"))
-                    .srFont(.titleMD)
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
+                SRViewportText(text: L10n.choose("Hot score per day", "Điểm nóng theo ngày"),
+                               role: .bodyEmphasized, foreground: Color.sr.textPrimary,
+                               surface: Color.sr.bgHover, identifier: "compare-history-card",
+                               isHeader: true)
             }
             if let latest = days.last {
                 let observedDays = days.filter { $0.a != nil || $0.b != nil }.count
-                Text(L10n.choose(observedDays == 1 ? "1 day of history" : "\(observedDays) days of history",
-                                 "\(observedDays) ngày có lịch sử"))
-                    .srFont(.bodyMD)
-                    .foregroundStyle(Color.sr.textSecondary)
+                SRViewportText(text: L10n.choose(observedDays == 1 ? "1 day of history" : "\(observedDays) days of history",
+                                                 "\(observedDays) ngày có lịch sử"),
+                               role: .summary, foreground: Color.sr.textSecondary,
+                               surface: Color.sr.bgHover)
                 if let value = latest.a {
                     Text("\(first.name) · \(Self.dayLabel.string(from: latest.id))")
-                        .srFont(.captionRegular)
+                        .srSemanticFont(.captionRegular)
                         .foregroundStyle(Color.sr.textSecondary)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: SR.Space.s8) {
@@ -365,27 +375,26 @@ struct CompareView: View {
                     Spacer()
                     if days.count > 1 { Text(Self.dayLabel.string(from: latest.id)) }
                 }
-                .srFont(.captionRegular)
+                .srSemanticFont(.captionRegular)
                 .foregroundStyle(Color.sr.textSecondary)
                 VStack(alignment: .leading, spacing: SR.Space.s8) {
                     historyLegend(first.name, color: Color.sr.accentEmber, values: days.map { $0.a })
                     historyLegend(second.name, color: Color.sr.chartSeries1, values: days.map { $0.b })
                 }
             } else {
-                Text(L10n.choose("No comparable history available yet.", "Chưa có lịch sử để so sánh."))
-                    .srFont(.bodySM)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                SRViewportText(text: L10n.choose("No comparable history available yet.", "Chưa có lịch sử để so sánh."),
+                               role: .body, foreground: Color.sr.textSecondary,
+                               surface: Color.sr.bgHover)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(SR.Space.s16)
         .srOverlayCard()
-        .accessibilityIdentifier("compare-history-card")
     }
 
     private func historyScore(_ value: Double) -> some View {
         Text(ScoreText.number(value, places: 3))
-            .srFont(.headingH3)
+            .srSemanticFont(.headingH3)
             .foregroundStyle(Color.sr.accentEmberText)
             .monospacedDigit()
             .accessibilityLabel("\(first.name): \(ScoreText.number(value, places: 3))")
@@ -399,7 +408,7 @@ struct CompareView: View {
             let positive = delta > 0
             let label = delta == 0 ? "0" : (positive ? "↑ " : "↓ ") + ScoreText.number(abs(delta), places: 3)
             Text(label)
-                .srFont(.captionRegular)
+                .srSemanticFont(.captionRegular)
                 .monospacedDigit()
                 .foregroundStyle(positive ? Color.sr.statusSuccessText : Color.sr.textSecondary)
                 .padding(.horizontal, SR.Space.s8)
@@ -418,11 +427,11 @@ struct CompareView: View {
             HStack(alignment: .firstTextBaseline, spacing: SR.Space.s8) {
                 legend(name, color)
                 Spacer(minLength: SR.Space.s8)
-                Text(interval).srFont(.captionRegular).monospacedDigit().fixedSize()
+                Text(interval).srSemanticFont(.captionRegular).monospacedDigit().fixedSize()
             }
             VStack(alignment: .leading, spacing: SR.Space.s4) {
                 legend(name, color)
-                Text(interval).srFont(.captionRegular).monospacedDigit()
+                Text(interval).srSemanticFont(.captionRegular).monospacedDigit()
             }
         }
         .foregroundStyle(Color.sr.textSecondary)
@@ -491,7 +500,7 @@ struct CompareView: View {
         HStack(spacing: SR.Space.s6) {
             Circle().fill(color).frame(width: 8, height: 8)
             Text(name)
-                .srFont(.captionRegular)
+                .srSemanticFont(.bodyLG)
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -500,18 +509,12 @@ struct CompareView: View {
     // MARK: - Giữ một skill
 
     private var keepButtons: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: SR.Space.s12) {
-                    keepButton(first, drop: second)
-                    keepButton(second, drop: first)
-                }
-            } else {
-                HStack(spacing: SR.Space.s12) {
-                    keepButton(first, drop: second)
-                    keepButton(second, drop: first)
-                }
-            }
+        let layout = dynamicTypeSize > .large
+            ? AnyLayout(VStackLayout(spacing: SR.Space.s12))
+            : AnyLayout(HStackLayout(spacing: SR.Space.s12))
+        return layout {
+            keepButton(first, drop: second)
+            keepButton(second, drop: first)
         }
     }
 
@@ -522,7 +525,7 @@ struct CompareView: View {
             dismiss()
         } label: {
             Text(L10n.choose("Keep \(item.name)", "Giữ \(item.name)"))
-                .srFont(.bodySMMedium)
+                .font(.body.weight(.medium))
                 .foregroundStyle(Color.sr.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -535,5 +538,62 @@ struct CompareView: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityHint(L10n.choose("Removes \(drop.name) from Saved", "Xóa \(drop.name) khỏi Đã lưu"))
+    }
+}
+
+/// Keeps both meter lengths strictly comparable while preserving the same
+/// value/text identities when the content size changes.
+private struct ComparisonMetricLayout: Layout {
+    let stacked: Bool
+    let meterHeight: CGFloat
+    private let rowGap: CGFloat = SR.Space.s6
+    private let columnGap: CGFloat = SR.Space.s12
+
+    private func measurements(_ width: CGFloat, _ subviews: Subviews) -> (stack: Bool, labelWidth: CGFloat, first: CGSize, second: CGSize) {
+        let naturalA = subviews[0].sizeThatFits(.unspecified)
+        let naturalB = subviews[2].sizeThatFits(.unspecified)
+        let labelWidth = max(naturalA.width, naturalB.width)
+        let useStack = stacked || labelWidth + columnGap >= width * 0.6
+        let textWidth = useStack ? width : labelWidth
+        return (useStack, labelWidth, subviews[0].sizeThatFits(.init(width: textWidth, height: nil)),
+                subviews[2].sizeThatFits(.init(width: textWidth, height: nil)))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 4 else { return .zero }
+        let offeredWidth = proposal.width ?? 300
+        let width = offeredWidth.isFinite ? max(0, offeredWidth) : 300
+        let m = measurements(width, subviews)
+        let height = m.stack
+            ? m.first.height + m.second.height + meterHeight * 2 + rowGap * 3
+            : max(m.first.height, meterHeight) + max(m.second.height, meterHeight) + rowGap
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 4 else { return }
+        let m = measurements(bounds.width, subviews)
+        if m.stack {
+            var y = bounds.minY
+            for (valueIndex, meterIndex, valueSize) in [(0, 1, m.first), (2, 3, m.second)] {
+                subviews[valueIndex].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                                          proposal: .init(width: bounds.width, height: valueSize.height))
+                y += valueSize.height + rowGap
+                subviews[meterIndex].place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                                          proposal: .init(width: bounds.width, height: meterHeight))
+                y += meterHeight + rowGap
+            }
+        } else {
+            let meterWidth = max(0, bounds.width - columnGap - m.labelWidth)
+            var y = bounds.minY
+            for (valueIndex, meterIndex, valueSize) in [(0, 1, m.first), (2, 3, m.second)] {
+                let height = max(valueSize.height, meterHeight)
+                subviews[meterIndex].place(at: CGPoint(x: bounds.minX, y: y + height / 2), anchor: .leading,
+                                          proposal: .init(width: meterWidth, height: meterHeight))
+                subviews[valueIndex].place(at: CGPoint(x: bounds.maxX, y: y + height / 2), anchor: .trailing,
+                                          proposal: .init(width: m.labelWidth, height: valueSize.height))
+                y += height + rowGap
+            }
+        }
     }
 }

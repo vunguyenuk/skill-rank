@@ -125,6 +125,7 @@ struct StatCell: View {
     private var statValue: some View {
         Text(value)
             .srFont(.statValue)
+            .fontWeight(isEmpty ? .semibold : nil)
             .foregroundStyle(Color.sr.textPrimary)
             .monospacedDigit()
     }
@@ -165,8 +166,9 @@ struct SafetyChecks: View {
                 .padding(.top, SR.Space.s4)
             VStack(alignment: .leading, spacing: 10) {
                 Text(L10n.t("SAFETY CHECKS · SKILLS.SH"))
-                    .srFont(.monoLabel)
+                    .srSectionLabel()
                     .foregroundStyle(Color.sr.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if audit.results.isEmpty {
                     Text(L10n.t("Not checked yet"))
@@ -218,10 +220,16 @@ struct SafetyChecks: View {
     }
 }
 
-/// "SkillRank/Prompt Block": tiêu đề mono 11 + nút Copy 48×44, câu lệnh mono 12. Nền muted (tách khỏi nền sheet), viền subtle, bo 12.
+/// SkillRank prompt block: a single Teera surface with a compact one-line header,
+/// copy feedback and readable, selectable monospaced prompt text.
+/// These are agent prompts, not shell commands; copying never executes anything.
 struct PromptBlock: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let title: String
     let prompt: String
+    let skillName: String
+    var sourceURL: String? = nil
+    let copyID: String
     var copied = false
     let onCopy: () -> Void
 
@@ -231,33 +239,97 @@ struct PromptBlock: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SR.Space.s8) {
-            HStack(spacing: SR.Space.s8) {
-                Text(title)
-                    .srFont(.monoLabel)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button(copied ? L10n.t("Copied") : L10n.t("Copy"), action: onCopy)
-                    .srFont(.bodySMMedium)
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .padding(.horizontal, SR.Space.s8)
-                    .frame(minWidth: 48, minHeight: SR.Size.controlLg)
-                    .contentShape(Rectangle())
-                    .accessibilityLabel(L10n.choose("Copy \(title) prompt", "Sao chép prompt \(title)"))
-                    // Hai nút Copy trên cùng trang: cho gọi tên theo phần đầu ("Copy Install", "Copy Remove").
-                    .accessibilityInputLabels([L10n.choose("Copy \(Self.shortName(title))", "Sao chép \(Self.shortName(title))"), L10n.t("Copy")])
-            }
-            Text(prompt)
-                .srFont(.monoBody)
-                .foregroundStyle(Color.sr.textSecondary)
+        VStack(alignment: .leading, spacing: SR.Space.s4) {
+            header
+            Text(styledPrompt)
+                .srFont(.promptBody)
+                .foregroundStyle(Color.sr.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
+                .accessibilityIdentifier(copyID + "-text")
         }
-        .padding(.horizontal, SR.Space.s12)
-        .padding(.bottom, SR.Space.s12)
-        .background(Color.sr.bgMuted, in: RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: SR.Radius.lg, style: .continuous)
-            .strokeBorder(Color.sr.borderSubtle, lineWidth: 1))
+        .padding(.horizontal, SR.Space.s16)
+        .padding(.top, SR.Space.s4)
+        .padding(.bottom, SR.Space.s16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.sr.bgHover)
+        .clipShape(RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous)
+                .strokeBorder(Color.sr.borderDefault, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var header: some View {
+        // At large Dynamic Type, or if translations are too wide, place the
+        // independent 44pt copy action on its own row instead of clipping.
+        ViewThatFits(in: .horizontal) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                HStack(spacing: SR.Space.s8) {
+                    heading.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    copyButton
+                }
+            }
+            VStack(alignment: .leading, spacing: SR.Space.s4) {
+                heading
+                copyButton.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+    }
+
+    private var heading: some View {
+        HStack(alignment: .center, spacing: SR.Space.s8) {
+            Image(systemName: "chevron.left.forwardslash.chevron.right")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Color.sr.iconSecondary)
+                .frame(width: 20, height: 20)
+                .accessibilityHidden(true)
+            Text(title)
+                .srFont(.labelMD)
+                .foregroundStyle(Color.sr.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var copyButton: some View {
+        Button(action: onCopy) {
+            HStack(spacing: SR.Space.s4) {
+                SRIcon(name: copied ? "teera-tick-02" : "teera-copy-01", size: 18)
+                if copied {
+                    Text(L10n.t("Copied"))
+                        .srFont(.captionMedium)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .foregroundStyle(copied ? Color.sr.statusSuccessText : Color.sr.iconPrimary)
+            .padding(.horizontal, SR.Space.s8)
+            .frame(minWidth: SR.Size.controlLg, minHeight: SR.Size.controlLg)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(L10n.choose("Copy \(title) prompt", "Sao chép prompt \(title)"))
+        .accessibilityInputLabels([L10n.choose("Copy \(Self.shortName(title))", "Sao chép \(Self.shortName(title))"), L10n.t("Copy")])
+        .accessibilityHint(L10n.choose("Copies the prompt to paste into Claude or Codex.", "Sao chép prompt để dán vào Claude hoặc Codex."))
+        .accessibilityValue(copied ? L10n.t("Copied") : "")
+        .accessibilityIdentifier(copyID)
+    }
+
+    private var styledPrompt: AttributedString {
+        // Highlight semantic tokens, never alter the prompt string or its copy.
+        var text = AttributedString(prompt)
+        if let marker = text.range(of: " \(skillName) skill") {
+            let start = text.characters.index(after: marker.lowerBound)
+            let end = text.characters.index(start, offsetBy: skillName.count)
+            text[start..<end].foregroundColor = Color.sr.accentEmberText
+        }
+        if let sourceURL, !sourceURL.isEmpty, let range = text.range(of: sourceURL) {
+            text[range].foregroundColor = Color.sr.accentEmberText
+        }
+        return text
     }
 }
 
@@ -279,8 +351,9 @@ struct DailyChart: View {
                     .srFont(.labelMD)
                     .foregroundStyle(Color.sr.textPrimary)
                 Text(subtitle)
-                    .srFont(.bodySM)
-                    .foregroundStyle(Color.sr.textSecondary)
+                    .srFont(.bodySMMedium)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if window.values.isEmpty {
                 Text(L10n.choose("No score history yet.", "Chưa có lịch sử điểm."))

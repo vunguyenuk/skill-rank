@@ -36,11 +36,12 @@ struct OnboardingView: View {
                 VStack(alignment: .leading, spacing: SR.Space.s20) {
                     HStack(spacing: SR.Space.s12) {
                         Text("SkillRank")
-                            .srFont(.headingH2)
+                            .srSemanticFont(.headingH2)
                             .foregroundStyle(Color.sr.textPrimary)
                             .accessibilityAddTraits(.isHeader)
+                            .layoutPriority(1)
                         Spacer(minLength: 0)
-                        if !dynamicTypeSize.isAccessibilitySize {
+                        if dynamicTypeSize <= .large {
                             Image("SharePixelStrip")
                                 .resizable()
                                 .scaledToFit()
@@ -52,6 +53,7 @@ struct OnboardingView: View {
                     Text(L10n.t("Discover trending agent skills every day in the fields you choose. See why each one is popular, how much room it takes up in Claude, and copy a prompt for Claude or Codex."))
                         .srFont(.bodyLG)
                         .foregroundStyle(Color.sr.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     preview
                 }
                 .padding(.top, 34)
@@ -78,7 +80,8 @@ struct OnboardingView: View {
         .padding(.horizontal, SR.Space.s16)
         .padding(.vertical, SR.Space.s4)
         .srCard()
-        .allowsHitTesting(false)
+        // This is a read-only preview, but its real skill labels remain accessible.
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.t("Preview of today’s board"))
     }
 
@@ -175,7 +178,11 @@ struct OnboardingView: View {
 
     private func stepHeader(_ step: String, title: String, body: String) -> some View {
         VStack(alignment: .leading, spacing: SR.Space.s20) {
-            Text(step).srFont(.monoLabel).foregroundStyle(Color.sr.textTertiary)
+            Text(step)
+                .font(.system(.caption, design: .monospaced))
+                .tracking(0.4)
+                .foregroundStyle(Color.sr.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Group {
                 if dynamicTypeSize > .large {
                     Text(title).srFont(.headingH2)
@@ -204,10 +211,12 @@ struct NotificationPreview: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: SR.Space.s12) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.sr.bgMuted)
+            Image("ShareAppIcon")
+                .resizable()
+                .scaledToFit()
                 .frame(width: 38, height: 38)
-                .overlay(SRIcon(name: "teera-sun-03-solid", size: 20).foregroundStyle(Color.sr.accentEmber))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(L10n.t("New skill in the Top 10"))
@@ -409,8 +418,7 @@ struct NotifyTimeSheet: View {
             }
             .tint(Color.sr.accentEmberText)
         }
-        // Pass the caller's Dynamic Type into the separately hosted native sheet.
-        .environment(\.dynamicTypeSize, textSize)
+        // The system owns the font size; the caller's size only selects detents.
         .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.medium, .large], selection: $detent)
         .presentationBackground(Color.sr.bgRaised)
         .presentationDragIndicator(.visible)

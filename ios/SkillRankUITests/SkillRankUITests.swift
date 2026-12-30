@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class SkillRankUITests: XCTestCase {
     private func launch(mode: String = "normal", onboarded: Bool = true,
-                        saved: Bool = false, appearance: String = "dark", largeText: Bool = false, tips: Bool = false, expanded: Bool = false) -> XCUIApplication {
+                        saved: Bool = false, appearance: String = "dark", tips: Bool = false, expanded: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchEnvironment = [
@@ -13,7 +13,6 @@ final class SkillRankUITests: XCTestCase {
             "SKILLRANK_UI_ONBOARDED": onboarded ? "yes" : "no",
             "SKILLRANK_UI_SAVED": saved ? "yes" : "no",
             "SKILLRANK_UI_APPEARANCE": appearance,
-            "SKILLRANK_UI_LARGE_TEXT": largeText ? "yes" : "no",
             "SKILLRANK_UI_TIPS": tips ? "yes" : "no",
             "SKILLRANK_UI_EXPANDED": expanded ? "yes" : "no"
         ]
@@ -22,9 +21,9 @@ final class SkillRankUITests: XCTestCase {
         return app
     }
 
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 6) {
         if !element.waitForExistence(timeout: 3) || !element.isHittable {
-            for _ in 0..<6 {
+            for _ in 0..<maxSwipes {
                 if element.exists && element.isHittable { break }
                 app.swipeUp()
             }
@@ -40,7 +39,7 @@ final class SkillRankUITests: XCTestCase {
     // Native floating tabs permit content to scroll underneath their glass surface.
     // isHittable alone can be true for a partially obscured control. Evidence of
     // the final board action must show the entire control clear of the tab.
-    private func revealAboveFloatingTab(_ element: XCUIElement, in app: XCUIApplication) {
+    private func revealAboveFloatingTab(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 6) {
         let todayTab = tab("Today", app: app)
         XCTAssertTrue(todayTab.waitForExistence(timeout: 5), "Native Today tab must exist")
         func hasClearance() -> Bool {
@@ -52,13 +51,52 @@ final class SkillRankUITests: XCTestCase {
                 && app.frame.contains(control)
         }
 
-        reveal(element, in: app)
-        for _ in 0..<6 {
+        reveal(element, in: app, maxSwipes: maxSwipes)
+        for _ in 0..<maxSwipes {
             if hasClearance() { break }
             app.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(hasClearance(),
                       "Board action must be entirely visible above native tab before screenshot; control: \(element.frame), tab: \(todayTab.frame)")
+    }
+
+    // Pushed Compare and Settings use a bounded scroll viewport. The actual
+    // native scroll frame, not an overlaid mask, must stop above the glass tab.
+    private func assertNativeTabScrollViewport(in app: XCUIApplication) {
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+        let scroll = app.scrollViews.firstMatch
+        let todayTab = tab("Today", app: app)
+        guard scroll.waitForExistence(timeout: 5), todayTab.waitForExistence(timeout: 5) else {
+            XCTFail("Missing native scroll viewport or tab")
+            return
+        }
+        XCTAssertFalse(scroll.frame.isEmpty)
+        XCTAssertFalse(todayTab.frame.isEmpty)
+        XCTAssertLessThanOrEqual(scroll.frame.maxY, todayTab.frame.minY + 2,
+                                 "Native scroll viewport must end above the tab: scroll=\(scroll.frame), tab=\(todayTab.frame)")
+    }
+
+    // Containment must preserve real child text, not replace it with an
+    // accessibility-only surrogate or hide it when the section is scrolled.
+    private func assertReadableWithinNativeScroll(_ element: XCUIElement, in app: XCUIApplication) {
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+        let scroll = app.scrollViews.firstMatch
+        guard element.waitForExistence(timeout: 5), scroll.exists else {
+            XCTFail("Missing real text or native scroll container")
+            return
+        }
+        let frame = element.frame
+        XCTAssertFalse(frame.isEmpty)
+        XCTAssertTrue(scroll.frame.insetBy(dx: -2, dy: -2).contains(frame),
+                      "Accessible text must have a visible frame in the real viewport: \(element.label), \(frame)")
+        // The design's 20-point horizontal screen margin must also survive
+        // scrolling and font-size reflow; allow 2pt for screenshot rounding.
+        XCTAssertGreaterThanOrEqual(frame.minX, app.frame.minX + 18)
+        XCTAssertLessThanOrEqual(frame.maxX, app.frame.maxX - 18)
     }
 
     private func capture(_ name: String, app: XCUIApplication) {
@@ -83,18 +121,41 @@ final class SkillRankUITests: XCTestCase {
         let previous = continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = previous }
-        // First runs report every finding without failing the gate (strict: false), so the list can be
-        // reviewed and fixed; accepted ones then move into `acceptedAuditIssue` with a reason.
-        XCTExpectFailure("Accessibility audit findings under review (29/12)", strict: false)
-        do {
-            try app.performAccessibilityAudit(for: .all) { issue in
-                let element = issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label)" } ?? "none"
-                let accepted = Self.acceptedAuditIssue(screen: screen, issue: issue)
-                print("A11Y-AUDIT \(accepted ? "accepted" : "ISSUE") screen=\(screen) type=\(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
-                return accepted
+        // One .all request times out on complex screens (#86). Run the exact
+        // same set of audit types in bounded batches, never treating a timeout
+        // or a reported issue as a pass.
+        let isolated: XCUIAccessibilityAuditType = [.contrast, .textClipped, .dynamicType]
+        let groups: [(name: String, types: XCUIAccessibilityAuditType)] = [
+            ("contrast", .contrast),
+            ("textClipped", .textClipped),
+            ("dynamicType", .dynamicType),
+            ("remaining", XCUIAccessibilityAuditType.all.subtracting(isolated))
+        ]
+        XCTAssertEqual(groups.reduce(into: XCUIAccessibilityAuditType(rawValue: 0)) {
+            $0.formUnion($1.types)
+        }, .all, "Every accessibility audit type remains mandatory")
+        for group in groups {
+            for attempt in 1...3 {
+                do {
+                    try app.performAccessibilityAudit(for: group.types) { issue in
+                        let element = issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label) frame=\($0.frame)" } ?? "none"
+                        let accepted = Self.acceptedAuditIssue(screen: screen, issue: issue)
+                        print("A11Y-AUDIT \(accepted ? "accepted" : "ISSUE") screen=\(screen) type=\(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
+                        return accepted
+                    }
+                    print("A11Y-AUDIT complete screen=\(screen) group=\(group.name)")
+                    break
+                } catch {
+                    let failure = error as NSError
+                    if failure.domain == "com.apple.xcode.xctest.accessibilityAudit", failure.code == -56, attempt < 3 {
+                        print("A11Y-AUDIT retry screen=\(screen) group=\(group.name) attempt=\(attempt) error=\(error)")
+                        Thread.sleep(forTimeInterval: 1)
+                        continue
+                    }
+                    XCTFail("Accessibility audit could not run on \(screen) group=\(group.name): \(error)")
+                    break
+                }
             }
-        } catch {
-            XCTFail("Accessibility audit could not run on \(screen): \(error)")
         }
     }
 
@@ -151,12 +212,33 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["today-skill-qa/demo/alpha"], in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         capture("skill-detail-light", app: app)
+        reveal(app.buttons["prompt-copy-remove"], in: app)
+        app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+        XCTAssertTrue(app.buttons["prompt-copy-install"].isHittable)
+        XCTAssertTrue(app.buttons["prompt-copy-remove"].isHittable)
+        capture("skill-detail-prompts-light", app: app)
+        let lightInstall = app.buttons["prompt-copy-install"]
+        let lightRemove = app.buttons["prompt-copy-remove"]
+        tap(lightInstall, in: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: lightInstall)], timeout: 4), .completed)
+        attachReview("prompt-install-copied-light", app: app)
+        tap(lightRemove, in: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: lightRemove)], timeout: 4), .completed)
+        attachReview("prompt-remove-copied-light", app: app)
         tap(app.buttons["Done"], in: app)
         tap(app.buttons["Settings"], in: app)
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        assertNativeTabScrollViewport(in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["YOUR FIELDS"].firstMatch, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["NOTIFICATIONS"].firstMatch, in: app)
         capture("settings-light", app: app)
         audit("settings-light", app: app)
         let picker = app.buttons["appearance-picker"]
+        revealAboveFloatingTab(picker, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["APPEARANCE"].firstMatch, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["Appearance"].firstMatch, in: app)
+        attachReview("settings-appearance-light", app: app)
+        audit("settings-light-appearance", app: app)
         tap(picker, in: app)
         tap(app.buttons["Dark"], in: app)
         // The native liquid-glass transition must settle before evidence is captured.
@@ -190,7 +272,21 @@ final class SkillRankUITests: XCTestCase {
         let detailScroll = app.scrollViews.firstMatch
         XCTAssertTrue(detailScroll.waitForExistence(timeout: 5))
         detailScroll.swipeUp(velocity: .slow)
+        let installCopy = app.buttons["prompt-copy-install"]
+        let removeCopy = app.buttons["prompt-copy-remove"]
+        reveal(removeCopy, in: app)
+        detailScroll.swipeUp(velocity: .slow)
+        XCTAssertTrue(installCopy.exists && installCopy.isHittable)
+        XCTAssertTrue(removeCopy.isHittable)
+        XCTAssertGreaterThanOrEqual(installCopy.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(removeCopy.frame.height, 44)
         capture("skill-detail-scrolled-dark", app: app)
+        installCopy.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: installCopy)], timeout: 4), .completed)
+        attachReview("prompt-install-copied-dark", app: app)
+        tap(removeCopy, in: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: removeCopy)], timeout: 4), .completed)
+        attachReview("prompt-remove-copied-dark", app: app)
         tap(app.buttons["Save"], in: app)
         XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
         tap(app.buttons["Done"], in: app)
@@ -239,8 +335,18 @@ final class SkillRankUITests: XCTestCase {
         tap(tab("Saved", app: app), in: app)
         tap(app.buttons["Compare the Two"], in: app)
         XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
+        assertNativeTabScrollViewport(in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["compare-summary"].firstMatch, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["compare-metrics-title"].firstMatch, in: app)
         capture("compare-dark", app: app)
         audit("compare-dark", app: app)
+        // Also audit the real lower chart/Keep viewport, without the floating tab
+        // covering the chart's labels. This is additional required coverage.
+        revealAboveFloatingTab(app.buttons["Keep qa-alpha"], in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["compare-history-card"].firstMatch, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["No comparable history available yet."].firstMatch, in: app)
+        attachReview("compare-bottom-fixture-dark", app: app)
+        audit("compare-dark-bottom", app: app)
         for (kept, removed) in [("alpha", "beta"), ("beta", "alpha")] {
             if kept == "beta" {
                 tap(app.buttons["saved-actions-qa/demo/beta"], in: app)
@@ -270,7 +376,12 @@ final class SkillRankUITests: XCTestCase {
     }
 
     func testColdOfflineRetryAndCachedBoard() {
-        var app = launch(mode: "offline")
+        // The standard-size loading capture belongs to the normal-size batch.
+        var app = launch(mode: "loading")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Loading today’s board")).firstMatch.waitForExistence(timeout: 5))
+        capture("today-loading-dark", app: app)
+        app.terminate()
+        app = launch(mode: "offline")
         XCTAssertTrue(app.staticTexts["Can’t load today’s board"].waitForExistence(timeout: 5))
         capture("today-offline-dark", app: app)
         tap(app.buttons["Try Again"], in: app)
@@ -333,9 +444,9 @@ final class SkillRankUITests: XCTestCase {
     func testLoadingAndAccessibilityTextSize() {
         var app = launch(mode: "loading")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Loading today’s board")).firstMatch.waitForExistence(timeout: 5))
-        capture("today-loading-dark", app: app)
+        // The runner sets the actual simulator to AX3 for this entire method.
         app.terminate()
-        app = launch(onboarded: false, appearance: "light", largeText: true)
+        app = launch(onboarded: false, appearance: "light")
         tap(app.buttons["Get Started"], in: app)
         tap(app.buttons["Skip"], in: app)
         XCTAssertTrue(app.buttons["Not Now"].waitForExistence(timeout: 5))
@@ -361,7 +472,62 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         // Detail sheet at the largest tested text size: the top bar must grow, not clip Share and Done.
         XCTAssertTrue(app.buttons["Done"].isHittable)
+        XCTAssertGreaterThanOrEqual(app.buttons["Done"].frame.width, 44)
+        XCTAssertGreaterThanOrEqual(app.buttons["Done"].frame.height, 44)
+        // A separately hosted sheet must inherit Dynamic Type. The standard
+        // size #79 Detail screenshot had a short title despite the large-text Today.
+        let detailTitle = app.staticTexts["qa-alpha"].firstMatch
+        XCTAssertTrue(detailTitle.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(detailTitle.frame.height, 35)
         attachReview("skill-detail-accessibility-large-light", app: app)
         audit("skill-detail-accessibility-large-light", app: app)
+        let accessibleCopy = app.buttons["prompt-copy-install"]
+        reveal(accessibleCopy, in: app, maxSwipes: 16)
+        XCTAssertGreaterThanOrEqual(accessibleCopy.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(accessibleCopy.frame.width, 44)
+        let promptText = app.descendants(matching: .any)["prompt-copy-install-text"].firstMatch
+        XCTAssertTrue(promptText.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(promptText.frame.height, 58, "Large-text prompt must not silently fall back to standard text")
+        capture("skill-detail-prompts-accessibility-large-light", app: app)
+        tap(accessibleCopy, in: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: accessibleCopy)], timeout: 4), .completed)
+        attachReview("prompt-install-copied-accessibility-large-light", app: app)
+
+        // In addition to the unchanged ten-screen, forty-group strict audit,
+        // exercise the two formerly problematic scroll surfaces at real AX3.
+        // Extra captures do not replace any of the 38 required XCTest images.
+        app.terminate()
+        app = launch(saved: true, appearance: "light")
+        tap(app.buttons["Settings"], in: app)
+        assertNativeTabScrollViewport(in: app)
+        let fieldsHeading = app.staticTexts["YOUR FIELDS"].firstMatch
+        revealAboveFloatingTab(fieldsHeading, in: app, maxSwipes: 16)
+        XCTAssertGreaterThan(fieldsHeading.frame.height, 25, "Settings section heading must scale at AX3")
+        attachReview("settings-accessibility-large-light", app: app)
+        let axAppearanceTitle = app.staticTexts["APPEARANCE"].firstMatch
+        revealAboveFloatingTab(axAppearanceTitle, in: app, maxSwipes: 16)
+        XCTAssertGreaterThan(axAppearanceTitle.frame.height, 25, "Appearance label must grow at AX3")
+        let axAppearance = app.buttons["appearance-picker"]
+        revealAboveFloatingTab(axAppearance, in: app, maxSwipes: 16)
+        XCTAssertGreaterThanOrEqual(axAppearance.frame.height, 44)
+        attachReview("settings-appearance-accessibility-large-light", app: app)
+        tap(app.buttons["Back to Today"], in: app)
+        tap(tab("Saved", app: app), in: app)
+        let compare = app.buttons["Compare the Two"]
+        revealAboveFloatingTab(compare, in: app, maxSwipes: 16)
+        compare.tap()
+        assertNativeTabScrollViewport(in: app)
+        let metricsTitle = app.staticTexts["compare-metrics-title"].firstMatch
+        revealAboveFloatingTab(metricsTitle, in: app, maxSwipes: 16)
+        XCTAssertGreaterThan(metricsTitle.frame.height, 25, "Compare section heading must scale at AX3")
+        attachReview("compare-accessibility-large-light", app: app)
+        let axHistoryTitle = app.staticTexts["compare-history-card"].firstMatch
+        revealAboveFloatingTab(axHistoryTitle, in: app, maxSwipes: 16)
+        XCTAssertGreaterThan(axHistoryTitle.frame.height, 25, "History label must grow at AX3")
+        let axKeep = app.buttons["Keep qa-alpha"]
+        revealAboveFloatingTab(axKeep, in: app, maxSwipes: 16)
+        XCTAssertGreaterThanOrEqual(axKeep.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(axKeep.frame.width, 44)
+        attachReview("compare-keep-accessibility-large-light", app: app)
     }
 }

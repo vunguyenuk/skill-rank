@@ -37,9 +37,6 @@ struct SkillRankApp: App {
                 .environment(\.locale, L10n.locale)
                 .environment(store)
                 .environment(saved)
-                #if DEBUG
-                .modifier(QATextSizeModifier())
-                #endif
                 // Teera tối là mặc định (Vu chốt 21/12). Chế độ sáng đã có đủ màu, bật ở bước Settings.
                 .preferredColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark))
                 .task { await store.refresh() }
@@ -304,14 +301,3 @@ private struct NativeTabAccentBridge: UIViewRepresentable {
     }
 }
 
-
-#if DEBUG
-/// Sheets do not inherit a dynamicTypeSize set on the root, so detail sheets apply it too.
-struct QATextSizeModifier: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if ProcessInfo.processInfo.environment["SKILLRANK_UI_LARGE_TEXT"] == "yes" {
-            content.dynamicTypeSize(.accessibility3)
-        } else { content }
-    }
-}
-#endif

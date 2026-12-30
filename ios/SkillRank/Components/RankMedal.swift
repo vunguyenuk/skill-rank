@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Huy chương thay số hạng ở đầu dòng skill (ý của Vu, 29/12): dùng đúng huy chương emoji của Apple.
 /// Hạng 1 🥇, hạng 2 🥈, hạng 3 🥉, từ hạng 4 là 🏅.
@@ -17,13 +18,20 @@ struct RankMedal: View {
         }
     }
 
+    // This is an illustration, not readable text. Draw the same Apple Color
+    // Emoji glyph at its native size and give the image a meaningful rank label.
+    private var medalImage: UIImage {
+        let glyph = NSAttributedString(string: emoji, attributes: [.font: UIFont.systemFont(ofSize: 30)])
+        let metrics = glyph.size()
+        let size = CGSize(width: ceil(metrics.width), height: ceil(metrics.height))
+        return UIGraphicsImageRenderer(size: size).image { _ in glyph.draw(at: .zero) }
+    }
+
     var body: some View {
-        Text(emoji)
-            .font(.system(size: 30))
+        Image(uiImage: medalImage)
             .fixedSize()
             .offset(y: -4)
             .frame(width: 28, height: 28)
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel(L10n.choose("Rank \(rank)", "Hạng \(rank)"))
     }
 }

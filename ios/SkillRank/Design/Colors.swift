@@ -41,14 +41,16 @@ struct SRColors {
 
     // Điểm nhấn
     let accentEmber = Color(dark: 0xFA681D, light: 0xFA681D, highLight: 0xB8430A)  // cam đậm khi Tăng tương phản: icon và ô tick đạt 3:1
+    // This fill is for the checkbox, not the native tab; black tick ≥4.5:1, outline ≥3:1 in light.
+    let fieldSelectionFill = Color(dark: 0xFA681D, light: 0xD95612)
     let accentEmberText = Color(dark: 0xFCA777, light: 0xB8430A)
 
     // Chấm màu lĩnh vực (color/space/* của Teera)
-    let spaceViolet = Color(dark: 0xA78BFA, light: 0xA78BFA)
-    let spaceSky = Color(dark: 0x7DD3FC, light: 0x7DD3FC)
-    let spaceAmber = Color(dark: 0xFBBF24, light: 0xFBBF24)
-    let spaceMint = Color(dark: 0x6EE7B7, light: 0x6EE7B7)
-    let spaceRose = Color(dark: 0xF97373, light: 0xF97373)
+    let spaceViolet = Color(dark: 0xA78BFA, light: 0x7552BE)
+    let spaceSky = Color(dark: 0x7DD3FC, light: 0x147A9E)
+    let spaceAmber = Color(dark: 0xFBBF24, light: 0x996A00)
+    let spaceMint = Color(dark: 0x6EE7B7, light: 0x137B53)
+    let spaceRose = Color(dark: 0xF97373, light: 0xB8424A)
     let textInverse = Color(dark: 0x0A0A0A, light: 0xF9FBFF)
     let bgInverse = Color(dark: 0xF9FBFF, light: 0x0A0A0A)
 
