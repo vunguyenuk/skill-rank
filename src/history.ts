@@ -2,8 +2,17 @@
 // 30 ngày gần nhất, lấy đúng từ các bảng đã lưu (days/<ngày>.json). Ngày không có bảng, hoặc skill không
 // có trên bảng ngày đó, thì không có số: không ước tính, không lấp chỗ trống.
 import type { Board } from './board.ts';
+import type { GainBasis } from './score.ts';
 
-export interface HistoryPoint { rank: number; score: number }
+export interface HistoryPoint {
+  rank: number;
+  score: number;
+  /** Tổng lượt cài trên bảng ngày đó; không có khi nguồn không ghi lượt cài. */
+  installs?: number;
+  /** Mức tăng một ngày trên bảng ngày đó, cùng gainBasis ("none" là chưa có số hôm trước để so). */
+  gain?: number;
+  gainBasis?: GainBasis;
+}
 
 export interface History {
   /** Ngày của bảng mới nhất. */
@@ -31,7 +40,11 @@ export function buildHistory(today: Board, boards: Board[], windowDays = 30): Hi
     const points: Record<string, HistoryPoint> = {};
     for (const d of days) {
       const hit = byDay.get(d)!.skills.find((x) => names.has(x.key) || (x.aliases ?? []).some((a) => names.has(a)));
-      if (hit) points[d] = { rank: hit.rank, score: hit.score };
+      if (hit) points[d] = {
+        rank: hit.rank, score: hit.score,
+        ...(hit.installs !== undefined ? { installs: hit.installs } : {}),
+        ...(hit.gain !== undefined ? { gain: hit.gain, gainBasis: hit.gainBasis } : {}),
+      };
     }
     skills[s.key] = points;
   }

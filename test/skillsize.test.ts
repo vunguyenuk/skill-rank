@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countWords, pickSkillFile, readFrontmatterDescription, readSkillSizes } from '../src/sources/skillsize.ts';
+import { countScriptFiles, countShellCommands, countWords, pickSkillFile, readFrontmatter, readFrontmatterDescription, readSkillFileFacts, readSkillSizes } from '../src/sources/skillsize.ts';
 import type { Fetcher } from '../src/types.ts';
 
 const tree = [
@@ -41,7 +41,8 @@ test('độ dài: đọc cây kho một lần cho nhiều skill cùng kho, đế
     { key: 'broken/repo#x', repo: 'broken/repo', slug: 'x' },
     { key: '~#nogit', slug: 'nogit' },
   ]);
-  assert.deepEqual(out.get('anthropics/skills#frontend-design'), { path: 'skills/frontend-design/SKILL.md', words: 4, bytes: 4410 });
+  assert.deepEqual(out.get('anthropics/skills#frontend-design'), { path: 'skills/frontend-design/SKILL.md', words: 4, bytes: 4410,
+    file: { compatibility: null, license: null, allowedTools: [], shellCommands: 0, scriptFiles: 0 } });
   assert.equal(out.get('anthropics/skills#pdf')?.words, 2);
   assert.equal(out.has('broken/repo#x'), false);
   assert.equal(out.has('~#nogit'), false);
@@ -69,4 +70,38 @@ test('mô tả: đọc kèm khi đo độ dài', async () => {
   };
   const out = await readSkillSizes(f, undefined, [{ key: 'o/r#demo', repo: 'o/r', slug: 'demo' }]);
   assert.equal(out.get('o/r#demo')?.description, 'Do the demo thing');
+});
+
+test('phần đầu: đọc compatibility, license, allowed-tools đúng chữ tác giả', () => {
+  const md = ['---', 'name: pdf', 'description: Work with PDFs', 'license: Proprietary. LICENSE.txt has complete terms',
+    'compatibility: Requires Python 3.10+ and network access', 'allowed-tools:', '  - Bash', '  - Read', '---', 'body'].join('\n');
+  const front = readFrontmatter(md);
+  assert.equal(front.get('license'), 'Proprietary. LICENSE.txt has complete terms');
+  assert.deepEqual(front.get('allowed-tools'), ['Bash', 'Read']);
+  const facts = readSkillFileFacts(md, [], 'skills/pdf/SKILL.md');
+  assert.equal(facts.compatibility, 'Requires Python 3.10+ and network access');
+  assert.deepEqual(facts.allowedTools, ['Bash', 'Read']);
+  assert.deepEqual(readSkillFileFacts('---\nallowed-tools: Read, Grep, Glob\n---\n', [], 'SKILL.md').allowedTools, ['Read', 'Grep', 'Glob']);
+  assert.deepEqual(readSkillFileFacts('---\nallowed-tools: [Bash, "Write"]\n---\n', [], 'SKILL.md').allowedTools, ['Bash', 'Write']);
+  assert.equal(readSkillFileFacts('# no front', [], 'SKILL.md').compatibility, null);
+});
+
+test('lệnh terminal: đếm dòng trong khối bash, nối dòng có \\, và lệnh npm/npx/curl/pip/sudo ở chỗ khác', () => {
+  const md = [
+    '# Use', 'Run `npx remotion render` then read on.', 'We use npm a lot in prose (not counted).',
+    '```bash', '# comment', 'npm install', 'python3 build.py \\', '  --out dist', '', 'ls', '```',
+    '```', 'curl -s https://example.com', 'echo hi', '```',
+    '```ts', 'const x = 1', '```',
+  ].join('\n');
+  assert.equal(countShellCommands(md), 5);
+  assert.equal(countShellCommands('no code here'), 0);
+});
+
+test('file script: đếm .sh .py .js .ts trong thư mục của skill', () => {
+  const tree = [
+    { path: 'skills/pdf/SKILL.md', type: 'blob' }, { path: 'skills/pdf/scripts/fill.py', type: 'blob' },
+    { path: 'skills/pdf/scripts/run.sh', type: 'blob' }, { path: 'skills/pdf/ref.md', type: 'blob' },
+    { path: 'skills/other/x.py', type: 'blob' }, { path: 'skills/pdf/node_modules/a/i.js', type: 'blob' },
+  ];
+  assert.equal(countScriptFiles(tree, 'skills/pdf/SKILL.md'), 2);
 });
