@@ -615,3 +615,44 @@ exact PR CI. No Figma mutation, full visual sign-off, or merge approval.
 - [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52652836911/artifacts/18204080381) downloaded; SHA-256 `d66b271c02e439746980fd2aacd6be0862f95e29c5268f1a55f381ac0b69c393` verified, report identity matches and exactly 45 required PNGs (38 XCTest + 7 live). Standard and AX3 prompt hashes differ; real scaled text visibly confirmed.
 - Inspected all 45 actual images alongside current Figma exports. The selected native glyph is ember; the current Figma tab component 402:7015 itself now shows the native monochrome selected label. Medium/custom/AX3 notification time sheets, onboarding safe area, real history with both series/shared metric scales, detail pixel strip, warning/unchecked states, prompt Default Dark/Light and AX3, settings, both Keep/Undo paths and empty/multi-Undo are visible. Adaptive layouts, fixture content, native sheet controls and native text styles differ from older static frames. Some newer states have no identified exact one-to-one Figma frame, including Share and native compare picker; do not claim pixel-identical parity. Current notification preview in 197:15159 depicts the SkillRank app mark, not the sun icon shown in the run #95 screenshot. Actual clipboard copy assertions passed, but no Copied screenshots were exported, so the four Figma Prompt Block variants cannot yet be fully visually approved.
 - Corrective change: use the existing ShareAppIcon asset in the onboarding notification preview, preserving its size and accessibility semantics; add supplemental review attachments immediately after copy assertions in Light/Dark Install/Remove and AX3 Install. Keep all 45 required captures and all strict audits unchanged; these attachments are additive evidence, not replacements. No new Figma mutation is needed for the existing app-icon/Copied references. Full visual acceptance and merge remain pending the next exact PR artifact.
+
+## Run #101 — Today / welcome gain-row regression (30 December)
+
+- [Run #101](https://github.com/vunguyenuk/skill-rank/actions/runs/52675864677),
+  pull_request head `179851c56959591bedddde417d57434dd636269e`, base
+  `804336aca3a541f8be6608210d6b29bcb3d6c2a8`. Seven of nine XCTest methods
+  passed. The two failed methods were testOnboardingBackSkipAndNativeTimeSheet
+  and testTodaySearchKeyboardAndDetailSave: each reported one contrast issue
+  for the unavailable gain em dash plus two text-clipping issues. The
+  screenshot and build gates completed but the strict UI and required QA
+  aggregate failed. The passing run #98 no longer qualifies.
+- [Run #101 artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52675864677/artifacts/18212298370)
+  SHA-256 `a784ae87dc2a1e037220b26d944cf4db1ccbe49716c709b4d9abad62eb85da9f`
+  verified against the downloaded ZIP. Inspected the actual failure
+  attachments (welcome F0690857, Today BC2AC806; both 43×62px em-dash
+  crops 9D9953B2 / DD49EE2C). Both qa-alpha and qa-beta descriptions
+  visibly end in an ellipsis after two squeezed lines. Apple's complete
+  issue description explicitly reports potential clipping at larger
+  Dynamic Type sizes. Both dash crops contain real #F9FBFF glyph pixels
+  over #1E1E1E, but the actual strict contrast finding remains a failure.
+- Fresh Figma Today frame 197:14574 confirms the gain column and standard
+  compact two-line design. Adaptive remediation: let descriptions use
+  the existing text-area width below the two columns and grow if necessary,
+  rather than forcing truncation on live text. Preserve the rank, repo
+  typography, gain/caption, tooltip, embodied hot-score ranking, field/source
+  metadata, and stacked Dynamic Type layouts. Use the existing genuine
+  native UILabel rendering path for the unavailable gain glyph, retaining
+  the Geist titleMD size, literal dash, native Dynamic Type and actual card
+  foreground/background. Numeric gains continue using titleMD as before.
+  No text is hidden from the auditor and no audit issue is accepted.
+  The reference compact artificial sample remains unchanged; the wider
+  adaptive description area and native glyph must be checked on the next
+  artifact before visual approval.
+- Integrate the new base `69a344a9fd50fcd5471e1762f08a547d7c8a5d32`:
+  the base's only change since 804336a is iOS build timeout 60→90 minutes,
+  already present in the PR; exact three-way merge resolves to the existing
+  PR workflow blob, preserving all gates. Local preflight and 19/19
+  traceability tests pass; 9 XCTest, 45 mandatory images and all 40
+  strict audit groups remain required. Simulator compile, contrast and
+  clipping remediation, Figma adaptive review and 45+supplemental
+  screenshot approval remain pending. No merge or ready transition.

@@ -31,6 +31,7 @@ struct SkillRow: View {
                     VStack(alignment: .leading, spacing: SR.Space.s8) {
                         RankMedal(rank: position)
                         skillBlock
+                        descriptionBlock
                         numbers
                         meta
                     }
@@ -51,6 +52,7 @@ struct SkillRow: View {
                                     .layoutPriority(1)
                                 numbers
                             }
+                            descriptionBlock
                             meta
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -99,15 +101,20 @@ struct SkillRow: View {
                     .foregroundStyle(Color.sr.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // Figma 30/12: một câu mô tả skill, tối đa 2 dòng, cắt đuôi. Không có mô tả thì ẩn hẳn.
-            if let descriptionLine {
-                Text(descriptionLine)
-                    .srFont(.bodyMD)
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
-                    .truncationMode(.tail)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        }
+    }
+
+    /// The gain caption must not squeeze the description into an unreadable
+    /// two-line column. Let it use the full text area below both columns and
+    /// expand when actual content or Dynamic Type needs more than two lines.
+    @ViewBuilder
+    private var descriptionBlock: some View {
+        if let descriptionLine {
+            Text(descriptionLine)
+                .srFont(.bodyMD)
+                .foregroundStyle(Color.sr.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -230,10 +237,20 @@ struct SkillRow: View {
 
     private var numbers: some View {
         VStack(alignment: usesStackedLayout ? .leading : .trailing, spacing: SR.Space.s4) {
-            Text(gainValue)
-                .srFont(.titleMD)
-                .monospacedDigit()
-                .foregroundStyle(Color.sr.textPrimary)
+            Group {
+                if skill.gainBasis == "none" {
+                    // Same em dash, palette and titleMD sizing as the design.
+                    // Native UILabel exposes its real text and opaque card
+                    // surface; the thin glyph alone was flagged by the audit.
+                    SRViewportText(text: gainValue, role: .gainUnavailable,
+                                   foreground: Color.sr.textPrimary, surface: Color.sr.bgRaised)
+                } else {
+                    Text(gainValue)
+                        .srFont(.titleMD)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.sr.textPrimary)
+                }
+            }
                 .frame(minHeight: usesStackedLayout ? nil : nameLine)
                 .modifier(OptionalTip(isPresented: scoreTip, onDismiss: onScoreTipDismiss) {
                     FirstVisitTip(title: L10n.choose("Installs today", "Lượt cài hôm nay"),

@@ -103,7 +103,7 @@ extension View {
 /// audit flags, or replacement accessibility labels are used.
 struct SRViewportText: UIViewRepresentable {
     enum Role: Equatable {
-        case section, body, summary, bodyEmphasized
+        case section, body, summary, bodyEmphasized, gainUnavailable
 
         private var style: UIFont.TextStyle {
             self == .summary ? .subheadline : .body
@@ -121,6 +121,10 @@ struct SRViewportText: UIViewRepresentable {
                     for: .systemFont(ofSize: 17, weight: .semibold),
                     compatibleWith: traits
                 )
+            case .gainUnavailable:
+                let base = UIFont(name: SRFont.titleMD.spec.name, size: SRFont.titleMD.spec.size)
+                    ?? .systemFont(ofSize: SRFont.titleMD.spec.size, weight: .medium)
+                return UIFontMetrics(forTextStyle: .headline).scaledFont(for: base, compatibleWith: traits)
             case .body, .summary:
                 return UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
             }
