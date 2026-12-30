@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreText
+import UIKit
 
 // Kiểu chữ của Teera dùng trên màn Today, ghép với cỡ chữ động của iPhone (relativeTo)
 // để chữ to nhỏ theo cài đặt Cỡ chữ trong máy.
@@ -91,6 +92,91 @@ extension View {
         self
             .font(style.semantic)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A real UIKit label for long, independently readable headings and prose
+/// in bounded scroll viewports. UILabel owns its actual native accessibility
+/// element and geometry; no synthetic frames, masking, visibility conditions,
+/// audit flags, or replacement accessibility labels are used.
+struct SRViewportText: UIViewRepresentable {
+    enum Role: Equatable {
+        case section, body, summary, bodyEmphasized
+
+        private var style: UIFont.TextStyle {
+            self == .summary ? .subheadline : .body
+        }
+
+        func font(for traits: UITraitCollection) -> UIFont {
+            switch self {
+            case .section:
+                return UIFontMetrics(forTextStyle: .body).scaledFont(
+                    for: .monospacedSystemFont(ofSize: 17, weight: .medium),
+                    compatibleWith: traits
+                )
+            case .bodyEmphasized:
+                return UIFontMetrics(forTextStyle: .body).scaledFont(
+                    for: .systemFont(ofSize: 17, weight: .semibold),
+                    compatibleWith: traits
+                )
+            case .body, .summary:
+                return UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
+            }
+        }
+    }
+
+    let text: String
+    let role: Role
+    let foreground: Color
+    let surface: Color
+    var identifier: String? = nil
+    var isHeader = false
+
+    // Observe the actual system traits so the hosting layout is remeasured
+    // when the user changes content size or appearance.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+        label.textAlignment = .natural
+        label.adjustsFontForContentSizeCategory = true
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        label.isAccessibilityElement = true
+        configure(label)
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {
+        // These environment reads also invalidate the representable when
+        // SwiftUI reflows. UIFontMetrics reads the UIKit content-size trait.
+        _ = dynamicTypeSize
+        _ = colorScheme
+        configure(label)
+    }
+
+    private func configure(_ label: UILabel) {
+        label.text = text
+        label.font = role.font(for: label.traitCollection)
+        label.textColor = UIColor(foreground)
+        // Use the actual Figma surface token rather than text over a
+        // composited card shadow. Native contrast inspection sees this
+        // same opaque background behind the real rendered glyphs.
+        label.backgroundColor = UIColor(surface)
+        label.accessibilityIdentifier = identifier
+        label.accessibilityTraits = isHeader ? [.staticText, .header] : .staticText
+        label.invalidateIntrinsicContentSize()
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        if let proposedWidth = proposal.width, proposedWidth <= 0 { return .zero }
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+            ?? CGFloat.greatestFiniteMagnitude
+        let measured = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: min(width, ceil(measured.width)), height: ceil(measured.height))
     }
 }
 

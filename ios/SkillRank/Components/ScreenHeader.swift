@@ -59,6 +59,11 @@ struct ScreenHeader: View {
                     .buttonStyle(PressableStyle())
                     .padding(.vertical, -12)
                     .accessibilityHint(summaryHint)
+                } else if usesSemanticFont {
+                    SRViewportText(text: summary, role: .summary,
+                                   foreground: Color.sr.textSecondary, surface: Color.sr.bgCanvas,
+                                   identifier: "compare-summary")
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     Text(summary)
                         .srFont(.bodyMD, semantic: usesSemanticFont)

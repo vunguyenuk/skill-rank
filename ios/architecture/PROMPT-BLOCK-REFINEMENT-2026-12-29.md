@@ -549,3 +549,61 @@ interaction/audit verification are pending. This is a root-cause repair
 attempt based on actual offscreen bounds evidence, not a claim of pass.
 No intentional design change or Figma mutation; final visual review
 against Figma remains pending.
+
+## Run #94 — native section hosting regressed contrast reports
+
+- [Run #94](https://github.com/vunguyenuk/skill-rank/actions/runs/52633742005),
+  pull_request exact head `1560289f015092b5337462f75ac0b0ef601b66d6`,
+  named base `97d678ce6425f1ca0098a3f9075d45f622292ad8`, checkout
+  `df9f926962ac8ede0e81a63b6b2f6b515efc615f`. All gates other than
+  XCTest, trace report, and required iOS QA pass: 19 preflight tests,
+  42 unit tests, one live decode, simulator and release compilation,
+  export, collection and both automated image validators.
+- [Artifact](https://github.com/vunguyenuk/skill-rank/actions/runs/52633742005/artifacts/18196266730)
+  downloaded and verified SHA-256
+  `e6334b16492d734d00de864971b738db04a20e4e0d3ec9f2b2535c4b6ceec724`.
+  Report identity and actual 45 files (38 XCTest + seven live) verified.
+  Normal prompt SHA-256
+  `09320e5f5059e969bcfc5fdb56434aa80f255a8733d31dc508cd7fd5b5e702f2`
+  differs from actual AX3
+  `ebaeef21ad7e771687f18d3e70752154af9e14cc4cd47c9320c88f5b8f4dd104`.
+- All 40 required audit groups completed (Compare clipping and Dynamic Type
+  each required one bounded retry). Seven of nine XCTest methods pass,
+  including AX3. Compare and Settings report ten contrast failures,
+  five more than #93. The native table did not solve the reported geometry.
+- Inspected all ten element crops and the actual top/lower screen images.
+  Five crops contain unrelated canvas, status or tab pixels; the other
+  five show the actual HEAD TO HEAD heading (twice), chart heading and
+  both Keep labels. Representative foreground/background pixel pairs
+  from those visible crops have ratios approximately 9.8 to 15.3:1;
+  this is diagnostic pixel evidence, not acceptance of a failed audit.
+  The screenshots show subtle shadow-composited surfaces despite high
+  actual glyph/background contrast. No Dynamic Type or clipping finding
+  was reported, and all actual interaction checks and AX3 captures
+  remain intact except the strict contrast gates.
+
+Next revision: remove the unsuccessful native UITableView hosting layer
+and restore the proven bounded native SwiftUI ScrollView, stable semantic
+scroll positions, actual viewport margins and history anchor from #93.
+Use actual native UIKit UILabel views for the independently readable
+section headings, summary and history prose in Compare and section
+headings, footnotes and standalone settings labels in Settings. UIKit
+owns their real accessibility elements and geometry; no frame overrides,
+offscreen masks, synthetic labels, hiding, conditional test behavior or
+audit exceptions. The labels use native semantic UIFont/UIFontMetrics
+with genuine system content size, real text, native static-text/header
+traits, and explicit existing Figma surface colors behind glyphs.
+Content, actions, localization, metric scales, history, native tabs and
+the original design tokens are retained. Native line measurement may
+affect wrapping and must be visually checked against Figma.
+
+Keep all forty strict audit groups and 45 required captures in all nine
+XCTest methods, with unchanged acceptance and failure rules. Restore the
+actual history anchor source invariant, retain the seventh invariant to
+enforce real accessible native labels and Dynamic Type, and add assertions
+for the top and lower real text frames and AX3 label growth. Include each
+reported native element's frame in diagnostic audit logs. Local 19/19
+traceability tests and the full source contract pass. No Apple SDK or
+interactive Accessibility Inspector is available in this Linux workspace;
+native compile, semantics and audit effectiveness require the next
+exact PR CI. No Figma mutation, full visual sign-off, or merge approval.

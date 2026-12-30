@@ -66,7 +66,7 @@ final class SkillRankUITests: XCTestCase {
         let previous = continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = previous }
-        let scroll = app.tables["sr-native-section-scroll"].firstMatch
+        let scroll = app.scrollViews.firstMatch
         let todayTab = tab("Today", app: app)
         guard scroll.waitForExistence(timeout: 5), todayTab.waitForExistence(timeout: 5) else {
             XCTFail("Missing native scroll viewport or tab")
@@ -84,7 +84,7 @@ final class SkillRankUITests: XCTestCase {
         let previous = continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = previous }
-        let scroll = app.tables["sr-native-section-scroll"].firstMatch
+        let scroll = app.scrollViews.firstMatch
         guard element.waitForExistence(timeout: 5), scroll.exists else {
             XCTFail("Missing real text or native scroll container")
             return
@@ -138,7 +138,7 @@ final class SkillRankUITests: XCTestCase {
             for attempt in 1...3 {
                 do {
                     try app.performAccessibilityAudit(for: group.types) { issue in
-                        let element = issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label)" } ?? "none"
+                        let element = issue.element.map { "\($0.elementType.rawValue) id=\($0.identifier) label=\($0.label) frame=\($0.frame)" } ?? "none"
                         let accepted = Self.acceptedAuditIssue(screen: screen, issue: issue)
                         print("A11Y-AUDIT \(accepted ? "accepted" : "ISSUE") screen=\(screen) type=\(issue.auditType.rawValue) \(issue.compactDescription) | \(element)")
                         return accepted
@@ -221,6 +221,8 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["Settings"], in: app)
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
         assertNativeTabScrollViewport(in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["YOUR FIELDS"].firstMatch, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["NOTIFICATIONS"].firstMatch, in: app)
         capture("settings-light", app: app)
         audit("settings-light", app: app)
         let picker = app.buttons["appearance-picker"]
@@ -324,6 +326,8 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["Compare the Two"], in: app)
         XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
         assertNativeTabScrollViewport(in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["compare-summary"].firstMatch, in: app)
+        assertReadableWithinNativeScroll(app.staticTexts["compare-metrics-title"].firstMatch, in: app)
         capture("compare-dark", app: app)
         audit("compare-dark", app: app)
         // Also audit the real lower chart/Keep viewport, without the floating tab
@@ -487,6 +491,9 @@ final class SkillRankUITests: XCTestCase {
         revealAboveFloatingTab(fieldsHeading, in: app, maxSwipes: 16)
         XCTAssertGreaterThan(fieldsHeading.frame.height, 25, "Settings section heading must scale at AX3")
         attachReview("settings-accessibility-large-light", app: app)
+        let axAppearanceTitle = app.staticTexts["APPEARANCE"].firstMatch
+        revealAboveFloatingTab(axAppearanceTitle, in: app, maxSwipes: 16)
+        XCTAssertGreaterThan(axAppearanceTitle.frame.height, 25, "Appearance label must grow at AX3")
         let axAppearance = app.buttons["appearance-picker"]
         revealAboveFloatingTab(axAppearance, in: app, maxSwipes: 16)
         XCTAssertGreaterThanOrEqual(axAppearance.frame.height, 44)
@@ -501,6 +508,9 @@ final class SkillRankUITests: XCTestCase {
         revealAboveFloatingTab(metricsTitle, in: app, maxSwipes: 16)
         XCTAssertGreaterThan(metricsTitle.frame.height, 25, "Compare section heading must scale at AX3")
         attachReview("compare-accessibility-large-light", app: app)
+        let axHistoryTitle = app.staticTexts["compare-history-card"].firstMatch
+        revealAboveFloatingTab(axHistoryTitle, in: app, maxSwipes: 16)
+        XCTAssertGreaterThan(axHistoryTitle.frame.height, 25, "History label must grow at AX3")
         let axKeep = app.buttons["Keep qa-alpha"]
         revealAboveFloatingTab(axKeep, in: app, maxSwipes: 16)
         XCTAssertGreaterThanOrEqual(axKeep.frame.height, 44)

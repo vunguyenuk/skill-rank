@@ -13,7 +13,7 @@ struct CompareView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var tickHeight: CGFloat = 16
-    @State private var requestedSectionID: String?
+    @State private var scrollPosition = ScrollPosition(idType: String.self)
 
     /// Ngày đổi công thức điểm: biểu đồ chỉ dùng các ngày từ đây.
     private let scoreFormulaSince = "2026-12-23"
@@ -23,7 +23,43 @@ struct CompareView: View {
 
     var body: some View {
         SRTabScrollViewport {
-            SRNativeSectionScroll(sections: scrollSections, requestedID: requestedSectionID)
+            ScrollView {
+                // This is a finite set of cards. Keep the same native text
+                // identities mounted through Dynamic Type reflow instead of
+                // recycling the lower chart and Keep controls.
+                VStack(alignment: .leading, spacing: SR.Space.s16) {
+                    BackButton(title: L10n.t("Saved"), usesSemanticFont: true) { dismiss() }
+                        .padding(.bottom, SR.Space.s4)
+                        .id("compare-back")
+                    ScreenHeader(title: L10n.t("Compare"),
+                                 summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."), usesSemanticFont: true)
+                        .padding(.bottom, SR.Space.s4)
+                        .accessibilityElement(children: .contain)
+                        .id("compare-title")
+                    scoreCard
+                        .accessibilityElement(children: .contain)
+                        .id("compare-score")
+                    headToHead
+                        .accessibilityElement(children: .contain)
+                        .id("compare-metrics")
+                    chartCard
+                        .accessibilityElement(children: .contain)
+                        .id("compare-history-chart")
+                    keepButtons
+                        .accessibilityElement(children: .contain)
+                        .id("compare-keep")
+                }
+                .scrollTargetLayout()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, SR.Space.s8)
+                .padding(.bottom, SR.Space.s20)
+            }
+            // Native content margins are outside the target layout, keeping
+            // the same left/right card insets at every semantic scroll position.
+            .contentMargins(.horizontal, SR.Space.s20, for: .scrollContent)
+            // Retain a semantic reading position when font changes reflow the
+            // content, instead of retaining an obsolete pixel offset.
+            .scrollPosition($scrollPosition, anchor: .center)
         }
         // A solid top safe-area backdrop prevents scrolled score text from
         // overlapping the system status bar (observed in live run #65).
@@ -44,39 +80,9 @@ struct CompareView: View {
             Task { @MainActor in
                 // Give SwiftUI a layout pass after the history data changes.
                 do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-                requestedSectionID = "compare-history-chart"
+                scrollPosition.scrollTo(id: "compare-history-chart", anchor: .top)
             }
         }
-    }
-
-    private var scrollSections: [SRNativeSection] {
-        var sections = [
-            SRNativeSection("compare-back") {
-                BackButton(title: L10n.t("Saved"), usesSemanticFont: true) { dismiss() }
-                    .padding(.bottom, SR.Space.s4)
-            },
-            SRNativeSection("compare-title") {
-                ScreenHeader(title: L10n.t("Compare"),
-                             summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."), usesSemanticFont: true)
-                    .padding(.bottom, SR.Space.s4)
-                    .accessibilityElement(children: .contain)
-            },
-            SRNativeSection("compare-score") {
-                scoreCard.accessibilityElement(children: .contain)
-            }
-        ]
-        if !rows.isEmpty {
-            sections.append(SRNativeSection("compare-metrics") {
-                headToHead.accessibilityElement(children: .contain)
-            })
-        }
-        sections.append(SRNativeSection("compare-history-chart") {
-            chartCard.accessibilityElement(children: .contain)
-        })
-        sections.append(SRNativeSection("compare-keep") {
-            keepButtons.accessibilityElement(children: .contain)
-        })
-        return sections
     }
 
     // MARK: - Thẻ điểm hôm nay
@@ -190,11 +196,9 @@ struct CompareView: View {
         let rows = self.rows
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: SR.Space.s12) {
-                Text(L10n.t("HEAD TO HEAD"))
-                    .srSectionLabel()
-                    .accessibilityIdentifier("compare-metrics-title")
-                    .foregroundStyle(Color.sr.textSecondary)
-                    .accessibilityAddTraits(.isHeader)
+                SRViewportText(text: L10n.t("HEAD TO HEAD"), role: .section,
+                               foreground: Color.sr.textSecondary, surface: Color.sr.bgHover,
+                               identifier: "compare-metrics-title", isHeader: true)
                 seriesLegend
                 ForEach(rows) { row in rowView(row) }
             }
@@ -329,19 +333,17 @@ struct CompareView: View {
                     .padding(6)
                     .background(Color.sr.bgCanvas, in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
-                Text(L10n.choose("Hot score per day", "Điểm nóng theo ngày"))
-                    .font(.body.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("compare-history-card")
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
+                SRViewportText(text: L10n.choose("Hot score per day", "Điểm nóng theo ngày"),
+                               role: .bodyEmphasized, foreground: Color.sr.textPrimary,
+                               surface: Color.sr.bgHover, identifier: "compare-history-card",
+                               isHeader: true)
             }
             if let latest = days.last {
                 let observedDays = days.filter { $0.a != nil || $0.b != nil }.count
-                Text(L10n.choose(observedDays == 1 ? "1 day of history" : "\(observedDays) days of history",
-                                 "\(observedDays) ngày có lịch sử"))
-                    .srSemanticFont(.bodyMD)
-                    .foregroundStyle(Color.sr.textSecondary)
+                SRViewportText(text: L10n.choose(observedDays == 1 ? "1 day of history" : "\(observedDays) days of history",
+                                                 "\(observedDays) ngày có lịch sử"),
+                               role: .summary, foreground: Color.sr.textSecondary,
+                               surface: Color.sr.bgHover)
                 if let value = latest.a {
                     Text("\(first.name) · \(Self.dayLabel.string(from: latest.id))")
                         .srSemanticFont(.captionRegular)
@@ -380,9 +382,9 @@ struct CompareView: View {
                     historyLegend(second.name, color: Color.sr.chartSeries1, values: days.map { $0.b })
                 }
             } else {
-                Text(L10n.choose("No comparable history available yet.", "Chưa có lịch sử để so sánh."))
-                    .srSemanticFont(.bodyLG)
-                    .foregroundStyle(Color.sr.textSecondary)
+                SRViewportText(text: L10n.choose("No comparable history available yet.", "Chưa có lịch sử để so sánh."),
+                               role: .body, foreground: Color.sr.textSecondary,
+                               surface: Color.sr.bgHover)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

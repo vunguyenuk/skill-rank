@@ -1026,7 +1026,7 @@
       "id": "INV-04",
       "requirement": "SR-05",
       "path": "ios/SkillRank/Screens/CompareView.swift",
-      "pattern": "(?s)SRNativeSectionScroll\\(sections: scrollSections, requestedID: requestedSectionID\\).*?requestedSectionID = \"compare-history-chart\".*?SRNativeSection\\(\"compare-history-chart\"\\)",
+      "pattern": "scrollPosition\\.scrollTo\\(id: \"compare-history-chart\", anchor: \\.top\\)",
       "description": "Compare live capture targets the history chart"
     },
     {
@@ -1046,9 +1046,9 @@
     {
       "id": "INV-07",
       "requirement": "SR-05",
-      "path": "ios/SkillRank/Design/Tokens.swift",
-      "pattern": "(?s)if let requestedID, requestedID != appliedRequest,\\s*let row = ids\\.firstIndex\\(of: requestedID\\).*?table\\.scrollToRow\\(at: IndexPath\\(row: row, section: 0\\), at: \\.top, animated: false\\)",
-      "description": "Native section capture scrolls to the identified history row at top"
+      "path": "ios/SkillRank/Design/Typography.swift",
+      "pattern": "(?s)struct SRViewportText: UIViewRepresentable.*?func makeUIView\\(context: Context\\) -> UILabel.*?label\\.adjustsFontForContentSizeCategory = true.*?label\\.isAccessibilityElement = true.*?label\\.text = text.*?label\\.accessibilityTraits = isHeader \\? \\[\\.staticText, \\.header\\] : \\.staticText",
+      "description": "Scrollable native text uses real UIKit labels, system Dynamic Type and accessible static text/header traits"
     }
   ]
 }
