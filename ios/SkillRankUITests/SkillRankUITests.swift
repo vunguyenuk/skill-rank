@@ -220,6 +220,52 @@ final class SkillRankUITests: XCTestCase {
 
     func testRepeatedUndoRestoresBothSavedItems() {
         let app = launch(saved: true)
+        // Tab Fields (30/12): một dòng mỗi lĩnh vực; chạm dòng thì Today lọc đúng lĩnh vực đó.
+        tap(tab("Fields", app: app), in: app)
+        let design = app.buttons["field-row-Design"]
+        XCTAssertTrue(design.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["field-row-none"].exists, "Skills with no field get their own row")
+        attachReview("fields-dark", app: app)
+        audit("fields-dark", app: app)
+        tap(design, in: app)
+        let fieldChip = app.buttons["today-field-chip"]
+        XCTAssertTrue(fieldChip.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["today-skill-qa/demo/gamma"].exists, "Engineering skill must be filtered out of Design")
+        attachReview("today-field-filter-dark", app: app)
+        tap(fieldChip, in: app)
+        XCTAssertTrue(app.buttons["today-skill-qa/demo/gamma"].waitForExistence(timeout: 5))
+        // Thẻ mới trong chi tiết, từ chính SKILL.md và history.json.
+        tap(app.buttons["today-skill-qa/demo/beta"], in: app)
+        XCTAssertTrue(app.staticTexts["What it asks for"].waitForExistence(timeout: 5))
+        attachReview("skill-detail-asks-for-dark", app: app)
+        reveal(app.staticTexts["Works with"], in: app)
+        attachReview("skill-detail-works-with-dark", app: app)
+        tap(app.buttons["Done"], in: app)
+        tap(app.buttons["today-skill-qa/demo/alpha"], in: app)
+        reveal(app.staticTexts["Rank by day"], in: app)
+        attachReview("skill-detail-rank-by-day-dark", app: app)
+        tap(app.buttons["Done"], in: app)
+        // Settings dạng dòng tóm tắt, mở trang Daily updates và Your fields.
+        tap(app.buttons["Settings"], in: app)
+        let daily = app.buttons["settings-daily-updates-row"]
+        XCTAssertTrue(daily.waitForExistence(timeout: 5))
+        XCTAssertEqual(daily.value as? String, "2 of 2 skills")
+        attachReview("settings-v2-dark", app: app)
+        tap(daily, in: app)
+        let skillSwitch = app.switches["daily-updates-qa/demo/alpha"]
+        XCTAssertTrue(skillSwitch.waitForExistence(timeout: 5))
+        // Chạm đúng công tắc ở mép phải dòng, không chạm vào tên skill.
+        skillSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
+        XCTAssertEqual(skillSwitch.value as? String, "0")
+        attachReview("settings-daily-updates-dark", app: app)
+        audit("settings-daily-updates-dark", app: app)
+        tap(app.buttons["Back to Settings"], in: app)
+        XCTAssertEqual(daily.value as? String, "1 of 2 skills")
+        tap(app.buttons["settings-fields-row"], in: app)
+        XCTAssertTrue(app.buttons["Design"].waitForExistence(timeout: 5))
+        attachReview("settings-your-fields-dark", app: app)
+        tap(app.buttons["Back to Settings"], in: app)
+        tap(app.buttons["Back to Today"], in: app)
         tap(tab("Saved", app: app), in: app)
         for key in ["alpha", "beta"] {
             tap(app.buttons["saved-actions-qa/demo/\(key)"], in: app)

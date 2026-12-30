@@ -56,7 +56,10 @@ struct SkillDetailView: View {
                     StatGrid(stats: stats)
                     if let audit = currentNotice?.audit ?? currentSkill?.audit { SafetyChecks(audit: audit) }
                 }
+                if let facts = (currentSkill ?? skill).skillFile { AsksForCard(facts: facts) }
                 whyItsHot
+                if let days = rankDays { RankByDayCard(days: days) }
+                if let facts = (currentSkill ?? skill).skillFile { WorksWithCard(facts: facts) }
                 if let description = skill.description, !description.isEmpty {
                     VStack(alignment: .leading, spacing: SR.Space.s8) {
                         SectionTitle(title: L10n.t("How it works"))
@@ -186,6 +189,15 @@ struct SkillDetailView: View {
         }
         let days = series.compactMap { $0 }.count
         return (series, dates, Self.chartSubtitle(days: days, onThisPhone: onThisPhone, hasNote: note != nil), note)
+    }
+
+    /// Hạng 9 ngày gần nhất từ history.json của bộ gom. Chưa có history.json thì không hiện thẻ.
+    private var rankDays: [RankDay]? {
+        guard let history = store.historyForBoard else { return nil }
+        let points = history.skills[skill.key] ?? [:]
+        let dates = ScoreHistory.dates(endingAt: board.date).suffix(9)
+        let days = dates.map { RankDay(date: $0, rank: points[$0]?.rank) }
+        return days.contains { $0.rank != nil } ? days : nil
     }
 
     /// Dòng phụ của thẻ "Hot score per day" (Figma Daily Chart). Khi đã có dòng ghi chú về công thức cũ

@@ -126,6 +126,8 @@ struct BoardSkill: Codable, Equatable, Identifiable {
     let size: SkillSize?
     /// Kết quả từng bên kiểm an toàn của skills.sh, đúng như bộ gom chép về. Không có khi bộ gom không hỏi được.
     let audit: SkillAudit?
+    /// Đọc từ chính SKILL.md và thư mục skill (bộ gom 30/12). Không có khi bộ gom chưa đọc được file.
+    let skillFile: SkillFileFacts?
 
     var id: String { key }
 
@@ -154,6 +156,7 @@ struct BoardSkill: Codable, Equatable, Identifiable {
         mentionCount = c.value(.mentionCount, default: nil)
         size = c.value(.size, default: nil)
         audit = c.value(.audit, default: nil)
+        skillFile = c.value(.skillFile, default: nil)
     }
 
     var isUnchecked: Bool { safety != "checked" }
@@ -204,6 +207,29 @@ extension BoardSkill {
     }
 }
 
+/// Những gì bộ gom đọc thẳng từ SKILL.md và thư mục của skill, đúng chữ tác giả ghi.
+struct SkillFileFacts: Codable, Equatable {
+    /// `compatibility` trong phần đầu SKILL.md; nil khi tác giả không ghi.
+    let compatibility: String?
+    /// `license` trong phần đầu SKILL.md; nil khi không ghi.
+    let license: String?
+    /// `allowed-tools`; rỗng khi không ghi.
+    let allowedTools: [String]
+    /// Số lệnh terminal trong SKILL.md.
+    let shellCommands: Int
+    /// Số file script trong thư mục skill.
+    let scriptFiles: Int
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        compatibility = c.value(.compatibility, default: nil)
+        license = c.value(.license, default: nil)
+        allowedTools = c.value(.allowedTools, default: [])
+        shellCommands = c.value(.shellCommands, default: 0)
+        scriptFiles = c.value(.scriptFiles, default: 0)
+    }
+}
+
 struct SkillSize: Codable, Equatable {
     let path: String
     let words: Int
@@ -218,6 +244,19 @@ enum SkillField: String, CaseIterable, Identifiable {
     case writing = "Writing"
 
     var id: String { rawValue }
+}
+
+/// Một dòng của tab Fields: một lĩnh vực, hoặc nhóm skill bộ gom chưa gắn lĩnh vực nào.
+enum FieldFilter: Hashable {
+    case field(SkillField)
+    case none
+
+    func matches(_ skill: BoardSkill) -> Bool {
+        switch self {
+        case .field(let f): return skill.fields.contains(f.rawValue)
+        case .none: return skill.fields.isEmpty
+        }
+    }
 }
 
 /// Tên hiện trên màn cho từng nguồn của bộ gom (SourceId trong src/types.ts).
@@ -283,5 +322,9 @@ struct BoardHistory: Codable, Equatable {
     struct HistoryPoint: Codable, Equatable {
         let rank: Int
         let score: Double
+        /// Từ 30/12 bộ gom ghi thêm tổng lượt cài và mức tăng của ngày đó; ngày cũ không có.
+        var installs: Int? = nil
+        var gain: Double? = nil
+        var gainBasis: String? = nil
     }
 }

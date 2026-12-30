@@ -15,6 +15,9 @@ final class BoardStore {
     /// Mã skill người dùng chạm trên widget (skillrank://skill/<key>); Today mở trang chi tiết rồi xoá.
     var pendingSkillKey: String?
 
+    /// Lĩnh vực người dùng chạm ở tab Fields; Today lọc theo nó rồi xoá.
+    var pendingFieldFilter: FieldFilter?
+
     /// latest.json công khai trên Vercel Blob của dự án skill-rank.
     static let latestURL = URL(constant: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json")
     /// history.json cùng kho, bộ gom đăng mỗi sáng cùng với bảng.
@@ -81,9 +84,10 @@ final class BoardStore {
     static func uiFixture() -> Board {
         let json = """
         {"date":"2026-12-26","generatedAt":"2026-12-26T00:10:00Z","skills":[
-          {"key":"qa/demo/alpha","name":"qa-alpha","rank":1,"score":2.5,"repo":"qa/demo","url":"https://example.invalid/alpha","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":42,"gainBasis":"installs","installs":1000,"stars":50,"rankChange":1,"sources":["github"],"size":{"path":"skills/qa-alpha/SKILL.md","words":1200,"bytes":8000}},
-          {"key":"qa/demo/beta","name":"qa-beta","rank":2,"score":1.1,"repo":"qa/demo","url":"https://example.invalid/beta","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":20,"gainBasis":"installs","installs":500,"stars":30,"rankChange":2,"sources":["github"],"size":{"path":"skills/qa-beta/SKILL.md","words":640,"bytes":4100}},
-          {"key":"qa/demo/gamma","name":"qa-gamma","rank":3,"score":0.8,"repo":"qa/demo","description":"Engineering code review testing","fields":["Engineering"],"safety":"unchecked"}
+          {"key":"qa/demo/alpha","name":"qa-alpha","rank":1,"score":2.5,"repo":"qa/demo","url":"https://example.invalid/alpha","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":42,"gainBasis":"installs","installs":1000,"stars":50,"rankChange":1,"sources":["github"],"size":{"path":"skills/qa-alpha/SKILL.md","words":1200,"bytes":8000},"skillFile":{"compatibility":null,"license":"Complete terms in LICENSE.txt","allowedTools":[],"shellCommands":0,"scriptFiles":0}},
+          {"key":"qa/demo/beta","name":"qa-beta","rank":2,"score":1.1,"repo":"qa/demo","url":"https://example.invalid/beta","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":20,"gainBasis":"installs","installs":500,"stars":30,"rankChange":2,"sources":["github"],"size":{"path":"skills/qa-beta/SKILL.md","words":640,"bytes":4100},"skillFile":{"compatibility":"Claude Code and Codex","license":"MIT","allowedTools":["Bash","Read"],"shellCommands":3,"scriptFiles":1}},
+          {"key":"qa/demo/gamma","name":"qa-gamma","rank":3,"score":0.8,"repo":"qa/demo","description":"Engineering code review testing","fields":["Engineering"],"safety":"unchecked"},
+          {"key":"qa/demo/delta","name":"qa-delta","rank":4,"score":0.6,"repo":"qa/demo","description":"Video caption rendering","fields":[],"safety":"unchecked"}
         ]}
         """
         let fixture = try! JSONDecoder().decode(Board.self, from: Data(json.utf8))
@@ -103,6 +107,19 @@ final class BoardStore {
         return Board(date: f.string(from: Date()), generatedAt: ISO8601DateFormatter().string(from: Date()),
                      firstDay: false, comparedTo: nil, skills: skills, missing: [], safety: nil)
     }
+
+    /// Hạng theo ngày cho XCTest: qa-alpha có 5 ngày trên bảng, hôm nay khớp đúng hạng và điểm của bảng mẫu.
+    static func uiHistoryFixture(for board: Board) -> BoardHistory {
+        let dates = ScoreHistory.dates(endingAt: board.date)
+        var alpha: [String: BoardHistory.HistoryPoint] = [:]
+        for (offset, rank) in [3, 2, 2, 1].enumerated() where dates.count > 5 {
+            alpha[dates[dates.count - 5 + offset]] = .init(rank: rank, score: 2.0)
+        }
+        if let today = board.skills.first(where: { $0.key == "qa/demo/alpha" }) {
+            alpha[board.date] = .init(rank: today.rank, score: today.score)
+        }
+        return BoardHistory(date: board.date, days: dates, skills: ["qa/demo/alpha": alpha])
+    }
     #endif
 
     init(session: URLSession = .shared, cacheDirectory: URL? = nil, historyDirectory: URL? = nil) {
@@ -118,7 +135,9 @@ final class BoardStore {
             if mode == "loading" { phase = .loading }
             else if mode == "offline" { phase = .failedNothingSaved }
             else {
-                board = Self.uiFixture()
+                let fixture = Self.uiFixture()
+                board = fixture
+                published = Self.uiHistoryFixture(for: fixture)
                 phase = .loaded
                 isOffline = mode == "cached"
             }

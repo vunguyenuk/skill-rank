@@ -12,7 +12,6 @@ struct SavedView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var query = ""
     @State private var viewportHeight: CGFloat = 0
-    @State private var field: SkillField?
     @State private var comparing = false
     @State private var compareSource: SavedSkill?
     @State private var selectedPair: (SavedSkill, SavedSkill, shared: [String])?
@@ -20,13 +19,12 @@ struct SavedView: View {
     /// Hai skill đã lưu có nhiều từ chung nhất (Data/Overlap.swift); không có cặp nào thì không hiện gợi ý.
     private var overlap: (SavedSkill, SavedSkill, shared: [String])? { Overlap.bestPair(in: saved.items) }
 
-    /// Lọc theo chữ gõ (tên và mô tả) và theo ngành đã chọn.
+    /// Lọc theo chữ gõ (tên và mô tả). Lọc theo lĩnh vực nằm ở tab Fields, không lặp ở đây (Vu 30/12).
     private var shown: [SavedSkill] {
         let q = query.trimmingCharacters(in: .whitespaces)
         return saved.items.filter { item in
-            (field.map { (item.fields ?? []).contains($0.rawValue) } ?? true)
-                && (q.isEmpty || item.name.localizedCaseInsensitiveContains(q)
-                    || (item.summary ?? "").localizedCaseInsensitiveContains(q))
+            q.isEmpty || item.name.localizedCaseInsensitiveContains(q)
+                || (item.summary ?? "").localizedCaseInsensitiveContains(q)
         }
     }
 
@@ -56,7 +54,6 @@ struct SavedView: View {
                         .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 420 : max(420, viewportHeight * 0.80))
                 } else {
                     SearchField(text: $query, placeholder: L10n.t("Search saved skills"))
-                    FieldChips(selected: $field)
                     if let pair = overlap {
                         CompareHint(first: pair.0, second: pair.1) {
                             selectedPair = pair
@@ -374,20 +371,6 @@ struct SearchField: View {
         .frame(minHeight: SR.Size.controlLg)
         .background(Color.sr.bgSubtle, in: RoundedRectangle(cornerRadius: SR.Radius.lg))
         .overlay(RoundedRectangle(cornerRadius: SR.Radius.lg).stroke(Color.sr.borderDefault, lineWidth: 1))
-    }
-}
-
-/// Hàng chip ngành, cuộn ngang: All rồi 5 ngành, mỗi ngành có chấm màu như ở Settings.
-struct FieldChips: View {
-    @Binding var selected: SkillField?
-
-    var body: some View {
-        ChipRow {
-            FilterChip(label: L10n.t("All"), dot: nil, isOn: selected == nil) { selected = nil }
-            ForEach(SkillField.allCases) { f in
-                FilterChip(label: L10n.t(f.rawValue), dot: f.color, isOn: selected == f) { selected = f }
-            }
-        }
     }
 }
 

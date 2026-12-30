@@ -12,6 +12,27 @@ enum SavedWatch {
     private static let lastBoardDateKey = "savedWatch.lastBoardDate"
     private static let lastGeneratedAtKey = "savedWatch.lastGeneratedAt"
 
+    /// Skill đã lưu mà người dùng tắt kiểm hằng ngày (Settings › Daily updates, 30/12).
+    static let excludedKey = "savedWatch.excluded.v1"
+
+    /// Lưu thành một chuỗi, mỗi dòng một khóa skill, để màn Settings theo dõi được bằng @AppStorage.
+    static func decodeExcluded(_ raw: String) -> Set<String> {
+        Set(raw.split(separator: "\n").map(String.init).filter { !$0.isEmpty })
+    }
+
+    static func encodeExcluded(_ keys: Set<String>) -> String {
+        keys.sorted().joined(separator: "\n")
+    }
+
+    static var excluded: Set<String> {
+        decodeExcluded(UserDefaults.standard.string(forKey: excludedKey) ?? "")
+    }
+
+    /// Skill đã lưu còn bật kiểm hằng ngày.
+    static func watchedKeys(_ savedKeys: [String], excluded: Set<String> = excluded) -> [String] {
+        savedKeys.filter { !excluded.contains($0) }
+    }
+
     /// Bật sẵn; vẫn chỉ gửi khi người dùng đã cho phép thông báo.
     static var isEnabled: Bool {
         UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
@@ -135,7 +156,7 @@ enum SavedWatch {
         deliveryID = id
         let task = Task { @MainActor in
             await predecessor?.value
-            await process(board: board, savedKeys: savedKeys)
+            await process(board: board, savedKeys: watchedKeys(savedKeys))
         }
         deliveryTask = task
         await task.value

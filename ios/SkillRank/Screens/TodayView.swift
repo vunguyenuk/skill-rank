@@ -34,7 +34,9 @@ struct TodayView: View {
         return BoardStore.captureFlag("-ci-open-first-skill") || BoardStore.captureFlag("-ci-skip-onboarding")
     }
 
-    enum Filter: Hashable { case forYou, all, field(SkillField) }
+    /// Today chỉ có For you và All (Vu 30/12: không lặp nút lọc lĩnh vực với tab Fields).
+    /// Lọc theo lĩnh vực chỉ đến từ tab Fields, và hiện thêm đúng một chip của lĩnh vực đó.
+    enum Filter: Hashable { case forYou, all, field(FieldFilter) }
 
     /// App hiện 10 skill đầu của All hoặc của lĩnh vực đã chọn (src/board.ts).
     private let visibleCount = 10
@@ -122,6 +124,7 @@ struct TodayView: View {
         .refreshable { await store.refresh(force: true) }
         // Chạm một skill trên widget: mở đúng trang chi tiết khi bảng đã có.
         .onChange(of: store.pendingSkillKey, initial: true) { _, _ in openPendingSkill() }
+        .onChange(of: store.pendingFieldFilter, initial: true) { _, _ in applyPendingField() }
         .onChange(of: store.board?.date) { _, _ in openPendingSkill() }
         // Chỉ cho bản dựng thử trên máy Mac của GitHub: mở sẵn skill đầu để chụp màn chi tiết.
         .onChange(of: store.board?.date, initial: true) { _, _ in
@@ -173,8 +176,11 @@ struct TodayView: View {
             ChipRow {
                 FilterChip(label: forYouLabel, dot: nil, count: chipCount(.forYou), isOn: filter == .forYou) { filter = .forYou }
                 FilterChip(label: L10n.t("All"), dot: nil, count: chipCount(.all), isOn: filter == .all) { filter = .all }
-                ForEach(SkillField.allCases) { f in
-                    FilterChip(label: L10n.t(f.rawValue), dot: f.color, count: chipCount(.field(f)), isOn: filter == .field(f)) { filter = .field(f) }
+                if case .field(let picked) = filter {
+                    // Chạm lại chip lĩnh vực thì bỏ lọc, về All.
+                    FilterChip(label: fieldLabel(picked), dot: fieldDot(picked), count: chipCount(filter), isOn: true) { filter = .all }
+                        .accessibilityHint(L10n.choose("Clears this field and shows all skills", "Bỏ lọc lĩnh vực, hiện tất cả skill"))
+                        .accessibilityIdentifier("today-field-chip")
                 }
             }
             .opacity(duplicated ? 0 : 1)
@@ -233,7 +239,8 @@ struct TodayView: View {
                } else {
                     EmptyState(icon: "teera-information-circle",
                                title: L10n.t("Nothing in this field today"),
-                               message: L10n.t("Switch to All to see the whole board."))
+                               message: L10n.t("Switch to All to see the whole board."),
+                               actionTitle: L10n.t("Show All")) { filter = .all }
                         .frame(minHeight: 320)
                 }
            } else {
@@ -361,9 +368,29 @@ struct TodayView: View {
             return skills
         case .forYou:
             return selectedFields.isEmpty ? skills : skills.filter { !selectedFields.isDisjoint(with: $0.fields) }
-        case .field(let f):
-            return skills.filter { $0.fields.contains(f.rawValue) }
+        case .field(let picked):
+            return skills.filter(picked.matches)
         }
+    }
+
+    private func fieldLabel(_ picked: FieldFilter) -> String {
+        switch picked {
+        case .field(let f): return L10n.t(f.rawValue)
+        case .none: return L10n.t("No field yet")
+        }
+    }
+
+    private func fieldDot(_ picked: FieldFilter) -> Color? {
+        if case .field(let f) = picked { return f.color }
+        return nil
+    }
+
+    /// Chạm một dòng ở tab Fields: lọc Today theo lĩnh vực đó, xoá chữ đang gõ để thấy cả nhóm.
+    private func applyPendingField() {
+        guard let picked = store.pendingFieldFilter else { return }
+        store.pendingFieldFilter = nil
+        query = ""
+        filter = .field(picked)
     }
 
     /// Lọc theo chip rồi theo chữ gõ (tên và mô tả). Không gõ gì: 10 skill đầu; có gõ: mọi skill khớp trên bảng.

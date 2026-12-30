@@ -24,6 +24,29 @@ final class BoardDecodingTests: XCTestCase {
         XCTAssertEqual(board.skills[2].fields, [])
         XCTAssertEqual(board.generatedAt, "")
         XCTAssertEqual(board.missing.map(\.source), ["github"])
+        XCTAssertNil(board.skills[0].skillFile)
+
+        // Những gì bộ gom đọc từ SKILL.md (30/12): giữ đúng chữ tác giả, thiếu thì để trống.
+        let withFile = try JSONDecoder().decode(Board.self, from: Data("""
+        {"date":"2026-12-30","skills":[{"key":"a/b/one","name":"one",
+         "skillFile":{"compatibility":"Claude Code","license":null,"allowedTools":["Bash","Read"],"shellCommands":3}}]}
+        """.utf8))
+        let facts = try XCTUnwrap(withFile.skills[0].skillFile)
+        XCTAssertEqual(facts.compatibility, "Claude Code")
+        XCTAssertNil(facts.license)
+        XCTAssertEqual(facts.allowedTools, ["Bash", "Read"])
+        XCTAssertEqual(facts.shellCommands, 3)
+        XCTAssertEqual(facts.scriptFiles, 0)
+
+        // history.json từ 30/12 có thêm lượt cài từng ngày; ngày cũ không có vẫn đọc được.
+        let history = try JSONDecoder().decode(BoardHistory.self, from: Data("""
+        {"date":"2026-12-30","days":["2026-12-29","2026-12-30"],"skills":{"a/b/one":{
+         "2026-12-29":{"rank":2,"score":1.5},
+         "2026-12-30":{"rank":1,"score":2.5,"installs":1200,"gain":40,"gainBasis":"installs"}}}}
+        """.utf8))
+        XCTAssertNil(history.skills["a/b/one"]?["2026-12-29"]?.installs)
+        XCTAssertEqual(history.skills["a/b/one"]?["2026-12-30"]?.installs, 1200)
+        XCTAssertEqual(history.skills["a/b/one"]?["2026-12-30"]?.gainBasis, "installs")
     }
 
     func testAuditResultsAreReadAsGivenAndFailsAreFlagged() throws {
@@ -286,6 +309,12 @@ final class SavedWatchTests: XCTestCase {
         let r = SavedWatch.check(board: b, savedKeys: ["a#skill"], seen: [:])
         XCTAssertTrue(r.alerts.isEmpty)
         XCTAssertEqual(r.seen["a#skill"], ["Snyk": "warn"])
+        // Skill người dùng tắt ở Settings › Daily updates thì không được kiểm.
+        XCTAssertEqual(SavedWatch.watchedKeys(["a#one", "b#two", "c#three"], excluded: ["b#two"]), ["a#one", "c#three"])
+        XCTAssertEqual(SavedWatch.watchedKeys(["a#one"], excluded: []), ["a#one"])
+        let raw = SavedWatch.encodeExcluded(["owner/repo#b", "owner/repo#a"])
+        XCTAssertEqual(SavedWatch.decodeExcluded(raw), ["owner/repo#a", "owner/repo#b"])
+        XCTAssertEqual(SavedWatch.decodeExcluded(""), [])
     }
 
     func testPassToFailAlertsWithExactProvider() throws {
