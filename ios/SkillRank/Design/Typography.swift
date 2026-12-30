@@ -21,6 +21,7 @@ enum SRFont: Equatable {
     case captionMedium  // Geist Medium 12/16
     case promptBody     // Geist Mono Regular 13/20, scales with body text
     case monoBody       // Geist Mono Regular 12/16
+    case monoBodyLoose  // Geist Mono Regular 12/18 (dòng repo và số đếm trên nút lọc, 30/12)
     case monoLabel      // Geist Mono Medium 11/14, +0.4
 
     // Use true semantic system fonts for compact headings and audited
@@ -41,7 +42,7 @@ enum SRFont: Equatable {
         case .bodySMMedium: return .footnote.weight(.medium)
         case .captionMedium: return .caption.weight(.medium)
         case .promptBody: return .system(.body, design: .monospaced)
-        case .monoBody: return .system(.caption, design: .monospaced)
+        case .monoBody, .monoBodyLoose: return .system(.caption, design: .monospaced)
         case .monoLabel: return .system(.caption2, design: .monospaced).weight(.medium)
         }
     }
@@ -64,6 +65,7 @@ enum SRFont: Equatable {
         case .captionMedium: return ("Geist-Medium", 12, 16, 0, .caption)
         case .promptBody: return ("GeistMono-Regular", 13, 20, 0, .body)
         case .monoBody: return ("GeistMono-Regular", 12, 16, 0, .caption)
+        case .monoBodyLoose: return ("GeistMono-Regular", 12, 18, 0, .caption)
         case .monoLabel: return ("GeistMono-Medium", 11, 14, 0.4, .body)
         }
     }

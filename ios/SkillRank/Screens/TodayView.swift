@@ -167,10 +167,10 @@ struct TodayView: View {
                 }
             }
             ChipRow {
-                FilterChip(label: forYouLabel, dot: nil, isOn: filter == .forYou) { filter = .forYou }
-                FilterChip(label: L10n.t("All"), dot: nil, isOn: filter == .all) { filter = .all }
+                FilterChip(label: forYouLabel, dot: nil, count: chipCount(.forYou), isOn: filter == .forYou) { filter = .forYou }
+                FilterChip(label: L10n.t("All"), dot: nil, count: chipCount(.all), isOn: filter == .all) { filter = .all }
                 ForEach(SkillField.allCases) { f in
-                    FilterChip(label: L10n.t(f.rawValue), dot: f.color, isOn: filter == .field(f)) { filter = .field(f) }
+                    FilterChip(label: L10n.t(f.rawValue), dot: f.color, count: chipCount(.field(f)), isOn: filter == .field(f)) { filter = .field(f) }
                 }
             }
             .opacity(duplicated ? 0 : 1)
@@ -343,19 +343,29 @@ struct TodayView: View {
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
+    /// Số skill của từng nút lọc (Figma 30/12), đếm trên đúng danh sách Today dùng, chưa tính chữ gõ.
+    /// Chưa có bảng thì không hiện số.
+    private func chipCount(_ chip: Filter) -> Int? {
+        guard let board = store.board else { return nil }
+        return skills(for: chip, in: board.skills.filter { !$0.hasFailedAudit }).count
+    }
+
+    private func skills(for chip: Filter, in skills: [BoardSkill]) -> [BoardSkill] {
+        switch chip {
+        case .all:
+            return skills
+        case .forYou:
+            return selectedFields.isEmpty ? skills : skills.filter { !selectedFields.isDisjoint(with: $0.fields) }
+        case .field(let f):
+            return skills.filter { $0.fields.contains(f.rawValue) }
+        }
+    }
+
     /// Lọc theo chip rồi theo chữ gõ (tên và mô tả). Không gõ gì: 10 skill đầu; có gõ: mọi skill khớp trên bảng.
     private func rows(from board: Board) -> [BoardSkill] {
         // Skill có bên kiểm của skills.sh ghi "fail" không hiện trên Today.
         let skills = board.skills.filter { !$0.hasFailedAudit }
-        let byChip: [BoardSkill]
-        switch filter {
-        case .all:
-            byChip = skills
-        case .forYou:
-            byChip = selectedFields.isEmpty ? skills : skills.filter { !selectedFields.isDisjoint(with: $0.fields) }
-        case .field(let f):
-            byChip = skills.filter { $0.fields.contains(f.rawValue) }
-        }
+        let byChip = self.skills(for: filter, in: skills)
         let q = trimmedQuery
         guard !q.isEmpty else { return byChip }
         return byChip.filter { $0.name.localizedCaseInsensitiveContains(q) || ($0.description ?? "").localizedCaseInsensitiveContains(q) }

@@ -408,6 +408,7 @@ struct ChipRow<Content: View>: View {
 struct FilterChip: View {
     let label: String
     let dot: Color?
+    var count: Int? = nil
     let isOn: Bool
     let action: () -> Void
 
@@ -421,6 +422,13 @@ struct FilterChip: View {
                 Text(label)
                     .srFont(isOn ? .bodySMMedium : .bodySM)
                     .foregroundStyle(isOn ? Color.sr.textPrimary : Color.sr.textSecondary)
+                // Figma 30/12: số skill của nút lọc, chữ đơn cách 12/18, màu phụ.
+                if let count {
+                    Text("\(count)")
+                        .srFont(.monoBodyLoose)
+                        .foregroundStyle(Color.sr.textSecondary)
+                        .monospacedDigit()
+                }
             }
             .padding(.leading, 12)
             .padding(.trailing, 14)
@@ -432,6 +440,8 @@ struct FilterChip: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(count.map { L10n.choose("\(label), \($0) skills", "\(label), \($0) skill") } ?? label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
