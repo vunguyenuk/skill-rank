@@ -6,7 +6,7 @@ import { rankSkills, type GainBasis, type Previous } from './score.ts';
 import { readPrActivity } from './sources/prs.ts';
 import type { Field } from './fields.ts';
 import { readAudit, screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
-import { readSkillSizes, type SkillSize } from './sources/skillsize.ts';
+import { readSkillSizes, type SkillFileFacts, type SkillSize } from './sources/skillsize.ts';
 
 export interface BoardSkill {
   rank: number;
@@ -39,6 +39,8 @@ export interface BoardSkill {
   isNew: boolean;
   /** SKILL.md thật trong kho: số chữ và số byte. Không có khi không tìm ra file. */
   size?: SkillSize;
+  /** Đọc từ chính SKILL.md và thư mục skill: compatibility, license, allowed-tools, số lệnh terminal, số file script. */
+  skillFile?: SkillFileFacts;
 }
 
 /** Cảnh báo đã quan sát thật, tách khỏi bảng xếp hạng. observedAt là thời điểm hỏi nguồn, không phải thời điểm audit. */
@@ -192,6 +194,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       sources: s.sources, score: Math.round(s.score * 1000) / 1000, rankChange: null, isNew: false, safety: s.safety,
       ...(s.audit ? { audit: s.audit } : {}),
       ...(sizes.has(s.key) ? { size: sizeOnly(sizes.get(s.key)!) } : {}),
+      ...(sizes.get(s.key)?.file ? { skillFile: sizes.get(s.key)!.file } : {}),
     })),
     missing,
     safety,

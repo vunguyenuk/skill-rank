@@ -13,6 +13,21 @@ export interface SkillSize {
   bytes: number;
   /** Mô tả của chính skill, lấy từ dòng `description:` ở phần đầu (frontmatter) của SKILL.md. */
   description?: string;
+  /** Những gì đọc được từ chính file và thư mục của skill (30/12). Không có khi không tải được SKILL.md. */
+  file?: SkillFileFacts;
+}
+
+export interface SkillFileFacts {
+  /** `compatibility` trong phần đầu SKILL.md, đúng chữ tác giả ghi; null khi tác giả không ghi. */
+  compatibility: string | null;
+  /** `license` trong phần đầu SKILL.md, đúng chữ tác giả ghi; null khi không ghi. */
+  license: string | null;
+  /** `allowed-tools` trong phần đầu SKILL.md; rỗng khi không ghi. */
+  allowedTools: string[];
+  /** Số lệnh terminal trong SKILL.md, đếm theo countShellCommands. */
+  shellCommands: number;
+  /** Số file script (.sh .py .js .ts) trong thư mục của skill, theo cây kho GitHub. */
+  scriptFiles: number;
 }
 
 interface TreeEntry { path: string; type: string; size?: number }
@@ -34,42 +49,127 @@ export function pickSkillFile(entries: TreeEntry[], slug: string): TreeEntry | u
 
 export const countWords = (text: string) => (text.trim().match(/\S+/g) ?? []).length;
 
+type FrontValue = string | string[];
+
+const unquote = (value: string): string => {
+  const v = value.trim();
+  const q = v[0];
+  if ((q === '"' || q === "'") && v.endsWith(q) && v.length >= 2) {
+    const inner = v.slice(1, -1);
+    return q === '"' ? inner.replace(/\\"/g, '"').replace(/\\n/g, ' ') : inner.replace(/''/g, "'");
+  }
+  return v;
+};
+
+/**
+ * Đọc phần đầu `---` ... `---` của SKILL.md thành các khóa cấp ngoài cùng.
+ * Nhận giá trị một dòng (có hoặc không ngoặc), dòng tràn thụt vào, kiểu nhiều dòng `|` / `>`,
+ * danh sách `- mục` và danh sách `[a, b]`. Không có phần đầu thì trả Map rỗng.
+ */
+export function readFrontmatter(text: string): Map<string, FrontValue> {
+  const out = new Map<string, FrontValue>();
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  if (lines[0]?.trim() !== '---') return out;
+  const end = lines.findIndex((l, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(l));
+  if (end < 0) return out;
+  const head = lines.slice(1, end);
+  for (let i = 0; i < head.length; i++) {
+    const m = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(head[i]);
+    if (!m) continue;
+    const key = m[1];
+    let value = m[2];
+    const rest: string[] = [];
+    let j = i + 1;
+    while (j < head.length && (head[j].trim() === '' || /^\s/.test(head[j]))) { rest.push(head[j]); j++; }
+    i = j - 1;
+    if (/^[|>][+-]?\s*$/.test(value)) {
+      out.set(key, rest.map((l) => l.trim()).join(value.startsWith('|') ? '\n' : ' ').trim());
+    } else if (value.trim() === '' && rest.some((l) => /^\s*-\s+/.test(l))) {
+      out.set(key, rest.filter((l) => /^\s*-\s+/.test(l)).map((l) => unquote(l.replace(/^\s*-\s+/, ''))).filter(Boolean));
+    } else if (/^\[.*\]$/.test(value.trim())) {
+      out.set(key, value.trim().slice(1, -1).split(',').map(unquote).filter(Boolean));
+    } else {
+      for (const l of rest) if (l.trim() !== '') value += ' ' + l.trim();
+      out.set(key, unquote(value));
+    }
+  }
+  return out;
+}
+
+const asText = (v: FrontValue | undefined): string | undefined => {
+  if (v === undefined) return undefined;
+  const t = (Array.isArray(v) ? v.join(', ') : v).replace(/\s+/g, ' ').trim();
+  return t === '' ? undefined : t;
+};
+
 /**
  * Đọc `description` trong phần đầu `---` ... `---` của SKILL.md.
- * Nhận một dòng (có hoặc không có ngoặc kép) và kiểu nhiều dòng `|` / `>`.
  * Không có phần đầu hoặc không có description thì trả undefined, không lấy chữ nào khác thay vào.
  */
 export function readFrontmatterDescription(text: string): string | undefined {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
-  if (lines[0]?.trim() !== '---') return undefined;
-  const end = lines.findIndex((l, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(l));
-  if (end < 0) return undefined;
-  const head = lines.slice(1, end);
-  const at = head.findIndex((l) => /^description\s*:/.test(l));
-  if (at < 0) return undefined;
-  let value = head[at].replace(/^description\s*:\s*/, '');
-  if (/^[|>][+-]?\s*$/.test(value)) {
-    const block: string[] = [];
-    for (const l of head.slice(at + 1)) {
-      if (l.trim() !== '' && !/^\s/.test(l)) break;
-      block.push(l.trim());
+  return asText(readFrontmatter(text).get('description'));
+}
+
+/** `allowed-tools` có thể là danh sách hoặc một dòng ngăn bằng dấu phẩy/khoảng trắng ("Read, Grep" hay "Bash Read"). */
+export function readAllowedTools(v: FrontValue | undefined): string[] {
+  if (v === undefined) return [];
+  const items = Array.isArray(v) ? v : v.split(v.includes(',') ? ',' : /\s+/);
+  return items.map((t) => t.trim()).filter(Boolean);
+}
+
+const SHELL_FENCE = /^(bash|sh|shell|zsh|console|terminal)$/i;
+const COMMAND_WORD = /^(?:\$\s*)?(npm|npx|curl|pip3?|sudo)\b/;
+
+/**
+ * Đếm lệnh terminal trong SKILL.md, đúng như chữ trong file:
+ * - mỗi dòng có chữ (không phải chú thích #) trong khối ```bash/sh/shell/zsh/console là một lệnh;
+ *   dòng kết thúc bằng `\` nối với dòng sau thành một lệnh;
+ * - ngoài các khối đó, mỗi dòng trong khối code khác và mỗi đoạn `code` trên một dòng
+ *   mở đầu bằng npm, npx, curl, pip, pip3 hoặc sudo là một lệnh.
+ */
+export function countShellCommands(text: string): number {
+  let count = 0;
+  let fence: string | null = null;
+  let continued = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    const open = /^(```|~~~)\s*([A-Za-z0-9_-]*)/.exec(line);
+    if (open) {
+      if (fence === null) { fence = open[2] || ''; continued = false; continue; }
+      fence = null; continued = false; continue;
     }
-    value = block.join(value.startsWith('|') ? '\n' : ' ');
-  } else {
-    // Giá trị một dòng có thể tràn sang các dòng thụt vào ngay sau nó.
-    for (const l of head.slice(at + 1)) {
-      if (!/^\s+\S/.test(l)) break;
-      value += ' ' + l.trim();
+    if (fence !== null) {
+      if (SHELL_FENCE.test(fence)) {
+        if (line === '' || line.startsWith('#')) { continued = false; continue; }
+        if (!continued) count++;
+        continued = line.endsWith('\\');
+      } else if (COMMAND_WORD.test(line)) count++;
+      continue;
     }
-    value = value.trim();
-    const q = value[0];
-    if ((q === '"' || q === "'") && value.endsWith(q) && value.length >= 2) {
-      value = value.slice(1, -1);
-      value = q === '"' ? value.replace(/\\"/g, '"').replace(/\\n/g, ' ') : value.replace(/''/g, "'");
-    }
+    for (const m of line.matchAll(/`([^`]+)`/g)) if (COMMAND_WORD.test(m[1].trim())) count++;
   }
-  const clean = value.replace(/\s+/g, ' ').trim();
-  return clean === '' ? undefined : clean;
+  return count;
+}
+
+const SCRIPT_EXT = /\.(sh|py|js|ts)$/i;
+
+/** Số file script trong thư mục chứa SKILL.md (tính cả thư mục con), theo cây kho. */
+export function countScriptFiles(entries: TreeEntry[], skillPath: string): number {
+  const dir = skillPath.includes('/') ? skillPath.slice(0, skillPath.lastIndexOf('/') + 1) : '';
+  return entries.filter((e) => e.type === 'blob' && e.path.startsWith(dir) && SCRIPT_EXT.test(e.path)
+    && !/(^|\/)node_modules\//.test(e.path)).length;
+}
+
+/** Gom các điều đọc được từ SKILL.md và thư mục skill. */
+export function readSkillFileFacts(text: string, entries: TreeEntry[], skillPath: string): SkillFileFacts {
+  const front = readFrontmatter(text);
+  return {
+    compatibility: asText(front.get('compatibility')) ?? null,
+    license: asText(front.get('license')) ?? null,
+    allowedTools: readAllowedTools(front.get('allowed-tools')),
+    shellCommands: countShellCommands(text),
+    scriptFiles: countScriptFiles(entries, skillPath),
+  };
 }
 
 /** Đo độ dài cho từng skill { key, repo, slug }. Kho lỗi, quá lớn hoặc không có SKILL.md: bỏ qua skill đó. */
@@ -94,7 +194,11 @@ export async function readSkillSizes(fetcher: Fetcher, token: string | undefined
     try {
       const text = await getText(fetcher, `https://raw.githubusercontent.com/${s.repo}/HEAD/${file.path.split('/').map(encodeURIComponent).join('/')}`);
       const description = readFrontmatterDescription(text);
-      out.set(s.key, { path: file.path, words: countWords(text), bytes: file.size ?? new TextEncoder().encode(text).length, ...(description ? { description } : {}) });
+      out.set(s.key, {
+        path: file.path, words: countWords(text), bytes: file.size ?? new TextEncoder().encode(text).length,
+        ...(description ? { description } : {}),
+        file: readSkillFileFacts(text, entries, file.path),
+      });
     } catch {
       // Không tải được file: để trống.
     }
