@@ -1,0 +1,185 @@
+import Foundation
+import UserNotifications
+import OSLog
+
+/// Theo dõi skill đã lưu (Vu 25/12, "Làm cả 3"): khi bảng mới cho thấy một bên kiểm an toàn của skills.sh
+/// đổi kết quả của skill đã lưu sang "warn" hoặc "fail", gửi một thông báo ngay trên máy.
+/// Chỉ dùng kết quả kiểm an toàn có trong latest.json; bộ gom chưa ghi phiên bản skill nên chưa báo bản mới.
+/// Lần đầu thấy kết quả của skill đang xếp hạng thì chỉ ghi nhớ; cảnh báo trong feed độc lập vẫn được báo.
+enum SavedWatch {
+    static let enabledKey = "savedWatchOn"
+    static let seenKey = "savedWatch.seen.v1"
+    private static let lastBoardDateKey = "savedWatch.lastBoardDate"
+    private static let lastGeneratedAtKey = "savedWatch.lastGeneratedAt"
+
+    /// Bật sẵn; vẫn chỉ gửi khi người dùng đã cho phép thông báo.
+    static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+    }
+
+    /// Kết quả đã thấy lần trước: khóa skill → bên kiểm → pass/warn/fail.
+    typealias Seen = [String: [String: String]]
+
+    struct Alert: Codable, Equatable {
+        let skillKey: String
+        let boardDate: String
+        let title: String
+        let body: String
+    }
+
+    /// Ưu tiên cảnh báo độc lập: backend loại skill có warn/fail khỏi Top 50.
+    /// Không thấy kết quả mới không có nghĩa là an toàn. Giữ các trạng thái đã biết khi nguồn thiếu.
+    static func check(board: Board, savedKeys: [String], seen: Seen) -> (alerts: [Alert], seen: Seen) {
+        var next = seen.filter { savedKeys.contains($0.key) }
+        var alerts: [Alert] = []
+        for key in Set(savedKeys).sorted() {
+            let notice = board.safetyNotice(for: key)
+            let skill = board.skills.first { $0.key == key }
+            guard let results = notice?.audit.results ?? skill?.audit?.results,
+                  !results.isEmpty else { continue }
+            let before = seen[key] ?? [:]
+            let now = Dictionary(results.map { ($0.provider, $0.status.lowercased()) },
+                                 uniquingKeysWith: { rankOf($0) >= rankOf($1) ? $0 : $1 })
+            next[key] = before.merging(now) { _, new in new }
+            // Khi cảnh báo đến từ feed độc lập, skill đã lưu có thể đã rời bảng trước khi
+            // app từng ghi nhớ kết quả. Vẫn báo lần đầu nếu phát hiện warn/fail thật.
+            guard notice != nil || seen[key] != nil else { continue }
+            let worse = results.filter { r in
+                let status = r.status.lowercased()
+                return (status == "warn" || status == "fail")
+                    && rankOf(status) > rankOf(before[r.provider] ?? "")
+            }.sorted { rankOf($0.status) > rankOf($1.status) }
+            guard let top = worse.first else { continue }
+            let name = notice?.name ?? skill?.name ?? key
+            alerts.append(Alert(skillKey: key, boardDate: board.date,
+                                title: L10n.choose("Safety check changed: \(name)", "Thay đổi kiểm tra an toàn: \(name)"),
+                                body: body(top: top, others: worse.count - 1)))
+        }
+        return (alerts, next)
+    }
+
+    private static func rankOf(_ status: String) -> Int {
+        switch status.lowercased() {
+        case "fail": return 2
+        case "warn": return 1
+        default: return 0
+        }
+    }
+
+    private static func body(top: AuditResult, others: Int) -> String {
+        let word = top.status.lowercased() == "fail" ? "Fail" : "Warn"
+        let more = others > 0 ? L10n.choose(" (and \(others) more)", " (và \(others) kết quả khác)") : ""
+        return L10n.choose("\(top.provider)\(more) now says \(word) on skills.sh. Review the warning in Saved before you use it.", "\(top.provider)\(more) hiện báo \(word) trên skills.sh. Xem cảnh báo trong mục Đã lưu trước khi dùng.")
+    }
+
+    private static let stateKey = "savedWatch.delivery.v2"
+    private static let logger = Logger(subsystem: "com.vunguyenuk.skillrank", category: "SavedWatch")
+    @MainActor private static var deliveryTask: Task<Void, Never>?
+    @MainActor private static var deliveryID = UUID()
+
+    static var seen: Seen {
+        guard let data = UserDefaults.standard.data(forKey: seenKey) else { return [:] }
+        return (try? JSONDecoder().decode(Seen.self, from: data)) ?? [:]
+    }
+
+    /// Persist the observation and the unsent outbox together. A failed add must
+    /// not mark an alert delivered. Old state is migrated from the previous seen key.
+    struct DeliveryState: Codable, Equatable {
+        var seen: Seen = [:]
+        var pending: [String: Alert] = [:]
+
+        mutating func observe(board: Board, savedKeys: [String], enabled: Bool) {
+            let result = SavedWatch.check(board: board, savedKeys: savedKeys, seen: seen)
+            seen = result.seen
+            guard enabled else { pending = [:]; return }
+            pending = pending.filter { key, _ in
+                savedKeys.contains(key) && (seen[key]?.values.contains { ["warn", "fail"].contains($0) } ?? false)
+            }
+            // If delivery was pending and the provider now reports a different risk,
+            // send the latest known warning, not the obsolete message.
+            for key in Array(pending.keys) {
+                if board.safetyNotice(for: key) != nil || board.skills.first(where: { $0.key == key })?.audit?.results.isEmpty == false {
+                    let current = SavedWatch.check(board: board, savedKeys: [key], seen: [key: [:]])
+                    pending[key] = current.alerts.first
+                }
+            }
+            for alert in result.alerts { pending[alert.skillKey] = alert }
+        }
+
+        mutating func delivered(_ alert: Alert) {
+            if pending[alert.skillKey] == alert { pending[alert.skillKey] = nil }
+        }
+    }
+
+    private static func loadState() -> DeliveryState {
+        if let data = UserDefaults.standard.data(forKey: stateKey),
+           let state = try? JSONDecoder().decode(DeliveryState.self, from: data) { return state }
+        return DeliveryState(seen: seen)
+    }
+
+    private static func persist(_ state: DeliveryState) -> Bool {
+        do {
+            UserDefaults.standard.set(try JSONEncoder().encode(state), forKey: stateKey)
+            return true
+        } catch {
+            logger.error("Could not persist safety outbox: \(error.localizedDescription, privacy: .private)")
+            return false
+        }
+    }
+
+    /// Serialize foreground, iCloud and background delivery (MainActor is reentrant at await).
+    @MainActor
+    static func run(board: Board, savedKeys: [String]) async {
+        let predecessor = deliveryTask
+        let id = UUID()
+        deliveryID = id
+        let task = Task { @MainActor in
+            await predecessor?.value
+            await process(board: board, savedKeys: savedKeys)
+        }
+        deliveryTask = task
+        await task.value
+        if deliveryID == id { deliveryTask = nil }
+    }
+
+    @MainActor
+    private static func process(board: Board, savedKeys: [String]) async {
+        let defaults = UserDefaults.standard
+        let previous = BoardRevision(day: defaults.string(forKey: lastBoardDateKey) ?? "",
+                                     generatedAt: defaults.string(forKey: lastGeneratedAtKey) ?? "")
+        guard BoardRevision.accepts(day: board.date, generatedAt: board.generatedAt, over: previous) else { return }
+        let center = UNUserNotificationCenter.current()
+        let status = await center.notificationSettings().authorizationStatus
+        var allowed = status == .authorized || status == .provisional
+        #if os(iOS)
+        allowed = allowed || status == .ephemeral
+        #endif
+        var state = loadState()
+        state.observe(board: board, savedKeys: savedKeys, enabled: isEnabled && allowed)
+        guard persist(state) else { return }
+        defaults.set(board.date, forKey: lastBoardDateKey)
+        defaults.set(board.generatedAt, forKey: lastGeneratedAtKey)
+        for alert in state.pending.values.sorted(by: { $0.skillKey < $1.skillKey }) {
+            guard isEnabled else {
+                state.pending = [:]
+                _ = persist(state)
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = alert.title
+            content.body = alert.body
+            content.sound = .default
+            content.userInfo = ["skillKey": alert.skillKey]
+            let id = "skillrank.saved-watch.\(alert.skillKey).\(alert.boardDate)"
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+            do {
+                try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+                state.delivered(alert)
+                _ = persist(state)
+            } catch {
+                // Outbox remains durable; the next active/background refresh retries.
+                logger.error("Safety alert scheduling failed: \(error.localizedDescription, privacy: .private)")
+            }
+        }
+    }
+}
