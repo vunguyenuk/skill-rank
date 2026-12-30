@@ -48,7 +48,7 @@ struct SkillRankApp: App {
     }
 }
 
-/// Thanh tab có sẵn của iPhone: Today, Saved.
+/// Thanh tab có sẵn của iPhone: Today, Fields, Saved.
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -66,9 +66,15 @@ struct RootView: View {
 
     /// Thứ tự tab và icon của Teera ở một chỗ, để cầu nối tô màu thanh tab luôn khớp số tab thật.
     enum AppTab: Hashable, CaseIterable {
-        case today, saved
-        var outlineIcon: String { self == .today ? "teera-sun-03" : "teera-library" }
-        var solidIcon: String { self == .today ? "teera-sun-03-solid" : "teera-library-solid" }
+        case today, fields, saved
+        var outlineIcon: String {
+            switch self {
+            case .today: return "teera-sun-03"
+            case .fields: return "teera-four-modules"
+            case .saved: return "teera-library"
+            }
+        }
+        var solidIcon: String { outlineIcon + "-solid" }
         var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
     }
 
@@ -122,6 +128,17 @@ struct RootView: View {
             } label: {
                 Label { Text(L10n.t("Today")) } icon: {
                     nativeTabIcon(outline: AppTab.today.outlineIcon, solid: AppTab.today.solidIcon, selected: selection == .today)
+                }
+            }
+            Tab(value: AppTab.fields) {
+                FieldsView { filter in
+                    store.pendingFieldFilter = filter
+                    selection = .today
+                }
+                .toolbarColorScheme(tabColorScheme, for: .tabBar)
+            } label: {
+                Label { Text(L10n.t("Fields")) } icon: {
+                    nativeTabIcon(outline: AppTab.fields.outlineIcon, solid: AppTab.fields.solidIcon, selected: selection == .fields)
                 }
             }
             Tab(value: AppTab.saved) {

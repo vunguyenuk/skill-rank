@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// Dòng skill trên bảng, theo component "Skill row" trong Figma:
-/// huy chương hạng (28) · khối skill · cột số · mũi tên, cách nhau 12, đệm trên dưới 16.
+/// khối skill · cột số · mũi tên, cách nhau 12, đệm trên dưới 16.
 struct SkillRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.openURL) private var openURL
     let skill: BoardSkill
     /// Vị trí trong danh sách đang xem (01, 02…).
     let position: Int
@@ -27,19 +28,16 @@ struct SkillRow: View {
         VStack(spacing: 0) {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: SR.Space.s8) {
-                    RankMedal(rank: position)
                     skillBlock
                     numbers
                     meta
+                    skillFileTag
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, SR.Space.s16)
             } else {
             HStack(alignment: .top, spacing: SR.Space.s12) {
-                // Huy chương emoji thay số hạng, canh giữa theo dòng tên.
-                RankMedal(rank: position)
-                    .frame(height: nameLine)
-
+                // 30/12 Vu: bỏ huy chương, dòng bắt đầu bằng tên skill. Hạng vẫn đọc qua VoiceOver ở tên.
                 // Cột điểm chỉ bám dòng tên và dòng repo; dòng meta trải hết chiều ngang tới mũi tên,
                 // để đủ chỗ cho "skills.sh · GitHub" như Figma.
                 VStack(alignment: .leading, spacing: SR.Space.s4) {
@@ -50,6 +48,7 @@ struct SkillRow: View {
                     }
                     meta
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    skillFileTag
                 }
 
                 // Icon arrow-right-01 của Teera, cỡ 16, nét 1.5.
@@ -71,6 +70,24 @@ struct SkillRow: View {
     private var descriptionLine: String? {
         guard let text = skill.description?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
+    }
+
+    /// "↓ SKILL.md" (Figma 30/12, học theo uxo): viên viền mảnh mở đúng file SKILL.md của skill trên GitHub.
+    /// Vẽ cao 28 nhưng vùng bấm 44. Dòng nằm trong nút mở chi tiết, nên dùng cử chỉ ưu tiên để chạm vào đây
+    /// chỉ mở file. VoiceOver dùng thao tác "Open SKILL.md" gắn ở cả dòng (TodayView).
+    @ViewBuilder
+    private var skillFileTag: some View {
+        if let url = skill.skillFileURL {
+            Text("↓ SKILL.md")
+                .srFont(.monoBody)
+                .foregroundStyle(Color.sr.textSecondary)
+                .padding(.vertical, 6)
+                .padding(.horizontal, 12)
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.sr.borderSubtle, lineWidth: 1))
+                .contentShape(Rectangle().inset(by: -8))
+                .highPriorityGesture(TapGesture().onEnded { openURL(url) })
+                .accessibilityHidden(true)
+        }
     }
 
     private var skillBlock: some View {
@@ -111,6 +128,7 @@ struct SkillRow: View {
             .foregroundStyle(Color.sr.textPrimary)
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .frame(minHeight: nameLine)
+            .accessibilityLabel(L10n.choose("Rank \(position), \(skill.name)", "Hạng \(position), \(skill.name)"))
     }
 
     @ViewBuilder
