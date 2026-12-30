@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countWords, pickSkillFile, readSkillSizes } from '../src/sources/skillsize.ts';
+import { countWords, pickSkillFile, readFrontmatterDescription, readSkillSizes } from '../src/sources/skillsize.ts';
 import type { Fetcher } from '../src/types.ts';
 
 const tree = [
@@ -46,4 +46,27 @@ test('độ dài: đọc cây kho một lần cho nhiều skill cùng kho, đế
   assert.equal(out.has('broken/repo#x'), false);
   assert.equal(out.has('~#nogit'), false);
   assert.equal(calls.filter((u) => u.includes('/git/trees/')).length, 2, 'mỗi kho chỉ hỏi cây một lần');
+});
+
+test('mô tả: lấy description của chính skill từ phần đầu SKILL.md', () => {
+  assert.equal(readFrontmatterDescription('---\nname: remotion-create\ndescription: Create a new Remotion video\n---\n# Body'), 'Create a new Remotion video');
+  assert.equal(readFrontmatterDescription('---\nname: x\ndescription: "Use when: the user says \\"hi\\""\n---\n'), 'Use when: the user says "hi"');
+  assert.equal(readFrontmatterDescription("---\ndescription: 'It''s quoted'\n---\n"), "It's quoted");
+  assert.equal(readFrontmatterDescription('---\nname: x\ndescription: >\n  Folded text\n  on two lines\nlicense: MIT\n---\n'), 'Folded text on two lines');
+  assert.equal(readFrontmatterDescription('---\ndescription: A long line\n  that wraps\nname: y\n---\n'), 'A long line that wraps');
+});
+
+test('mô tả: không có phần đầu hoặc không có description thì để trống, không lấy chữ khác', () => {
+  assert.equal(readFrontmatterDescription('# Title\ndescription: not frontmatter'), undefined);
+  assert.equal(readFrontmatterDescription('---\nname: x\n---\nSome body text'), undefined);
+  assert.equal(readFrontmatterDescription('---\ndescription:\n---\n'), undefined);
+});
+
+test('mô tả: đọc kèm khi đo độ dài', async () => {
+  const f: Fetcher = async (url) => {
+    if (url.includes('/git/trees/')) return Response.json({ tree: [{ path: 'skills/demo/SKILL.md', type: 'blob', size: 40 }] });
+    return new Response('---\nname: demo\ndescription: Do the demo thing\n---\nbody');
+  };
+  const out = await readSkillSizes(f, undefined, [{ key: 'o/r#demo', repo: 'o/r', slug: 'demo' }]);
+  assert.equal(out.get('o/r#demo')?.description, 'Do the demo thing');
 });
