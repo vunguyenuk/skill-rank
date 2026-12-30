@@ -185,17 +185,30 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
     firstDay: !o.previous || Object.keys(o.previous).length === 0,
     comparedTo: null,
     skills: ranked.map((s, i) => ({
-      rank: i + 1, key: s.key, aliases: s.aliases, name: s.name, repo: s.repo, url: s.url, description: s.description, fields: s.fields,
+      rank: i + 1, key: s.key, aliases: s.aliases, name: s.name, repo: s.repo, url: s.url, description: skillDescription(sizes.get(s.key)), fields: s.fields,
       gain: s.gain, gainBasis: s.gainBasis, installs: s.installs, stars: s.stars, prs7d: s.prs7d, prDays7d: s.prDays7d,
       discussion: s.discussion, mentions: s.mentions.slice(0, 3).map(({ source, url, title }) => ({ source, url, title })),
       mentionCount: s.mentions.length,
       sources: s.sources, score: Math.round(s.score * 1000) / 1000, rankChange: null, isNew: false, safety: s.safety,
       ...(s.audit ? { audit: s.audit } : {}),
-      ...(sizes.has(s.key) ? { size: sizes.get(s.key) } : {}),
+      ...(sizes.has(s.key) ? { size: sizeOnly(sizes.get(s.key)!) } : {}),
     })),
     missing,
     safety,
     safetyNotices,
   };
   return { board, snapshot, safetyWatch };
+}
+
+/**
+ * Mô tả trên bảng chỉ lấy từ SKILL.md của chính skill (29/12: nhiều nguồn trả mô tả của cả kho,
+ * ví dụ "Open-source AI video editor" cho skill figma). Không đọc được SKILL.md thì để trống, không lấy mô tả kho.
+ */
+function skillDescription(size: SkillSize | undefined): string | undefined {
+  return size?.description;
+}
+
+/** Phần "size" trên bảng giữ đúng 3 số như trước; mô tả đã nằm ở "description". */
+function sizeOnly({ path, words, bytes }: SkillSize): SkillSize {
+  return { path, words, bytes };
 }
