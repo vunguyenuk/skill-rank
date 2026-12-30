@@ -988,8 +988,8 @@
       "id": "INV-01",
       "requirement": "SR-02",
       "path": "ios/SkillRank/Components/SkillRow.swift",
-      "pattern": "Text\\(ScoreText\\.number\\(skill\\.score, places: 3\\)\\)\\s*\\.srFont\\(\\.titleMD\\)",
-      "description": "Board Hot Score uses titleMD"
+      "pattern": "Text\\(gainValue\\)\\s*\\.srFont\\(\\.titleMD\\)",
+      "description": "Board right-column number (installs today, Figma 30/12) uses titleMD"
     },
     {
       "id": "INV-02",
