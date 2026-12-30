@@ -176,21 +176,45 @@ struct SkillRow: View {
     }
 
     /// Cột phải: điểm nóng (số bảng xếp theo, đúng giá trị trong latest.json) và mức đổi hạng.
+    /// Cột phải (Figma 30/12): lượt cài mới trong ngày lấy đúng "gain" của bộ gom, chú thích nhỏ bên dưới.
+    /// Bảng vẫn xếp theo điểm xu hướng; dòng thay đổi hạng không hiện trên Today nữa.
+    /// Skill không có lượt cài riêng thì "gain" là số sao mới của kho, nên chú thích ghi sao.
+    private var gainValue: String {
+        guard skill.gainBasis != "none" else { return "—" }
+        let n = Int(skill.gain)
+        return n > 0 ? "+" + ScoreText.grouped(n) : ScoreText.grouped(n)
+    }
+
+    private var gainCaption: String {
+        if skill.gainBasis == "none" { return L10n.choose("no data yet", "chưa có số") }
+        return skill.installs == nil ? L10n.choose("stars today", "sao hôm nay") : L10n.choose("installs today", "lượt cài hôm nay")
+    }
+
+    private var gainSpoken: String {
+        if skill.gainBasis == "none" { return L10n.choose("Installs today: no data yet", "Lượt cài hôm nay: chưa có số") }
+        let n = ScoreText.grouped(Int(skill.gain))
+        return skill.installs == nil ? L10n.choose("\(n) new stars today", "\(n) sao mới hôm nay") : L10n.choose("\(n) new installs today", "\(n) lượt cài mới hôm nay")
+    }
+
     private var numbers: some View {
         VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: SR.Space.s4) {
-            Text(ScoreText.number(skill.score, places: 3))
+            Text(gainValue)
                 .srFont(.titleMD)
                 .monospacedDigit()
                 .foregroundStyle(Color.sr.textPrimary)
                 .frame(height: dynamicTypeSize.isAccessibilitySize ? nil : nameLine)
-                .accessibilityLabel(L10n.choose("Hot score \(ScoreText.number(skill.score, places: 3))", "Điểm xu hướng \(ScoreText.number(skill.score, places: 3))"))
                 .modifier(OptionalTip(isPresented: scoreTip, onDismiss: onScoreTipDismiss) {
-                    FirstVisitTip(title: L10n.t("Hot score"),
-                                  message: L10n.choose("How much attention a skill got in the last day. Tap the i next to \u{201C}Ranked by hot score\u{201D} to see how it adds up.", "Mức độ quan tâm đến skill trong ngày qua. Chạm biểu tượng i cạnh Xếp theo điểm xu hướng để xem cách tính."),
+                    FirstVisitTip(title: L10n.choose("Installs today", "Lượt cài hôm nay"),
+                                  message: L10n.choose("New installs since yesterday\u{2019}s board. The list is still ranked by hot score: tap the i next to \u{201C}Ranked by hot score\u{201D} to see how it adds up.", "Lượt cài mới so với bảng hôm qua. Danh sách vẫn xếp theo điểm xu hướng: chạm biểu tượng i cạnh Xếp theo điểm xu hướng để xem cách tính."),
                                   step: L10n.t("1 OF 2"), action: L10n.t("Next"), onAction: onScoreTip)
                 })
-            change
+            Text(gainCaption)
+                .srFont(.captionRegular)
+                .foregroundStyle(Color.sr.textSecondary)
         }
+        .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(gainSpoken)
         .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
     }
 
