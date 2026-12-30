@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Dòng skill trên bảng, theo component "Skill row" trong Figma:
-/// huy chương hạng (28) · khối skill · cột số · mũi tên, cách nhau 12, đệm trên dưới 16.
+/// khối skill · cột số · mũi tên, cách nhau 12, đệm trên dưới 16.
 struct SkillRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let skill: BoardSkill
@@ -27,7 +27,6 @@ struct SkillRow: View {
         VStack(spacing: 0) {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: SR.Space.s8) {
-                    RankMedal(rank: position)
                     skillBlock
                     numbers
                     meta
@@ -36,10 +35,7 @@ struct SkillRow: View {
                 .padding(.vertical, SR.Space.s16)
             } else {
             HStack(alignment: .top, spacing: SR.Space.s12) {
-                // Huy chương emoji thay số hạng, canh giữa theo dòng tên.
-                RankMedal(rank: position)
-                    .frame(height: nameLine)
-
+                // 30/12 Vu: bỏ huy chương, dòng bắt đầu bằng tên skill. Hạng vẫn đọc qua VoiceOver ở tên.
                 // Cột điểm chỉ bám dòng tên và dòng repo; dòng meta trải hết chiều ngang tới mũi tên,
                 // để đủ chỗ cho "skills.sh · GitHub" như Figma.
                 VStack(alignment: .leading, spacing: SR.Space.s4) {
@@ -111,6 +107,7 @@ struct SkillRow: View {
             .foregroundStyle(Color.sr.textPrimary)
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
             .frame(minHeight: nameLine)
+            .accessibilityLabel(L10n.choose("Rank \(position), \(skill.name)", "Hạng \(position), \(skill.name)"))
     }
 
     @ViewBuilder
