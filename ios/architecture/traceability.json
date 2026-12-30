@@ -484,7 +484,7 @@
     },
     {
       "id": "SR-02",
-      "title": "Today · Hot Score 16pt · detail and share",
+      "title": "Today · installs today 16pt · hot score ranking, detail and share",
       "figma": [
         "197:14574",
         "197:14716",
@@ -550,7 +550,7 @@
         "share-card"
       ],
       "review_checks": [
-        "Inspect real board row Hot Score with Geist Medium 16pt (source token titleMD) and compare spacing/contrast.",
+        "Inspect real board row gain (installs or stars today, no-data state) with Geist Medium 16pt (source token titleMD), caption, spacing/contrast and spoken value; verify ranking still follows hot score and Detail/Share keep the hot score.",
         "Verify detail stats icons inline, search keyboard dismissal, and correct screenshot screen. Share has no dedicated verified design frame in this map.",
         "Today shows Top 10 by default; Show all exposes the remaining matching real-ranked skills, not synthetic entries.",
         "Inspect expanded/collapsed list affordance and light and scrolled detail from actual XCTest screenshots; feature-specific Figma references must be added after FigCraft connects.",
@@ -1005,8 +1005,8 @@
       "id": "INV-01",
       "requirement": "SR-02",
       "path": "ios/SkillRank/Components/SkillRow.swift",
-      "pattern": "Text\\(ScoreText\\.number\\(skill\\.score, places: 3\\)\\)\\s*\\.srFont\\(\\.titleMD\\)",
-      "description": "Board Hot Score uses titleMD"
+      "pattern": "Text\\(gainValue\\)\\s*\\.srFont\\(\\.titleMD\\)",
+      "description": "Board right-column number (installs today, Figma 30/12) uses titleMD"
     },
     {
       "id": "INV-02",
