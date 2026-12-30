@@ -194,6 +194,16 @@ struct BoardMention: Codable, Equatable {
     let title: String
 }
 
+extension BoardSkill {
+    /// File SKILL.md của chính skill trên GitHub (đường dẫn bộ gom ghi khi đo độ dài).
+    /// Không có kho hoặc không có đường dẫn thì không có link, không đoán.
+    var skillFileURL: URL? {
+        guard let repo, let path = size?.path, !repo.isEmpty, !path.isEmpty else { return nil }
+        let encodedPath = path.split(separator: "/").map { String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0) }.joined(separator: "/")
+        return URL(string: "https://github.com/\(repo)/blob/HEAD/\(encodedPath)")
+    }
+}
+
 struct SkillSize: Codable, Equatable {
     let path: String
     let words: Int

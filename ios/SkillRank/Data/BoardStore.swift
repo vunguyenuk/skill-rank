@@ -81,8 +81,8 @@ final class BoardStore {
     static func uiFixture() -> Board {
         let json = """
         {"date":"2026-12-26","generatedAt":"2026-12-26T00:10:00Z","skills":[
-          {"key":"qa/demo/alpha","name":"qa-alpha","rank":1,"score":2.5,"repo":"qa/demo","url":"https://example.invalid/alpha","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":42,"gainBasis":"installs","installs":1000,"stars":50,"rankChange":1,"sources":["github"]},
-          {"key":"qa/demo/beta","name":"qa-beta","rank":2,"score":1.1,"repo":"qa/demo","url":"https://example.invalid/beta","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":20,"gainBasis":"installs","installs":500,"stars":30,"rankChange":2,"sources":["github"]},
+          {"key":"qa/demo/alpha","name":"qa-alpha","rank":1,"score":2.5,"repo":"qa/demo","url":"https://example.invalid/alpha","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":42,"gainBasis":"installs","installs":1000,"stars":50,"rankChange":1,"sources":["github"],"size":{"path":"skills/qa-alpha/SKILL.md","words":1200,"bytes":8000}},
+          {"key":"qa/demo/beta","name":"qa-beta","rank":2,"score":1.1,"repo":"qa/demo","url":"https://example.invalid/beta","description":"Design accessibility interface testing and contrast","fields":["Design"],"safety":"checked","audit":{"state":"audited","results":[{"provider":"Fixture","status":"pass"}]},"gain":20,"gainBasis":"installs","installs":500,"stars":30,"rankChange":2,"sources":["github"],"size":{"path":"skills/qa-beta/SKILL.md","words":640,"bytes":4100}},
           {"key":"qa/demo/gamma","name":"qa-gamma","rank":3,"score":0.8,"repo":"qa/demo","description":"Engineering code review testing","fields":["Engineering"],"safety":"unchecked"}
         ]}
         """

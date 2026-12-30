@@ -4,6 +4,7 @@ import UIKit
 /// Màn Today: bảng của sáng nay, lọc "For you" theo lĩnh vực đã chọn hoặc "All".
 struct TodayView: View {
     @Environment(BoardStore.self) private var store
+    @Environment(\.openURL) private var openURL
     @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
     @State private var filter: Filter = .forYou
     @State private var query = ""
@@ -258,6 +259,11 @@ struct TodayView: View {
                         .buttonStyle(PressableStyle())
                         .accessibilityHint(L10n.t("Opens the skill’s details"))
                         .accessibilityIdentifier("today-skill-\(skill.key)")
+                        .accessibilityActions {
+                            if let url = skill.skillFileURL {
+                                Button(L10n.choose("Open SKILL.md", "Mở SKILL.md")) { openURL(url) }
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, SR.Space.s16)
