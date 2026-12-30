@@ -211,10 +211,12 @@ struct NotificationPreview: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: SR.Space.s12) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.sr.bgMuted)
+            Image("ShareAppIcon")
+                .resizable()
+                .scaledToFit()
                 .frame(width: 38, height: 38)
-                .overlay(SRIcon(name: "teera-sun-03-solid", size: 20).foregroundStyle(Color.sr.accentEmber))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(L10n.t("New skill in the Top 10"))

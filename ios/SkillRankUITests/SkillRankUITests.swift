@@ -217,6 +217,14 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(app.buttons["prompt-copy-install"].isHittable)
         XCTAssertTrue(app.buttons["prompt-copy-remove"].isHittable)
         capture("skill-detail-prompts-light", app: app)
+        let lightInstall = app.buttons["prompt-copy-install"]
+        let lightRemove = app.buttons["prompt-copy-remove"]
+        tap(lightInstall, in: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: lightInstall)], timeout: 4), .completed)
+        attachReview("prompt-install-copied-light", app: app)
+        tap(lightRemove, in: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: lightRemove)], timeout: 4), .completed)
+        attachReview("prompt-remove-copied-light", app: app)
         tap(app.buttons["Done"], in: app)
         tap(app.buttons["Settings"], in: app)
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
@@ -275,8 +283,10 @@ final class SkillRankUITests: XCTestCase {
         capture("skill-detail-scrolled-dark", app: app)
         installCopy.tap()
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: installCopy)], timeout: 4), .completed)
+        attachReview("prompt-install-copied-dark", app: app)
         tap(removeCopy, in: app)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: removeCopy)], timeout: 4), .completed)
+        attachReview("prompt-remove-copied-dark", app: app)
         tap(app.buttons["Save"], in: app)
         XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
         tap(app.buttons["Done"], in: app)
@@ -479,6 +489,9 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(promptText.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(promptText.frame.height, 58, "Large-text prompt must not silently fall back to standard text")
         capture("skill-detail-prompts-accessibility-large-light", app: app)
+        tap(accessibleCopy, in: app)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Copied"), object: accessibleCopy)], timeout: 4), .completed)
+        attachReview("prompt-install-copied-accessibility-large-light", app: app)
 
         // In addition to the unchanged ten-screen, forty-group strict audit,
         // exercise the two formerly problematic scroll surfaces at real AX3.
