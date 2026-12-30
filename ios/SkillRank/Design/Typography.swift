@@ -19,6 +19,7 @@ enum SRFont {
     case bodySMMedium   // Geist Medium 13/18
     case captionMedium  // Geist Medium 12/16
     case monoBody       // Geist Mono Regular 12/16
+    case monoBodyLoose  // Geist Mono Regular 12/18 (dòng repo và số đếm trên nút lọc, 30/12)
     case monoLabel      // Geist Mono Medium 11/14, +0.4
 
     var spec: (name: String, size: CGFloat, lineHeight: CGFloat, tracking: CGFloat, relativeTo: Font.TextStyle) {
@@ -38,6 +39,7 @@ enum SRFont {
         case .bodySMMedium: return ("Geist-Medium", 13, 18, 0, .footnote)
         case .captionMedium: return ("Geist-Medium", 12, 16, 0, .caption)
         case .monoBody: return ("GeistMono-Regular", 12, 16, 0, .caption)
+        case .monoBodyLoose: return ("GeistMono-Regular", 12, 18, 0, .caption)
         case .monoLabel: return ("GeistMono-Medium", 11, 14, 0.4, .caption2)
         }
     }

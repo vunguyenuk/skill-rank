@@ -68,6 +68,11 @@ struct SkillRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var descriptionLine: String? {
+        guard let text = skill.description?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+
     private var skillBlock: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
             // Nhãn "Not safety-checked" đứng ngay sau tên; tên dài thì xuống dòng dưới tên.
@@ -83,10 +88,19 @@ struct SkillRow: View {
             // Như skills.sh: dòng dưới tên là kho chủ/tên kho (anthropics/skills).
             if let repoLine {
                 Text(repoLine)
-                    .srFont(.bodySM)
+                    .srFont(.monoBodyLoose)
                     .foregroundStyle(Color.sr.textSecondary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     .truncationMode(.middle)
+            }
+            // Figma 30/12: một câu mô tả skill, tối đa 2 dòng, cắt đuôi. Không có mô tả thì ẩn hẳn.
+            if let descriptionLine {
+                Text(descriptionLine)
+                    .srFont(.bodyMD)
+                    .foregroundStyle(Color.sr.textSecondary)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
