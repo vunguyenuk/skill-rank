@@ -7,6 +7,7 @@ import { readPrActivity } from './sources/prs.ts';
 import type { Field } from './fields.ts';
 import { readAudit, screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
 import { readSkillSizes, type SkillFileFacts, type SkillSize } from './sources/skillsize.ts';
+import { readRepoFacts, type RepoFacts } from './sources/repofacts.ts';
 
 export interface BoardSkill {
   rank: number;
@@ -41,6 +42,8 @@ export interface BoardSkill {
   size?: SkillSize;
   /** Đọc từ chính SKILL.md và thư mục skill: compatibility, license, allowed-tools, số lệnh terminal, số file script. */
   skillFile?: SkillFileFacts;
+  /** Số liệu GitHub cho thẻ Quick stats; phần nào không đọc được thì không có. */
+  github?: RepoFacts;
 }
 
 /** Cảnh báo đã quan sát thật, tách khỏi bảng xếp hạng. observedAt là thời điểm hỏi nguồn, không phải thời điểm audit. */
@@ -173,6 +176,9 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
   // Độ dài SKILL.md cho các skill lên bảng (sources/skillsize.ts).
   const sizes = o.measureSize === false ? new Map<string, SkillSize>()
     : await readSkillSizes(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, slug: s.slug })));
+  // Fork, giấy phép, commit cuối, người đóng góp cho thẻ Quick stats (sources/repofacts.ts).
+  const repoFacts = o.measureSize === false ? new Map<string, RepoFacts>()
+    : await readRepoFacts(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, path: sizes.get(s.key)?.path })));
   const snapshot: Previous = {};
   for (const s of merged) {
     if (s.installs === undefined && s.stars === undefined) continue;
@@ -195,6 +201,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       ...(s.audit ? { audit: s.audit } : {}),
       ...(sizes.has(s.key) ? { size: sizeOnly(sizes.get(s.key)!) } : {}),
       ...(sizes.get(s.key)?.file ? { skillFile: sizes.get(s.key)!.file } : {}),
+      ...(repoFacts.has(s.key) ? { github: repoFacts.get(s.key) } : {}),
     })),
     missing,
     safety,
