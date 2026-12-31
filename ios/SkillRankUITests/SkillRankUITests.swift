@@ -295,10 +295,20 @@ final class SkillRankUITests: XCTestCase {
     func testCompareKeepAndUndo() {
         let app = launch(saved: true)
         tap(tab("Saved", app: app), in: app)
+        XCTAssertTrue(app.buttons["Compare them"].waitForExistence(timeout: 5))
+        attachReview("saved-dark", app: app)
         tap(app.buttons["Compare them"], in: app)
         XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
         capture("compare-dark", app: app)
         audit("compare-dark", app: app)
+        XCTAssertTrue(app.staticTexts["How they differ"].waitForExistence(timeout: 5))
+        attachReview("compare-top-dark", app: app)
+        let headToHead = app.staticTexts["HEAD TO HEAD"]
+        reveal(headToHead, in: app)
+        attachReview("compare-head-to-head-dark", app: app)
+        let keepAlpha = app.buttons["Keep qa-alpha"]
+        reveal(keepAlpha, in: app)
+        attachReview("compare-bottom-dark", app: app)
         for (kept, removed) in [("alpha", "beta"), ("beta", "alpha")] {
             if kept == "beta" {
                 tap(app.buttons["saved-actions-qa/demo/beta"], in: app)
