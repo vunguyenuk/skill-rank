@@ -13,30 +13,31 @@ struct HotScoreExplainer: View {
         let tint: Color
         let title: String
         let detail: String
-        let rate: String
+        /// Ví dụ quy đổi ở chân ô: lượng bên trái, điểm bên phải (Figma 534:4).
+        let quantity: String
+        let points: Double
     }
 
     static var styles: [PartStyle] {
         [
             PartStyle(id: "growth", icon: "hi-score-install", tint: Color.sr.accentEmber, title: L10n.t("Install growth"),
                       detail: L10n.t("New installs on skills.sh since yesterday"),
-                      rate: L10n.choose("1,000 installs = +\(rate(log1p(1000)))", "1.000 lượt cài = +\(rate(log1p(1000)))")),
+                      quantity: L10n.choose("1,000 installs", "1,000 lượt cài"), points: log1p(1000)),
             PartStyle(id: "talk", icon: "hi-score-talk", tint: Color.sr.spaceSky, title: L10n.t("Talked about"),
                       detail: L10n.t("Hacker News and Stack Overflow posts, last 24 h"),
-                      rate: L10n.choose("100 posts = +\(rate(0.5 * log1p(100)))", "100 bài = +\(rate(0.5 * log1p(100)))")),
+                      quantity: L10n.choose("100 posts", "100 bài"), points: 0.5 * log1p(100)),
             PartStyle(id: "kept", icon: "hi-score-commit", tint: Color.sr.spaceMint, title: L10n.t("Kept up to date"),
                       detail: L10n.t("Days with code changes in the last 7"),
-                      rate: L10n.choose("7 of 7 days = +1", "7/7 ngày = +1")),
+                      quantity: L10n.choose("7 of 7 days", "7/7 ngày"), points: 1),
             PartStyle(id: "listed", icon: "hi-score-list", tint: Color.sr.spaceViolet, title: L10n.t("Listed in many places"),
-                      detail: L10n.choose("Each of \(SourceInfo.totalSources) skill lists after the first",
-                                          "Mỗi danh sách sau danh sách đầu, trong \(SourceInfo.totalSources) danh sách"),
-                      rate: L10n.choose("+0.25 per list", "+0.25 mỗi danh sách")),
+                      detail: L10n.t("Skill lists that include it, after the first"),
+                      quantity: L10n.choose("Each list", "Mỗi danh sách"), points: 0.25),
         ]
     }
 
-    /// Hai chữ số sau dấu phẩy, bỏ số 0 thừa: 6.91, 2.31.
+    /// Luôn hai chữ số sau dấu chấm, như Figma: +6.91, +1.00.
     static func rate(_ value: Double) -> String {
-        ScoreText.number((value * 100).rounded() / 100, places: 2)
+        "+" + String(format: "%.2f", value)
     }
 
     private var example: (skill: BoardSkill, board: Board)? {
@@ -66,11 +67,10 @@ struct HotScoreExplainer: View {
                         .srFont(.titleMD)
                         .foregroundStyle(Color.sr.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    VStack(spacing: 0) {
-                        let styles = Self.styles
-                        ForEach(Array(styles.enumerated()), id: \.element.id) { index, part in
-                            PartRow(part: part, showsDivider: index < styles.count - 1)
-                        }
+                    // Figma 534:4 (31/12): lưới 2×2, mỗi phần một ô.
+                    LazyVGrid(columns: partColumns, spacing: SR.Space.s12) {
+                        ForEach(Self.styles, id: \.id) { part in PartTile(part: part) }
+                    }
                     }
                 }
                 Text(L10n.t("Very large counts are scaled down so one skill cannot take over the board. A source that fails adds nothing, and SkillRank never guesses a number."))
@@ -102,14 +102,19 @@ struct HotScoreExplainer: View {
         .background(Color.sr.bgRaised)
     }
 
-    /// Một dòng "The 4 parts": ô icon 40 tô màu phần đó, tên, giải thích, mức quy đổi bên phải.
-    private struct PartRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var partColumns: [GridItem] {
+        let item = GridItem(.flexible(), spacing: SR.Space.s12, alignment: .top)
+        return dynamicTypeSize.isAccessibilitySize ? [item] : [item, item]
+    }
+
+    /// Một ô của lưới: icon 40 tô màu phần đó, tên, giải thích, đường kẻ, ví dụ quy đổi ở chân ô.
+    private struct PartTile: View {
         let part: PartStyle
-        let showsDivider: Bool
-        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
         var body: some View {
-            HStack(alignment: .top, spacing: SR.Space.s12) {
+            VStack(alignment: .leading, spacing: 0) {
                 Image(part.icon)
                     .renderingMode(.template)
                     .resizable()
@@ -118,29 +123,35 @@ struct HotScoreExplainer: View {
                     .frame(width: 40, height: 40)
                     .background(part.tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .accessibilityHidden(true)
-                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: SR.Space.s4))
-                    : AnyLayout(HStackLayout(alignment: .top, spacing: SR.Space.s8))
-                layout {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(part.title)
-                            .srFont(.titleMD)
-                            .foregroundStyle(Color.sr.textPrimary)
-                        Text(part.detail)
-                            .srFont(.bodySM)
-                            .foregroundStyle(Color.sr.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(part.rate)
+                    .padding(.bottom, SR.Space.s16)
+                Text(part.title)
+                    .srFont(.titleMD)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(part.detail)
+                    .srFont(.bodySM)
+                    .foregroundStyle(Color.sr.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, SR.Space.s8)
+                Spacer(minLength: SR.Space.s16)
+                Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(part.quantity)
                         .srFont(.monoBody)
-                        .foregroundStyle(Color.sr.textPrimary)
-                        .padding(.top, dynamicTypeSize.isAccessibilitySize ? 0 : 4)
+                        .foregroundStyle(Color.sr.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: SR.Space.s4)
+                    Text(HotScoreExplainer.rate(part.points))
+                        .srFont(.labelMD)
+                        .foregroundStyle(part.tint)
+                        .monospacedDigit()
                 }
+                .padding(.top, SR.Space.s12)
             }
-            .padding(.vertical, SR.Space.s12)
-            .overlay(alignment: .bottom) {
-                if showsDivider { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
-            }
+            .padding(SR.Space.s16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .srCard()
             .accessibilityElement(children: .combine)
         }
     }

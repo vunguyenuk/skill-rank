@@ -28,6 +28,8 @@ enum L10n {
     private static let translations: [String: String] = [
         "Today": "Hôm nay",
         "Saved": "Đã lưu",
+        "Close": "Đóng",
+        "Skill lists that include it, after the first": "Số danh sách có skill này, không tính danh sách đầu",
         "When you install it": "Khi bạn cài",
         "It runs no terminal commands": "Không chạy lệnh terminal nào",
         "It asks for no extra tool permissions": "Không xin thêm quyền dùng công cụ",

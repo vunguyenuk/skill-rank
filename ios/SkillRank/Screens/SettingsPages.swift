@@ -15,17 +15,13 @@ struct YourFieldsView: View {
             VStack(alignment: .leading, spacing: 24) {
                 ScreenHeader(title: L10n.t("Your fields"))
                 SettingsSection(title: nil, footnote: L10n.choose("\"For you\" on Today puts these fields first.", "Mục Dành cho bạn ưu tiên những lĩnh vực này.")) {
+                    // Figma 495:9784 (31/12): công tắc như trang Daily updates.
                     VStack(spacing: 0) {
                         ForEach(Array(SkillField.allCases.enumerated()), id: \.element.id) { index, field in
-                            FieldOption(field: field,
-                                        isSelected: selected.contains(field.rawValue),
-                                        showsDivider: index < SkillField.allCases.count - 1) {
-                                toggle(field)
-                            }
+                            FieldToggleRow(field: field, isOn: binding(for: field),
+                                           showsDivider: index < SkillField.allCases.count - 1)
                         }
                     }
-                    .padding(.leading, SR.Space.s16)
-                    .padding(.trailing, SR.Space.s12)
                 }
             }
             .padding(.horizontal, SR.Space.s20)
@@ -38,12 +34,15 @@ struct YourFieldsView: View {
         .toolbarColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark), for: .tabBar)
     }
 
-    private func toggle(_ field: SkillField) {
-        var set = selected
-        if set.contains(field.rawValue) { set.remove(field.rawValue) } else { set.insert(field.rawValue) }
-        // Giữ thứ tự cố định theo danh sách lĩnh vực.
-        selectedFieldsRaw = SkillField.allCases.map(\.rawValue).filter(set.contains).joined(separator: ",")
-        UISelectionFeedbackGenerator().selectionChanged()
+    private func binding(for field: SkillField) -> Binding<Bool> {
+        Binding {
+            selected.contains(field.rawValue)
+        } set: { on in
+            var set = selected
+            if on { set.insert(field.rawValue) } else { set.remove(field.rawValue) }
+            // Giữ thứ tự cố định theo danh sách lĩnh vực.
+            selectedFieldsRaw = SkillField.allCases.map(\.rawValue).filter(set.contains).joined(separator: ",")
+        }
     }
 }
 
@@ -101,6 +100,33 @@ struct DailyUpdatesView: View {
             if on { set.remove(key) } else { set.insert(key) }
             excludedRaw = SavedWatch.encodeExcluded(set)
         }
+    }
+}
+
+/// Dòng lĩnh vực có công tắc: chấm màu, tên, công tắc; cùng khổ với Settings Row.
+struct FieldToggleRow: View {
+    let field: SkillField
+    @Binding var isOn: Bool
+    var showsDivider = true
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            HStack(spacing: SR.Space.s12) {
+                Circle().fill(field.color).frame(width: 8, height: 8).accessibilityHidden(true)
+                Text(L10n.t(field.rawValue))
+                    .srFont(.bodyLG)
+                    .foregroundStyle(Color.sr.textPrimary)
+            }
+        }
+        .tint(Color.sr.accentEmber)
+        .padding(.leading, SR.Space.s16)
+        .padding(.trailing, SR.Space.s12)
+        .frame(minHeight: 52)
+        .overlay(alignment: .bottom) {
+            if showsDivider { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1).padding(.leading, SR.Space.s16) }
+        }
+        .sensoryFeedback(.selection, trigger: isOn)
+        .accessibilityIdentifier("field-toggle-\(field.rawValue)")
     }
 }
 
