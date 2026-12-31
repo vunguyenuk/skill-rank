@@ -128,6 +128,8 @@ struct BoardSkill: Codable, Equatable, Identifiable {
     let audit: SkillAudit?
     /// Đọc từ chính SKILL.md và thư mục skill (bộ gom 30/12). Không có khi bộ gom chưa đọc được file.
     let skillFile: SkillFileFacts?
+    /// Fork, giấy phép, commit cuối, người đóng góp, đọc từ GitHub (bộ gom 31/12). Phần nào thiếu thì app ẩn dòng đó.
+    let github: RepoFacts?
 
     var id: String { key }
 
@@ -157,6 +159,7 @@ struct BoardSkill: Codable, Equatable, Identifiable {
         size = c.value(.size, default: nil)
         audit = c.value(.audit, default: nil)
         skillFile = c.value(.skillFile, default: nil)
+        github = c.value(.github, default: nil)
     }
 
     var isUnchecked: Bool { safety != "checked" }
@@ -204,6 +207,31 @@ extension BoardSkill {
         guard let repo, let path = size?.path, !repo.isEmpty, !path.isEmpty else { return nil }
         let encodedPath = path.split(separator: "/").map { String($0).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0) }.joined(separator: "/")
         return URL(string: "https://github.com/\(repo)/blob/HEAD/\(encodedPath)")
+    }
+}
+
+/// Số liệu GitHub của skill (src/sources/repofacts.ts): fork và giấy phép của kho, commit cuối và số người
+/// đóng góp của riêng thư mục skill. contributorsMore: đã đủ 100 commit nên số người có thể còn nhiều hơn.
+struct RepoFacts: Codable, Equatable {
+    let forks: Int?
+    let license: String?
+    let lastCommit: String?
+    let contributors: Int?
+    let contributorsMore: Bool
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        forks = c.value(.forks, default: nil)
+        license = c.value(.license, default: nil)
+        lastCommit = c.value(.lastCommit, default: nil)
+        contributors = c.value(.contributors, default: nil)
+        contributorsMore = c.value(.contributorsMore, default: false)
+    }
+
+    /// Ngày của commit cuối, đọc từ chuỗi ISO 8601 GitHub ghi.
+    var lastCommitDate: Date? {
+        guard let lastCommit else { return nil }
+        return ISO8601DateFormatter().date(from: lastCommit)
     }
 }
 

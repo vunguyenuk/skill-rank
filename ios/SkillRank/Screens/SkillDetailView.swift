@@ -41,8 +41,9 @@ struct SkillDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
                 titleBlock
+                StatsStrip(stats: stripStats)
                 if installBlocked {
-                    SRBanner(message: L10n.t("A safety check reported Warn or Fail. The install prompt is unavailable. Review the latest check before use."),
+                    SRBanner(message: L10n.t("A safety check reported Warn or Fail. The install command is unavailable. Review the latest check before use."),
                              tone: .warning)
                 } else if currentSafetyUnknown {
                     SRBanner(message: L10n.t("Not fully safety-checked. SkillRank has no current result showing all three required checks passed."),
@@ -53,29 +54,22 @@ struct SkillDetailView: View {
                 }
                 DetailPanel {
                     SectionTitle(title: L10n.t("Before you install"))
-                    StatGrid(stats: stats)
-                    if let audit = currentNotice?.audit ?? currentSkill?.audit { SafetyChecks(audit: audit) }
-                }
-                if let facts = (currentSkill ?? skill).skillFile { AsksForCard(facts: facts) }
-                whyItsHot
-                if let days = rankDays { RankByDayCard(days: days) }
-                if let facts = (currentSkill ?? skill).skillFile { WorksWithCard(facts: facts) }
-                if let description = skill.description, !description.isEmpty {
-                    VStack(alignment: .leading, spacing: SR.Space.s8) {
-                        SectionTitle(title: L10n.t("How it works"))
-                        Text(description)
-                            .srFont(.bodyLG)
+                    if let audit = currentNotice?.audit ?? currentSkill?.audit {
+                        SafetyChecks(audit: audit, showsDivider: false)
+                    } else {
+                        Text(L10n.t("Not checked yet"))
+                            .srFont(.bodySM)
                             .foregroundStyle(Color.sr.textSecondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                if !installBlocked {
-                    PromptBlock(title: L10n.t("Install · Claude or Codex"), prompt: installPrompt,
-                                copied: copied == .install) { copy(.install) }
-                }
+                if let facts = (currentSkill ?? skill).skillFile { InstallChecksCard(facts: facts) }
+                whyItsHot
+                UsageCard(skill: currentSkill ?? skill, board: store.board ?? board, days: rankDays)
+                QuickStatsCard(skill: currentSkill ?? skill)
+                if !installBlocked { InstallCard(skill: currentSkill ?? skill) }
                 PromptBlock(title: L10n.t("Remove · Claude or Codex"), prompt: removePrompt,
                             copied: copied == .remove) { copy(.remove) }
-                Text(L10n.t("SkillRank never installs anything. You paste the prompt into Claude or Codex."))
+                Text(L10n.t("SkillRank never installs anything. You copy the command and run it yourself."))
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textTertiary)
             }
@@ -144,6 +138,14 @@ struct SkillDetailView: View {
                 .truncationMode(.middle)
                 .srFont(.bodyMD)
                 .foregroundStyle(Color.sr.textSecondary)
+            // Mô tả lấy từ chính SKILL.md (bộ gom); không có thì không hiện.
+            if let description = skill.description, !description.isEmpty {
+                Text(description)
+                    .srFont(.bodyLG)
+                    .foregroundStyle(Color.sr.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, SR.Space.s12)
+            }
         }
     }
 
@@ -192,12 +194,14 @@ struct SkillDetailView: View {
     }
 
     /// Hạng 9 ngày gần nhất từ history.json của bộ gom. Chưa có history.json thì không hiện thẻ.
-    private var rankDays: [RankDay]? {
-        guard let history = store.historyForBoard else { return nil }
+    /// Mọi ngày history.json có (tối đa 30), mỗi ngày một hạng hoặc nil. Chưa có history.json thì rỗng.
+    private var rankDays: [RankDay] {
+        guard let history = store.historyForBoard else { return [] }
         let points = history.skills[skill.key] ?? [:]
-        let dates = ScoreHistory.dates(endingAt: board.date).suffix(9)
+        let window = Set(ScoreHistory.dates(endingAt: board.date))
+        let dates = history.days.filter { window.contains($0) }.sorted()
         let days = dates.map { RankDay(date: $0, rank: points[$0]?.rank) }
-        return days.contains { $0.rank != nil } ? days : nil
+        return days.contains { $0.rank != nil } ? days : []
     }
 
     /// Dòng phụ của thẻ "Hot score per day" (Figma Daily Chart). Khi đã có dòng ghi chú về công thức cũ
@@ -222,6 +226,16 @@ struct SkillDetailView: View {
 
     // MARK: - Số và câu lệnh
 
+    /// "Stats strip" (Figma): chữ khi nạp, tổng lượt cài, sao GitHub, PR 7 ngày. Số nào bộ gom không có thì bỏ.
+    private var stripStats: [(value: String, label: String)] {
+        var out: [(value: String, label: String)] = []
+        if let size = skill.size { out.append((ScoreText.grouped(size.words), L10n.t("words"))) }
+        if let installs = skill.installs { out.append((ScoreText.grouped(installs), L10n.t("installs"))) }
+        if let stars = skill.stars { out.append((ScoreText.grouped(stars), L10n.t("GitHub stars"))) }
+        out.append((ScoreText.grouped(skill.prs7d), L10n.t("PRs, 7 days")))
+        return out
+    }
+
     private var stats: [(icon: String, value: String, label: String, isEmpty: Bool)] {
         [
             // Bộ gom chưa đo độ dài skill khi nạp, nên để trống, không ước tính.
@@ -238,7 +252,9 @@ struct SkillDetailView: View {
 
     /// Như Figma: chỉ tên kho (anthropics/skills), một dòng. Không có kho thì dùng địa chỉ trang skill.
     private var publisherLine: String {
-        skill.repo ?? bareURL
+        guard let repo = skill.repo else { return bareURL }
+        let owner = repo.split(separator: "/").first.map(String.init) ?? repo
+        return L10n.choose("by \(owner) · github.com/\(repo)", "của \(owner) · github.com/\(repo)")
     }
 
     private var installPrompt: String { "Install the \(skill.name) skill from \(bareURL)" }
@@ -249,17 +265,12 @@ struct SkillDetailView: View {
     /// "SkillRank/Action Bar · Primary and Secondary": đệm 12/20/34/20, viền trên subtle.
     private var actionBar: some View {
         HStack(spacing: SR.Space.s8) {
-            if !installBlocked {
-                SRButton(title: copied == .install ? L10n.t("Copied — paste prompt") : L10n.t("Copy Install Prompt"),
-                         icon: "teera-copy-01", style: .primary) { copy(.install) }
-                    // Điều khiển bằng giọng nói: thêm tên ngắn dễ nói.
-                    .accessibilityInputLabels([L10n.t("Copy Install Prompt"), L10n.choose("Copy prompt", "Sao chép prompt"), L10n.choose("Install", "Cài đặt")])
-            }
-            SRButton(title: saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save"),
+            // Figma 31/12: thanh dưới chỉ còn một nút lưu; lệnh cài nằm trong thẻ "Install it yourself".
+            SRButton(title: saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save skill"),
                      icon: saved.contains(skill.key) ? "teera-library-solid" : "teera-library",
-                     style: .secondary) { toggleSave(showToast: true) }
-                .accessibilityInputLabels([saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save"),
-                                           L10n.choose("Bookmark", "Đánh dấu")])
+                     style: .secondary, fullWidth: true) { toggleSave(showToast: true) }
+                .accessibilityInputLabels([saved.contains(skill.key) ? L10n.t("Saved") : L10n.t("Save skill"),
+                                           L10n.t("Save"), L10n.choose("Bookmark", "Đánh dấu")])
         }
         .padding(.horizontal, SR.Space.s20)
         .padding(.top, SR.Space.s12)

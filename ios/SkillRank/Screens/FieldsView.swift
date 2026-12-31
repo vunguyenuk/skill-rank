@@ -80,19 +80,17 @@ struct FieldsView: View {
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.vertical, SR.Space.s20)
                     } else {
-                        VStack(spacing: 0) {
-                            ForEach(Array(list.enumerated()), id: \.element.id) { index, row in
-                                FieldRow(title: row.title, dot: row.dot,
-                                         topNames: topNames(row.skills),
-                                         count: row.skills.count, savedCount: row.savedCount,
-                                         showsDivider: index < list.count - 1) {
+                        // Figma 520:11181 (Vu 31/12): lưới 2 cột, mỗi lĩnh vực một ô có icon.
+                        LazyVGrid(columns: gridColumns, spacing: SR.Space.s12) {
+                            ForEach(list) { row in
+                                FieldTile(title: row.title, filter: row.filter,
+                                          topNames: topNames(row.skills),
+                                          count: row.skills.count, savedCount: row.savedCount) {
                                     onOpen(row.filter)
                                 }
                                 .accessibilityIdentifier(identifier(row.filter))
                             }
                         }
-                        .padding(.horizontal, SR.Space.s16)
-                        .srCard()
                     }
                 } else if store.phase == .loading {
                     VStack(spacing: 0) {
@@ -123,6 +121,12 @@ struct FieldsView: View {
         .refreshable { await store.refresh(force: true) }
     }
 
+    /// Chữ cỡ lớn: một cột cho dễ đọc; còn lại hai cột như Figma.
+    private var gridColumns: [GridItem] {
+        let item = GridItem(.flexible(), spacing: SR.Space.s12, alignment: .top)
+        return dynamicTypeSize.isAccessibilitySize ? [item] : [item, item]
+    }
+
     /// Ba skill đứng đầu bảng trong lĩnh vực; có gõ tìm thì ưu tiên tên khớp.
     private func topNames(_ skills: [BoardSkill]) -> [String] {
         let q = trimmedQuery
@@ -149,64 +153,73 @@ struct FieldsView: View {
     }
 }
 
-/// "SkillRank/Field Row": chấm 8, tên Title, ba skill đầu, "N saved" màu ember, số skill bên phải, mũi tên 16.
-struct FieldRow: View {
+extension FieldFilter {
+    /// Icon Hugeicons (MIT) của từng lĩnh vực, như Icon/field-* trên Figma 517:1615.
+    var icon: String {
+        switch self {
+        case .field(let f): return "hi-field-\(f.rawValue.lowercased())"
+        case .none: return "hi-field-none"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .field(let f): return f.color
+        case .none: return Color.sr.textSecondary
+        }
+    }
+}
+
+/// "SkillRank/Field Tile" (Figma 520:11181): ô icon 44 (màu lĩnh vực 16%, bo 12), tên, "N skills · N saved",
+/// các skill đứng đầu trên một dòng.
+struct FieldTile: View {
     let title: String
-    let dot: Color?
+    let filter: FieldFilter
     let topNames: [String]
     let count: Int
     let savedCount: Int
-    var showsDivider = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .center, spacing: SR.Space.s12) {
-                Group {
-                    if let dot {
-                        Circle().fill(dot).frame(width: 8, height: 8)
-                    } else {
-                        Circle().strokeBorder(Color.sr.textSecondary, lineWidth: 1.5).frame(width: 8, height: 8)
-                    }
-                }
-                .frame(width: 8)
-                .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: SR.Space.s4) {
-                    Text(title)
-                        .srFont(.titleMD)
-                        .foregroundStyle(Color.sr.textPrimary)
-                    if !topNames.isEmpty {
-                        Text(topNames.joined(separator: ", "))
-                            .srFont(.bodyMD)
-                            .foregroundStyle(Color.sr.textSecondary)
-                            .lineLimit(2)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                Image(filter.icon)
+                    .renderingMode(.template)
+                    .resizable()
+                    .frame(width: 22, height: 22)
+                    .foregroundStyle(filter.tint)
+                    .frame(width: 44, height: 44)
+                    .background(filter.tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .accessibilityHidden(true)
+                    .padding(.bottom, SR.Space.s16)
+                Text(title)
+                    .srFont(.titleMD)
+                    .foregroundStyle(Color.sr.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                HStack(spacing: 0) {
+                    Text(L10n.choose("\(count) skill\(count == 1 ? "" : "s")", "\(count) skill"))
+                        .foregroundStyle(Color.sr.textSecondary)
                     if savedCount > 0 {
+                        Text(" · ").foregroundStyle(Color.sr.textTertiary)
                         Text(L10n.choose("\(savedCount) saved", "\(savedCount) đã lưu"))
-                            .srFont(.bodyMD)
                             .foregroundStyle(Color.sr.accentEmberText)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text("\(count)")
-                        .srFont(.titleMD)
-                        .foregroundStyle(Color.sr.textPrimary)
-                        .monospacedDigit()
-                    Text(L10n.choose(count == 1 ? "skill" : "skills", "skill"))
-                        .srFont(.bodySM)
-                        .foregroundStyle(Color.sr.textSecondary)
-                }
-                SRIcon(name: "teera-arrow-right-01", size: 16)
-                    .foregroundStyle(Color.sr.iconSecondary)
-                    .accessibilityHidden(true)
+                .srFont(.bodyMD)
+                .lineLimit(1)
+                .padding(.top, SR.Space.s4)
+                Text(topNames.isEmpty ? " " : topNames.joined(separator: ", "))
+                    .srFont(.captionRegular)
+                    .foregroundStyle(Color.sr.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.top, SR.Space.s12)
             }
-            .padding(.vertical, SR.Space.s16)
-            .frame(minHeight: 64)
-            .overlay(alignment: .bottom) {
-                if showsDivider { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
-            }
-            .contentShape(Rectangle())
+            .padding(SR.Space.s16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .srCard()
+            .contentShape(RoundedRectangle(cornerRadius: SR.Radius.xl, style: .continuous))
         }
         .buttonStyle(PressableStyle())
         .accessibilityElement(children: .ignore)

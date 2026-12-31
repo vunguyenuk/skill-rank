@@ -156,13 +156,17 @@ struct StatGrid: View {
 /// Chữ trên badge theo đúng trạng thái skills.sh trả: pass, warn (nên xem lại), fail.
 struct SafetyChecks: View {
     let audit: SkillAudit
+    /// Đường kẻ trên cùng chỉ cần khi có 4 con số ngay phía trên trong cùng thẻ.
+    var showsDivider = true
 
     var body: some View {
         // Một đường kẻ ngăn 4 con số phía trên với mục này (Vu 24/12): cách đều 16 ở trên và dưới
         // (khoảng cách 12 của card + 4). Các dòng cách nhau 10, không kẻ.
         VStack(alignment: .leading, spacing: 0) {
-            Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
-                .padding(.top, SR.Space.s4)
+            if showsDivider {
+                Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
+                    .padding(.top, SR.Space.s4)
+            }
             VStack(alignment: .leading, spacing: 10) {
                 Text(L10n.t("SAFETY CHECKS · SKILLS.SH"))
                     .srFont(.monoLabel)

@@ -31,3 +31,7 @@ iCloud capability with "Key-value storage", or set `CODE_SIGN_ENTITLEMENTS = Ski
 
 `SkillRank/Resources/PrivacyInfo.xcprivacy`: no tracking, no collected data, UserDefaults with
 reason CA92.1 (the app's own settings). The app no longer reads file dates, so no file-timestamp reason.
+
+## Third-party icons
+
+Icons named `hi-*` in `SkillRank/Assets.xcassets/Icons` come from Hugeicons free icons (MIT License, https://hugeicons.com, npm `@hugeicons/core-free-icons`), exported from the SkillRank Figma file.
