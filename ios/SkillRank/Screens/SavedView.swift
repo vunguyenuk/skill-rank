@@ -77,7 +77,8 @@ struct SavedView: View {
                                     Button { openSkill = onBoard } label: {
                                         SavedRow(item: item, opens: true, showsDivider: false,
                                                  safetyNotice: notice, missingFromBoard: false,
-                                                 hasNewVersion: Self.hasNewVersion(item, onBoard))
+                                                 hasNewVersion: Self.hasNewVersion(item, onBoard),
+                                                 boardSkill: onBoard)
                                             .contentShape(Rectangle())
                                     }
                                     .buttonStyle(PressableStyle())
@@ -85,7 +86,8 @@ struct SavedView: View {
                                     .accessibilityHint(L10n.t("Opens the skill’s details"))
                                 } else {
                                     SavedRow(item: item, opens: false, showsDivider: false,
-                                             safetyNotice: notice, missingFromBoard: onBoard == nil)
+                                             safetyNotice: notice, missingFromBoard: onBoard == nil,
+                                             boardSkill: onBoard)
                                 }
                                 Menu {
                                     if saved.items.count > 1 {
@@ -298,6 +300,8 @@ struct SavedRow: View {
     var missingFromBoard = false
     /// Thư mục skill trên GitHub có lần sửa sau lúc lưu (số thật từ bộ gom, không đoán).
     var hasNewVersion = false
+    /// Skill trên bảng hôm nay (nil khi không có): lĩnh vực theo nhãn của bộ gom và hạng hôm nay.
+    var boardSkill: BoardSkill? = nil
 
     var body: some View {
         HStack(spacing: SR.Space.s12) {
@@ -314,6 +318,11 @@ struct SavedRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var rankText: String {
+        if let rank = boardSkill?.rank { return L10n.choose("#\(rank) today", "#\(rank) hôm nay") }
+        return L10n.t("Not on today's board")
+    }
+
     private var text: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
             // Figma Saved Row (31/12): nhãn New version ngay sau tên, mô tả có cả bề ngang.
@@ -323,13 +332,15 @@ struct SavedRow: View {
                     .foregroundStyle(Color.sr.textPrimary)
                 if hasNewVersion { NewVersionBadge() }
             }
-            if let first = item.fields?.first, let f = SkillField(rawValue: first) {
-                HStack(spacing: SR.Space.s6) {
-                    Circle().fill(f.color).frame(width: 8, height: 8)
-                    Text(L10n.t(f.rawValue))
-                        .srFont(.captionRegular)
-                        .foregroundStyle(Color.sr.textSecondary)
+            // Figma Saved Row (31/12): lĩnh vực theo nhãn bộ gom, rồi "· #N today" hoặc "· Not on today's board".
+            let field = (boardSkill?.fields ?? item.fields ?? []).lazy.compactMap(SkillField.init(rawValue:)).first
+            HStack(spacing: SR.Space.s6) {
+                if let field {
+                    Circle().fill(field.color).frame(width: 8, height: 8).accessibilityHidden(true)
                 }
+                Text([field.map { L10n.t($0.rawValue) }, rankText].compactMap { $0 }.joined(separator: " · "))
+                    .srFont(.captionRegular)
+                    .foregroundStyle(Color.sr.textSecondary)
             }
             if let notice = safetyNotice {
                 Label(L10n.choose("Safety warning · \(notice.riskyResults.map { "\($0.provider): \($0.status.uppercased())" }.joined(separator: ", "))", "Cảnh báo an toàn · \(notice.riskyResults.map { "\($0.provider): \($0.status.uppercased())" }.joined(separator: ", "))"),
@@ -341,7 +352,7 @@ struct SavedRow: View {
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
             } else if missingFromBoard {
-                Text(L10n.t("Not on the latest board · Current safety status unknown"))
+                Text(L10n.t("Current safety status unknown"))
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
             }

@@ -28,6 +28,8 @@ enum L10n {
     private static let translations: [String: String] = [
         "Today": "Hôm nay",
         "Saved": "Đã lưu",
+        "Current safety status unknown": "Chưa rõ trạng thái an toàn hiện tại",
+        "Not on today's board": "Không có trong bảng hôm nay",
         "What it does": "Skill làm gì",
         "Length": "Độ dài",
         "How they differ": "Hai skill khác nhau ở đâu",

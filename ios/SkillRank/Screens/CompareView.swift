@@ -404,10 +404,11 @@ struct CompareView: View {
             Text(label)
                 .srFont(.captionRegular)
                 .monospacedDigit()
-                .foregroundStyle(positive ? Color.sr.statusSuccessText : Color.sr.textSecondary)
+                // Figma 404:7118 (31/12): xanh khi tăng, đỏ khi giảm, xám khi không đổi.
+                .foregroundStyle(positive ? Color.sr.statusSuccessText : (delta < 0 ? Color.sr.statusDangerText : Color.sr.textSecondary))
                 .padding(.horizontal, SR.Space.s8)
                 .padding(.vertical, SR.Space.s4)
-                .background(positive ? Color.sr.statusSuccessBg : Color.sr.bgCanvas, in: Capsule())
+                .background(positive ? Color.sr.statusSuccessBg : (delta < 0 ? Color.sr.statusDangerBg : Color.sr.bgCanvas), in: Capsule())
         }
     }
 
