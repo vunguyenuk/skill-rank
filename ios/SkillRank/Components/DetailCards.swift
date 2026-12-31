@@ -431,6 +431,7 @@ struct InstallCard: View {
                             Button { mode = m; copied = false } label: {
                                 Text(m.title)
                                     .srFont(.monoBodyLoose)
+                                    .lineLimit(1)
                                     .foregroundStyle(mode == m ? Color.sr.textPrimary : Color.sr.textTertiary)
                                     .padding(.horizontal, 10)
                                     .frame(minHeight: 32)
@@ -447,6 +448,8 @@ struct InstallCard: View {
                                 SRIcon(name: "teera-copy-01", size: 16)
                                 Text(copied ? L10n.t("Copied") : L10n.t("Copy")).srFont(.bodySMMedium)
                             }
+                            // Không cho chữ Copy xuống dòng khi ba nhãn chế độ chiếm chỗ.
+                            .fixedSize()
                             .foregroundStyle(Color.sr.textInverse)
                             .padding(.horizontal, 12)
                             .frame(minHeight: 32)
