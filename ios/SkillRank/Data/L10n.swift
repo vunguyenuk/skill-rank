@@ -76,7 +76,7 @@ enum L10n {
         "Four parts add up to the score. A higher score means more is happening around the skill today.": "Bốn phần cộng lại thành điểm. Điểm càng cao nghĩa là hôm nay quanh skill càng có nhiều chuyện.",
         "The 4 parts": "4 phần",
         "New installs on skills.sh since yesterday": "Lượt cài mới trên skills.sh từ hôm qua",
-        "Hacker News and Stack Overflow posts, last 24 h": "Bài trên Hacker News và Stack Overflow, 24 giờ qua",
+        "Hacker News and Stack Overflow activity, last 24 h": "Hoạt động trên Hacker News và Stack Overflow, 24 giờ qua",
         "Days with code changes in the last 7": "Số ngày có thay đổi code trong 7 ngày qua",
         "Very large counts are scaled down so one skill cannot take over the board. A source that fails adds nothing, and SkillRank never guesses a number.": "Số quá lớn được thu nhỏ để một skill không chiếm cả bảng. Nguồn lỗi thì không cộng gì, và SkillRank không bao giờ đoán số.",
         "No field yet": "Chưa có lĩnh vực",
