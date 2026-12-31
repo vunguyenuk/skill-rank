@@ -13,7 +13,7 @@ enum IntentBoard {
     /// Bảng trong máy nếu đã là bảng mới nhất có thể có; không thì tải lại. Lỗi mạng thì dùng bảng trong máy.
     static func load() async -> Board? {
         let cached = (try? Data(contentsOf: cacheURL)).flatMap { try? JSONDecoder().decode(Board.self, from: $0) }
-        if let cached, let next = await BoardStore.nextBoardExpected(after: cached.generatedAt), next > Date() { return cached }
+        if let cached, let next = BoardStore.nextBoardExpected(after: cached.generatedAt), next > Date() { return cached }
         var request = URLRequest(url: BoardStore.latestURL)
         request.timeoutInterval = BoardStore.requestTimeout
         if let (data, response) = try? await URLSession.shared.data(for: request),
@@ -76,7 +76,7 @@ struct WhatsHotIntent: AppIntent {
         guard let board = await IntentBoard.load() else {
             return .result(dialog: "I couldn’t load today’s board. Open SkillRank and try again.")
         }
-        let stale = await BoardStore.isBoardStale(generatedAt: board.generatedAt)
+        let stale = BoardStore.isBoardStale(generatedAt: board.generatedAt)
         let top = IntentBoard.visible(board).prefix(3)
         guard !top.isEmpty else { return .result(dialog: "The latest available board has no skills.") }
         let lines = top.enumerated().map { i, s in "\(i + 1). \(s.name), hot score \(IntentBoard.score(s.score))" }
