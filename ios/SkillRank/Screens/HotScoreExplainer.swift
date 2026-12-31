@@ -261,7 +261,10 @@ struct ExampleScoreCard: View {
         .srCard()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.choose("Example: \(skill.name), hot score \(ScoreText.number(skill.score, places: 3))",
-                                        "Ví dụ: \(skill.name), điểm xu hướng \(ScoreText.number(skill.score, places: 3))"))
+                                        "Ví dụ: \(skill.name), điểm xu hướng \(ScoreText.number(skill.score, places: 3))")
+                            + ". " + pieces.filter { $0.points > 0 }
+                                .map { "\($0.raw), +\(ScoreText.number($0.points, places: 3))" }
+                                .joined(separator: ". "))
     }
 
     private func pieceText(_ piece: Piece) -> some View {
