@@ -29,6 +29,8 @@ struct CompareView: View {
                                  summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."))
                     VStack(alignment: .leading, spacing: SR.Space.s16) {
                         scoreCard
+                        // Figma 347:8992 (31/12): thẻ "How they differ" ngay sau thẻ điểm.
+                        if let a, let b { CompareNotesCard(first: first, second: second, a: a, b: b) }
                         headToHead
                         chartCard.id("compare-history-chart")
                         keepButtons
@@ -36,7 +38,8 @@ struct CompareView: View {
                 }
                 .padding(.horizontal, SR.Space.s20)
                 .padding(.top, SR.Space.s8)
-                .padding(.bottom, SR.Space.s20)
+                // Chừa chỗ cho thanh tab nổi để thẻ cuối và câu tóm tắt không bị che (Figma 404:7118).
+                .padding(.bottom, 140)
             }
             // A solid top safe-area backdrop prevents scrolled score text from
             // overlapping the system status bar (observed in live run #65).
@@ -157,7 +160,7 @@ struct CompareView: View {
                            textA: signed(ra), textB: signed(rb)))
         }
         if let wa = a.size?.words, let wb = b.size?.words {
-            out.append(Row(id: "length", label: L10n.t("Length when loaded"), a: Double(wa), b: Double(wb),
+            out.append(Row(id: "length", label: L10n.t("Length when loaded · shorter uses less room"), a: Double(wa), b: Double(wb),
                            textA: L10n.choose("\(ScoreText.grouped(wa)) words", "\(ScoreText.grouped(wa)) từ"), textB: L10n.choose("\(ScoreText.grouped(wb)) words", "\(ScoreText.grouped(wb)) từ"), scored: false))
         }
         return out

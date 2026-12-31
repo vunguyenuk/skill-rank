@@ -76,7 +76,8 @@ struct SavedView: View {
                                 if canOpen {
                                     Button { openSkill = onBoard } label: {
                                         SavedRow(item: item, opens: true, showsDivider: false,
-                                                 safetyNotice: notice, missingFromBoard: false)
+                                                 safetyNotice: notice, missingFromBoard: false,
+                                                 hasNewVersion: Self.hasNewVersion(item, onBoard))
                                             .contentShape(Rectangle())
                                     }
                                     .buttonStyle(PressableStyle())
@@ -214,7 +215,7 @@ struct SavedView: View {
     }
 
     /// Chỉ bản dựng thử trên máy Mac của GitHub: lưu sẵn hai skill trên bảng có nhiều từ chung nhất,
-    /// để chụp được gợi ý "Compare the Two" và màn Compare với số thật của bảng hôm nay.
+    /// để chụp được gợi ý "Compare them" và màn Compare với số thật của bảng hôm nay.
     private func seedForCI() {
         let opensCompare = BoardStore.captureFlag("-ci-saved-compare")
         guard (opensCompare || BoardStore.captureFlag("-ci-saved-hint")), !comparing,
@@ -271,7 +272,19 @@ struct SavedView: View {
 
     private var summary: String {
         let n = saved.items.count
-        return n == 0 ? L10n.t("Nothing saved yet") : L10n.choose("\(n) skill\(n == 1 ? "" : "s")", "\(n) skill")
+        guard n > 0 else { return L10n.t("Nothing saved yet") }
+        let base = L10n.choose("\(n) skill\(n == 1 ? "" : "s")", "\(n) skill")
+        let updated = saved.items.filter { item in
+            Self.hasNewVersion(item, store.board?.skills.first { $0.key == item.key })
+        }.count
+        guard updated > 0 else { return base }
+        return base + L10n.choose(" · \(updated) \(updated == 1 ? "has" : "have") a new version", " · \(updated) có bản mới")
+    }
+
+    /// Có bản mới khi lần sửa cuối của thư mục skill trên GitHub muộn hơn lúc lưu.
+    static func hasNewVersion(_ item: SavedSkill, _ skill: BoardSkill?) -> Bool {
+        guard let changed = skill?.github?.lastCommitDate else { return false }
+        return changed > item.operation
     }
 }
 
@@ -283,6 +296,8 @@ struct SavedRow: View {
     var showsDivider = true
     var safetyNotice: SafetyNotice? = nil
     var missingFromBoard = false
+    /// Thư mục skill trên GitHub có lần sửa sau lúc lưu (số thật từ bộ gom, không đoán).
+    var hasNewVersion = false
 
     var body: some View {
         HStack(spacing: SR.Space.s12) {
@@ -301,9 +316,13 @@ struct SavedRow: View {
 
     private var text: some View {
         VStack(alignment: .leading, spacing: SR.Space.s4) {
-            Text(item.name)
-                .srFont(.titleMD)
-                .foregroundStyle(Color.sr.textPrimary)
+            // Figma Saved Row (31/12): nhãn New version ngay sau tên, mô tả có cả bề ngang.
+            HStack(spacing: SR.Space.s8) {
+                Text(item.name)
+                    .srFont(.titleMD)
+                    .foregroundStyle(Color.sr.textPrimary)
+                if hasNewVersion { NewVersionBadge() }
+            }
             if let first = item.fields?.first, let f = SkillField(rawValue: first) {
                 HStack(spacing: SR.Space.s6) {
                     Circle().fill(f.color).frame(width: 8, height: 8)
@@ -337,6 +356,23 @@ struct SavedRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Nhãn "New version" trên dòng Saved: chấm xám, chữ nhỏ, nền viên thuốc.
+struct NewVersionBadge: View {
+    var body: some View {
+        HStack(spacing: SR.Space.s6) {
+            Circle().fill(Color.sr.textTertiary).frame(width: 6, height: 6).accessibilityHidden(true)
+            Text(L10n.t("New version"))
+                .srFont(.captionRegular)
+                .foregroundStyle(Color.sr.textSecondary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(Color.sr.bgMuted, in: Capsule())
+        .fixedSize()
     }
 }
 
