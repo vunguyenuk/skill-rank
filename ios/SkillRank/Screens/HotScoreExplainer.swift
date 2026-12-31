@@ -274,9 +274,14 @@ struct ExampleScoreCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.choose("Example: \(skill.name), hot score \(ScoreText.number(skill.score, places: 3))",
                                         "Ví dụ: \(skill.name), điểm xu hướng \(ScoreText.number(skill.score, places: 3))")
-                            + ". " + pieces.filter { $0.points > 0 }
-                                .map { "\($0.raw), +\(ScoreText.number($0.points, places: 3))" }
-                                .joined(separator: ". "))
+                            + accessibilityParts)
+    }
+
+    /// VoiceOver đọc đúng như thẻ hiện: từng phần có điểm, rồi câu về các phần bằng 0.
+    private var accessibilityParts: String {
+        let shown = pieces.filter { $0.points > 0 }
+            .map { "\($0.raw), +\(ScoreText.number($0.points, places: 3))" }
+        return (shown + [zeroNote].compactMap { $0 }).map { ". " + $0 }.joined()
     }
 
     private func pieceText(_ piece: Piece) -> some View {
