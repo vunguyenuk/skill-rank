@@ -87,6 +87,7 @@ struct SavedView: View {
                                 } else {
                                     SavedRow(item: item, opens: false, showsDivider: false,
                                              safetyNotice: notice, missingFromBoard: onBoard == nil,
+                                             hasNewVersion: Self.hasNewVersion(item, onBoard),
                                              boardSkill: onBoard)
                                 }
                                 Menu {

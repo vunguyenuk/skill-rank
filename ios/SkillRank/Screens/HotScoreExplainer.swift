@@ -11,6 +11,8 @@ struct HotScoreExplainer: View {
         let id: String
         let icon: String
         let tint: Color
+        /// Màu chữ của số điểm: tối giữ màu cũ, sáng dùng bản đậm hơn cho dễ đọc (Figma Score Part 544:1898, Mode=Light).
+        var valueTint: Color { HotScoreExplainer.valueTint(id) }
         let title: String
         let detail: String
         /// Ví dụ quy đổi ở chân ô: lượng bên trái, điểm bên phải (Figma 534:4).
@@ -24,8 +26,8 @@ struct HotScoreExplainer: View {
                       detail: L10n.t("New installs on skills.sh since yesterday"),
                       quantity: L10n.choose("1,000 installs", "1,000 lượt cài"), points: log1p(1000)),
             PartStyle(id: "talk", icon: "hi-score-talk", tint: Color.sr.spaceSky, title: L10n.t("Talked about"),
-                      detail: L10n.t("Hacker News and Stack Overflow posts, last 24 h"),
-                      quantity: L10n.choose("100 posts", "100 bài"), points: 0.5 * log1p(100)),
+                      detail: L10n.t("Hacker News and Stack Overflow activity, last 24 h"),
+                      quantity: L10n.choose("100 in total", "Tổng 100"), points: 0.5 * log1p(100)),
             PartStyle(id: "kept", icon: "hi-score-commit", tint: Color.sr.spaceMint, title: L10n.t("Kept up to date"),
                       detail: L10n.t("Days with code changes in the last 7"),
                       quantity: L10n.choose("7 of 7 days", "7/7 ngày"), points: 1),
@@ -33,6 +35,15 @@ struct HotScoreExplainer: View {
                       detail: L10n.t("Skill lists that include it, after the first"),
                       quantity: L10n.choose("Each list", "Mỗi danh sách"), points: 0.25),
         ]
+    }
+
+    static func valueTint(_ id: String) -> Color {
+        switch id {
+        case "growth": return Color(dark: 0xFA681D, light: 0xBF4508)
+        case "talk": return Color(dark: 0x7DD3FC, light: 0x006BA8)
+        case "kept": return Color(dark: 0x6EE7B7, light: 0x00804F)
+        default: return Color(dark: 0xA78BFA, light: 0x6645D9)
+        }
     }
 
     /// Luôn hai chữ số sau dấu chấm, như Figma: +6.91, +1.00.
@@ -143,7 +154,7 @@ struct HotScoreExplainer: View {
                     Spacer(minLength: SR.Space.s4)
                     Text(HotScoreExplainer.rate(part.points))
                         .srFont(.labelMD)
-                        .foregroundStyle(part.tint)
+                        .foregroundStyle(part.valueTint)
                         .monospacedDigit()
                 }
                 .padding(.top, SR.Space.s12)
@@ -184,8 +195,9 @@ struct ExampleScoreCard: View {
             let n = ScoreText.grouped(Int(skill.gain))
             return skill.installs == nil ? L10n.choose("+\(n) stars", "+\(n) sao") : L10n.choose("+\(n) installs", "+\(n) lượt cài")
         case "talk":
-            let n = skill.mentionCount ?? skill.mentions?.count ?? 0
-            return L10n.choose("\(n) post\(n == 1 ? "" : "s")", "\(n) bài")
+            // Bộ gom cộng bài đăng, lượt bình chọn và bình luận (discussion), nên ghi tổng đó, không ghi số bài.
+            let n = ScoreText.grouped(Int(skill.discussion.rounded()))
+            return L10n.choose("\(n) in total", "Tổng \(n)")
         case "kept":
             return L10n.choose("\(min(7, skill.prDays7d)) of 7 days", "\(min(7, skill.prDays7d))/7 ngày")
         default:
@@ -261,13 +273,21 @@ struct ExampleScoreCard: View {
         .srCard()
         .accessibilityElement(children: .combine)
         .accessibilityLabel(L10n.choose("Example: \(skill.name), hot score \(ScoreText.number(skill.score, places: 3))",
-                                        "Ví dụ: \(skill.name), điểm xu hướng \(ScoreText.number(skill.score, places: 3))"))
+                                        "Ví dụ: \(skill.name), điểm xu hướng \(ScoreText.number(skill.score, places: 3))")
+                            + accessibilityParts)
+    }
+
+    /// VoiceOver đọc đúng như thẻ hiện: từng phần có điểm, rồi câu về các phần bằng 0.
+    private var accessibilityParts: String {
+        let shown = pieces.filter { $0.points > 0 }
+            .map { "\($0.raw), +\(ScoreText.number($0.points, places: 3))" }
+        return (shown + [zeroNote].compactMap { $0 }).map { ". " + $0 }.joined()
     }
 
     private func pieceText(_ piece: Piece) -> some View {
         Text("\(piece.raw) → +\(ScoreText.number(piece.points, places: 3))")
             .srFont(.monoBody)
-            .foregroundStyle(piece.tint)
+            .foregroundStyle(HotScoreExplainer.valueTint(piece.id))
             .lineLimit(1)
     }
 

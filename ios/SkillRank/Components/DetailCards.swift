@@ -322,6 +322,7 @@ struct QuickStatsCard: View {
                                     .foregroundStyle(Color.sr.iconSecondary)
                                     .accessibilityHidden(true)
                             }
+                            .frame(minHeight: SR.Size.controlLg)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle())
