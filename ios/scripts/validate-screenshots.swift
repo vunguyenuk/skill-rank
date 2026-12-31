@@ -13,7 +13,7 @@ guard !paths.isEmpty else {
 let smokeMarkers: [String: [String]] = [
     "welcome-dark": ["skillrank", "get started"],
     "today-dark": ["today", "search skills"],
-    "skill-detail-dark": ["done", "hot score"],
+    "skill-detail-dark": ["done", "before you install"],
     "saved-compare-hint-dark": ["saved", "compare the two"],
     "compare-dark": ["compare", "head to head"],
     "compare-bottom-dark": ["hot score per day", "of history", "keep"],
