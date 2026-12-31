@@ -228,33 +228,18 @@ struct NotificationPreview: View {
 }
 
 /// Native, resizable sheet. Selecting a time edits a draft; only Done commits it.
+/// "Sheet · Notify me at" (Figma 536:863, Vu duyệt 31/12): bánh xe giờ:phút của iPhone và nút "Save 8:00".
+/// Giờ sớm nhất là lúc bảng mới ra (7:00 giờ Việt Nam, đổi sang giờ máy).
 struct NotifyTimeSheet: View {
     @Binding var minutes: Int
     @Environment(\.dismiss) private var dismiss
     let textSize: DynamicTypeSize
     @State private var draft: Int
-    @State private var choosingCustom: Bool
-    @State private var detent: PresentationDetent
-    private let options = DailyNotification.presets()
 
     init(minutes: Binding<Int>, textSize: DynamicTypeSize) {
         _minutes = minutes
         self.textSize = textSize
-        let initial = DailyNotification.clamped(minutes.wrappedValue)
-        let custom = !DailyNotification.presets().contains(initial)
-        _draft = State(initialValue: initial)
-        _choosingCustom = State(initialValue: custom)
-        _detent = State(initialValue: (textSize.isAccessibilitySize || custom) ? .large : .medium)
-    }
-
-    private func presetSubtitle(_ minute: Int) -> String? {
-        if minute == DailyNotification.boardOutPreset() {
-            return L10n.t("When the board comes out")
-        }
-        if minute == options.first && DailyNotification.boardOutPreset() == nil {
-            return L10n.choose("Suggested time", "Giờ gợi ý")
-        }
-        return nil
+        _draft = State(initialValue: DailyNotification.clamped(minutes.wrappedValue))
     }
 
     private var earliest: Date {
@@ -266,7 +251,7 @@ struct NotifyTimeSheet: View {
         Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: Date()) ?? earliest
     }
 
-    private var customDate: Binding<Date> {
+    private var wheelDate: Binding<Date> {
         Binding(get: {
             Calendar.current.date(bySettingHour: draft / 60, minute: draft % 60, second: 0, of: Date()) ?? earliest
         }, set: { date in
@@ -275,147 +260,60 @@ struct NotifyTimeSheet: View {
         })
     }
 
-    private var presetDivider: some View {
-        Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
-            .padding(.horizontal, SR.Space.s16)
-            .accessibilityHidden(true)
-    }
-
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: SR.Space.s12) {
-                  VStack(spacing: 0) {
-                    ForEach(options, id: \.self) { m in
-                        Button {
-                            choosingCustom = false
-                            draft = m
-                        } label: {
-                            HStack(spacing: SR.Space.s12) {
-                                // Figma 292:5817: time leading, explanation trailing,
-                                // trailing checkmark aligned independently. Wrap for large text.
-                                ViewThatFits(in: .horizontal) {
-                                    HStack(spacing: SR.Space.s12) {
-                                        Text(DailyNotification.label(m)).srFont(.bodyLG).foregroundStyle(.primary)
-                                            .fixedSize(horizontal: true, vertical: false)
-                                        Spacer(minLength: 8)
-                                        if let subtitle = presetSubtitle(m) {
-                                            Text(subtitle)
-                                                .srFont(.bodySM).foregroundStyle(.secondary)
-                                                .fixedSize(horizontal: true, vertical: false)
-                                        }
-                                    }
-                                    VStack(alignment: .leading, spacing: SR.Space.s4) {
-                                        Text(DailyNotification.label(m)).srFont(.bodyLG).foregroundStyle(.primary)
-                                        if let subtitle = presetSubtitle(m) {
-                                            Text(subtitle)
-                                                .srFont(.bodySM).foregroundStyle(.secondary)
-                                        }
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(Color.sr.accentEmberText)
-                                    .opacity(!choosingCustom && draft == m ? 1 : 0)
-                                    .accessibilityHidden(true)
-                            }
-                            .frame(minHeight: 44)
-                            .padding(.horizontal, SR.Space.s16)
-                            .padding(.vertical, SR.Space.s4)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(PressableStyle())
-                        .accessibilityIdentifier("notify-preset-\(m)")
-                        .accessibilityAddTraits(!choosingCustom && draft == m ? .isSelected : [])
-                        presetDivider
+        ScrollView {
+            VStack(alignment: .leading, spacing: SR.Space.s16) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: SR.Space.s4) {
+                        Text(L10n.t("Notify me at"))
+                            .srFont(.headingH3)
+                            .foregroundStyle(Color.sr.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(L10n.choose("The new board is ready at \(DailyNotification.label(DailyNotification.earliestAllowed()))",
+                                         "Bảng mới có lúc \(DailyNotification.label(DailyNotification.earliestAllowed()))"))
+                            .srFont(.bodyMD)
+                            .foregroundStyle(Color.sr.textSecondary)
                     }
-                    Button {
-                        choosingCustom = true
-                        detent = .large
-                    } label: {
-                        HStack {
-                            ViewThatFits(in: .horizontal) {
-                                HStack {
-                                    Text(L10n.t("Custom time")).srFont(.bodyLG).foregroundStyle(.primary)
-                                    Spacer(minLength: 8)
-                                    if choosingCustom {
-                                        Text(DailyNotification.label(draft)).srFont(.bodyLG).foregroundStyle(.secondary)
-                                    }
-                                }
-                                VStack(alignment: .leading) {
-                                    Text(L10n.t("Custom time")).srFont(.bodyLG).foregroundStyle(.primary)
-                                    if choosingCustom {
-                                        Text(DailyNotification.label(draft)).srFont(.bodyLG).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            if choosingCustom {
-                                Image(systemName: "checkmark").foregroundStyle(Color.sr.accentEmberText)
-                                    .accessibilityHidden(true)
-                            } else {
-                                Image(systemName: "chevron.down").foregroundStyle(.secondary)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .frame(minHeight: 44)
-                        .padding(.horizontal, SR.Space.s16)
-                        .padding(.vertical, SR.Space.s4)
-                        .contentShape(Rectangle())
+                    Spacer(minLength: SR.Space.s8)
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.sr.textSecondary)
+                            .frame(width: 30, height: 30)
+                            .background(Color.sr.bgSubtle, in: Circle())
+                            .frame(width: SR.Size.controlLg, height: SR.Size.controlLg)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableStyle())
-                    .accessibilityIdentifier("notify-custom")
-                    .accessibilityAddTraits(choosingCustom ? .isSelected : [])
-                    if choosingCustom {
-                        presetDivider
-                        DatePicker(L10n.t("Custom alert time"), selection: customDate, in: earliest...latest, displayedComponents: .hourAndMinute)
-                            .datePickerStyle(.wheel)
-                            .labelsHidden()
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, SR.Space.s8)
-                            .accessibilityIdentifier("notify-wheel")
-                    }
-                  }
-                  // One true rounded outline around the selectable rows and native wheel.
-                  // Keep the platform sheet/toolbar/detents; don't fake the system chrome.
-                  .background(Color.sr.bgRaised, in: RoundedRectangle(cornerRadius: SR.Radius.xl))
-                  .overlay {
-                      RoundedRectangle(cornerRadius: SR.Radius.xl)
-                          .strokeBorder(Color.sr.borderDefault, lineWidth: 1)
-                          .allowsHitTesting(false)
-                          .accessibilityHidden(true)
-                  }
-                  Text(L10n.t("You can change this later in Settings."))
-                      .srFont(.bodySM)
-                      .foregroundStyle(Color.sr.textTertiary)
+                    .padding(.trailing, -7)
+                    .accessibilityLabel(L10n.t("Close"))
+                    .accessibilityIdentifier("notify-close")
                 }
-                .padding(.horizontal, SR.Space.s20)
-                .padding(.top, SR.Space.s12)
-                .padding(.bottom, SR.Space.s20)
+                // Bánh xe giờ của iPhone, 24 giờ như cách app ghi giờ ("8:00").
+                DatePicker(L10n.t("Alert time"), selection: wheelDate, in: earliest...latest, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .environment(\.locale, Locale(identifier: L10n.resolved() == "vi" ? "vi_VN" : "en_GB"))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("notify-wheel")
+                SRButton(title: L10n.choose("Save \(DailyNotification.label(draft))", "Lưu \(DailyNotification.label(draft))"),
+                         style: .primary, fullWidth: true) {
+                    minutes = DailyNotification.clamped(draft)
+                    dismiss()
+                }
+                .accessibilityIdentifier("notify-save")
             }
-            .background(Color.sr.bgRaised)
-            .navigationTitle(L10n.t("Notify me at"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.t("Cancel")) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L10n.t("Done")) {
-                        minutes = DailyNotification.clamped(draft)
-                        dismiss()
-                    }.fontWeight(.semibold)
-                }
-            }
-            .tint(Color.sr.accentEmberText)
+            .padding(.horizontal, SR.Space.s20)
+            .padding(.top, SR.Space.s20)
+            .padding(.bottom, SR.Space.s20)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Color.sr.bgRaised)
         // Pass the caller's Dynamic Type into the separately hosted native sheet.
         .environment(\.dynamicTypeSize, textSize)
-        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.medium, .large], selection: $detent)
+        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.medium])
         .presentationBackground(Color.sr.bgRaised)
         .presentationDragIndicator(.visible)
-        .onChange(of: textSize) { _, size in
-            if size.isAccessibilitySize { detent = .large }
-        }
+        .presentationCornerRadius(SR.Radius.sheet)
     }
 }

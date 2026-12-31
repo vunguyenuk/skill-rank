@@ -19,7 +19,7 @@ struct ScorePart: Identifiable {
 }
 
 enum ScoreParts {
-    static let sourceCount = 9
+    static var sourceCount: Int { SourceInfo.totalSources }
 
     static func parts(for skill: BoardSkill, board: Board) -> [ScorePart] {
         let growth = skill.gainBasis == "none" ? 0 : log1p(max(0, skill.gain))
@@ -109,92 +109,3 @@ struct ScoreBreakdown: View {
     }
 }
 
-/// Màn "How the hot score works", mở từ dòng tóm tắt của Today.
-struct HotScoreExplainer: View {
-    @Environment(\.dismiss) private var dismiss
-
-    private let parts: [(label: String, weight: String, detail: String)] = [
-        (L10n.t("Install growth"), L10n.t("Biggest"), L10n.t("New installs on skills.sh since the day before. This part counts the most.")),
-        (L10n.t("Talked about"), L10n.t("Half as much"), L10n.t("Posts on Hacker News and Stack Overflow in the last 24 hours, with more for upvotes and comments.")),
-        (L10n.t("Kept up to date"), L10n.t("Up to +1"), L10n.t("How many of the last 7 days the skill’s code got changes. 7 of 7 days adds 1.")),
-        (L10n.t("Listed in many places"), L10n.t("+0.25 each"), L10n.t("How many of 10 skill lists include it. Each list after the first adds 0.25.")),
-    ]
-    private let notes = [
-        L10n.t("Very large install and post counts are scaled down, so one huge skill can’t take over the board."),
-        L10n.t("A source that fails that morning adds nothing. SkillRank never guesses a number."),
-        L10n.t("Open any skill to see exactly how its score adds up."),
-    ]
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: SR.Space.s20) {
-                VStack(alignment: .leading, spacing: SR.Space.s8) {
-                    Text(L10n.t("How the hot score works"))
-                        .srFont(.headingH3)
-                        .foregroundStyle(Color.sr.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(L10n.t("Updated every morning at 7:00 from public sources"))
-                        .srFont(.bodyMD)
-                        .foregroundStyle(Color.sr.textSecondary)
-                }
-                Text(L10n.t("The hot score shows which skills people are picking up right now. Each morning SkillRank adds up 4 parts, all counted from public sources. A higher score means more is happening around the skill today."))
-                    .srFont(.bodyLG)
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: SR.Space.s16) {
-                    Text(L10n.t("THE 4 PARTS"))
-                        .srFont(.monoLabel)
-                        .foregroundStyle(Color.sr.textSecondary)
-                    ForEach(parts, id: \.label) { part in
-                        VStack(alignment: .leading, spacing: SR.Space.s4) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(part.label)
-                                    .srFont(.labelMD)
-                                    .foregroundStyle(Color.sr.textPrimary)
-                                Spacer(minLength: SR.Space.s8)
-                                Text(part.weight)
-                                    .srFont(.labelMD)
-                                    .foregroundStyle(Color.sr.textSecondary)
-                            }
-                            Text(part.detail)
-                                .srFont(.bodySM)
-                                .foregroundStyle(Color.sr.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
-                VStack(alignment: .leading, spacing: SR.Space.s12) {
-                    ForEach(notes, id: \.self) { note in
-                        Text(note)
-                            .srFont(.bodySM)
-                            .foregroundStyle(Color.sr.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            .padding(.horizontal, SR.Space.s20)
-            .padding(.bottom, SR.Space.s20)
-        }
-        .scrollIndicators(.hidden)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            ZStack(alignment: .top) {
-                Capsule().fill(Color.sr.borderStrong).frame(width: 36, height: 5).padding(.top, 6)
-                    .accessibilityHidden(true)
-                HStack {
-                    Spacer()
-                    Button(L10n.t("Done")) { dismiss() }
-                        .srFont(.labelMD)
-                        .foregroundStyle(Color.sr.textPrimary)
-                        .padding(.horizontal, SR.Space.s20)
-                        .frame(minHeight: SR.Size.controlLg)
-                }
-            }
-            .frame(height: 44)
-            .frame(maxWidth: .infinity)
-            .background(Color.sr.bgRaised)
-        }
-        .background(Color.sr.bgRaised)
-    }
-}
