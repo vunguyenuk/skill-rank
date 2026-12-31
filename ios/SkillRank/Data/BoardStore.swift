@@ -19,9 +19,9 @@ final class BoardStore {
     var pendingFieldFilter: FieldFilter?
 
     /// latest.json công khai trên Vercel Blob của dự án skill-rank.
-    static let latestURL = URL(constant: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json")
+    nonisolated static let latestURL = URL(constant: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json")
     /// history.json cùng kho, bộ gom đăng mỗi sáng cùng với bảng.
-    static let historyURL = URL(constant: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json")
+    nonisolated static let historyURL = URL(constant: "https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/history.json")
 
     private(set) var board: Board?
     private(set) var phase: Phase = .loading
@@ -158,7 +158,7 @@ final class BoardStore {
 
     /// Bộ gom chạy 7:00 giờ Việt Nam (0:00 UTC). Bảng đang có ra hôm nào thì bảng kế tiếp
     /// sớm nhất là 0:15 UTC hôm sau (chừa 15 phút cho bộ gom chạy). Trước giờ đó khỏi hỏi máy chủ.
-    static func nextBoardExpected(after generatedAt: String) -> Date? {
+    nonisolated static func nextBoardExpected(after generatedAt: String) -> Date? {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let made = f.date(from: generatedAt) ?? ISO8601DateFormatter().date(from: generatedAt)
@@ -170,7 +170,7 @@ final class BoardStore {
     }
 
     /// Một phản hồi HTTP 200/304 không chứng minh rằng bộ gom đã tạo bảng mới.
-    static func isBoardStale(generatedAt: String, now: Date = Date()) -> Bool {
+    nonisolated static func isBoardStale(generatedAt: String, now: Date = Date()) -> Bool {
         guard let expected = nextBoardExpected(after: generatedAt) else { return true }
         return now >= expected
     }
@@ -182,14 +182,14 @@ final class BoardStore {
 
     /// Có nên hỏi máy chủ không. Chưa có bảng, vừa mất mạng, hay người dùng kéo để tải lại thì hỏi;
     /// còn lại chỉ hỏi khi đã tới giờ bảng mới có thể ra.
-    static func shouldAsk(force: Bool, generatedAt: String?, isOffline: Bool, now: Date) -> Bool {
+    nonisolated static func shouldAsk(force: Bool, generatedAt: String?, isOffline: Bool, now: Date) -> Bool {
         if force || isOffline { return true }
         guard let generatedAt, let next = nextBoardExpected(after: generatedAt) else { return true }
         return now >= next
     }
 
     /// Chờ máy chủ tối đa 15 giây; quá thì coi như mất mạng và hiện bảng trong máy.
-    static let requestTimeout: TimeInterval = 15
+    nonisolated static let requestTimeout: TimeInterval = 15
 
     /// Mở app hoặc quay lại app: hiện ngay bảng trong máy, chỉ hỏi máy chủ khi có thể đã có bảng mới.
     /// Kéo xuống để tải lại (force) thì luôn hỏi, nhưng vẫn là câu hỏi "có bản mới chưa".
