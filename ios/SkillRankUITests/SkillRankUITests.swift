@@ -295,7 +295,7 @@ final class SkillRankUITests: XCTestCase {
     func testCompareKeepAndUndo() {
         let app = launch(saved: true)
         tap(tab("Saved", app: app), in: app)
-        tap(app.buttons["Compare the Two"], in: app)
+        tap(app.buttons["Compare them"], in: app)
         XCTAssertTrue(app.staticTexts["Compare"].waitForExistence(timeout: 5))
         capture("compare-dark", app: app)
         audit("compare-dark", app: app)

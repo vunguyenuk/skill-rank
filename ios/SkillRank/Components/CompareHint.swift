@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Compare hint" trong tab Saved: hai skill cho lời khuyên giống nhau và nút "Compare the Two".
+/// "Compare hint" trong tab Saved: hai skill cho lời khuyên giống nhau và nút "Compare them" (Figma 197:15031, 31/12).
 struct CompareHint: View {
     let first: SavedSkill
     let second: SavedSkill
@@ -12,7 +12,7 @@ struct CompareHint: View {
                 .srFont(.bodyMD)
                 .foregroundStyle(Color.sr.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            SRButton(title: L10n.t("Compare the Two"), icon: "teera-git-compare", style: .secondary, action: action)
+            SRButton(title: L10n.t("Compare them"), icon: "teera-git-compare", style: .secondary, action: action)
         }
         .padding(SR.Space.s16)
         .frame(maxWidth: .infinity, alignment: .leading)

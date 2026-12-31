@@ -181,7 +181,7 @@ jobs:
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-open-first-skill
           capture_screen shots/skill-detail-dark.png || capture_failed=1
           echo "::notice title=Requests on launch into a skill page::none so far;$(tr '\n' ';' < "$LOG" 2>/dev/null)"
-          # Tab Saved với hai skill lưu sẵn: gợi ý "Compare the Two", rồi màn Compare.
+          # Tab Saved với hai skill lưu sẵn: gợi ý "Compare them", rồi màn Compare.
           xcrun simctl terminate "$DEVICE" com.vunguyenuk.skillrank || true
           xcrun simctl launch "$DEVICE" com.vunguyenuk.skillrank -ci-saved-hint
           capture_screen shots/saved-compare-hint-dark.png || capture_failed=1
