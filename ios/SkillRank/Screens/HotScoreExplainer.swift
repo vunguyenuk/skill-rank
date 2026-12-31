@@ -71,7 +71,6 @@ struct HotScoreExplainer: View {
                     LazyVGrid(columns: partColumns, spacing: SR.Space.s12) {
                         ForEach(Self.styles, id: \.id) { part in PartTile(part: part) }
                     }
-                    }
                 }
                 Text(L10n.t("Very large counts are scaled down so one skill cannot take over the board. A source that fails adds nothing, and SkillRank never guesses a number."))
                     .srFont(.bodySM)
