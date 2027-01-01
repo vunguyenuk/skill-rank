@@ -15,6 +15,10 @@ export interface SkillSize {
   description?: string;
   /** Những gì đọc được từ chính file và thư mục của skill (30/12). Không có khi không tải được SKILL.md. */
   file?: SkillFileFacts;
+  /** `name` trong phần đầu SKILL.md, đúng chữ tác giả ghi (để đếm token phần mô tả). */
+  frontName?: string;
+  /** Nguyên văn SKILL.md, chỉ dùng trong lúc chạy để đếm token; không ghi lên bảng. */
+  text?: string;
 }
 
 export interface SkillFileFacts {
@@ -194,9 +198,12 @@ export async function readSkillSizes(fetcher: Fetcher, token: string | undefined
     try {
       const text = await getText(fetcher, `https://raw.githubusercontent.com/${s.repo}/HEAD/${file.path.split('/').map(encodeURIComponent).join('/')}`);
       const description = readFrontmatterDescription(text);
+      const frontName = asText(readFrontmatter(text).get('name'));
       out.set(s.key, {
         path: file.path, words: countWords(text), bytes: file.size ?? new TextEncoder().encode(text).length,
         ...(description ? { description } : {}),
+        ...(frontName ? { frontName } : {}),
+        text,
         file: readSkillFileFacts(text, entries, file.path),
       });
     } catch {

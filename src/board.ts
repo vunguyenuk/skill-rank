@@ -8,6 +8,7 @@ import type { Field } from './fields.ts';
 import { readAudit, screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
 import { readSkillSizes, type SkillFileFacts, type SkillSize } from './sources/skillsize.ts';
 import { readRepoFacts, type RepoFacts } from './sources/repofacts.ts';
+import { readTokenCounts, TOKEN_MODEL, type TokenCounts } from './sources/tokens.ts';
 
 export interface BoardSkill {
   rank: number;
@@ -44,6 +45,10 @@ export interface BoardSkill {
   skillFile?: SkillFileFacts;
   /** Số liệu GitHub cho thẻ Quick stats; phần nào không đọc được thì không có. */
   github?: RepoFacts;
+  /** Token của tên + mô tả ở đầu SKILL.md (phần nạp vào mọi cuộc trò chuyện), đếm bằng Anthropic count_tokens. */
+  descriptionTokens?: number;
+  /** Token của cả SKILL.md (phần nạp khi dùng skill), đếm bằng Anthropic count_tokens. */
+  skillMdTokens?: number;
 }
 
 /** Cảnh báo đã quan sát thật, tách khỏi bảng xếp hạng. observedAt là thời điểm hỏi nguồn, không phải thời điểm audit. */
@@ -81,6 +86,8 @@ export interface Board {
   /** 50 skill đầu; app hiện 10 skill đầu của All hoặc của ngành đã chọn. */
   skills: BoardSkill[];
   missing: { source: string; error: string }[];
+  /** Mô hình đã dùng để đếm descriptionTokens/skillMdTokens; không có khi không đếm được skill nào. */
+  tokenModel?: string;
   /** Lọc an toàn: bao nhiêu skill bị bỏ vì dấu hiệu bơm số, chưa được kiểm, hoặc không qua đủ 3 lần kiểm của skills.sh. */
   safety?: SafetyStats;
   /** Cảnh báo từ nguồn kiểm thật, kể cả skill không còn trong Top 50. Không đồng nghĩa kiểm tra liên tục. */
@@ -96,7 +103,7 @@ const withinSafetyWindow = (at: string, now: Date) => {
   return Number.isFinite(age) && age >= 0 && age < SAFETY_WINDOW_DAYS * 86_400_000;
 };
 
-export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number; maxAudits?: number; measureSize?: boolean; previousSafety?: PreviousSafety; maxWatchAudits?: number }
+export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number; maxAudits?: number; measureSize?: boolean; anthropicKey?: string; previousSafety?: PreviousSafety; maxWatchAudits?: number }
 
 export async function buildBoard(fetcher: Fetcher, o: BuildOptions): Promise<Board> {
   return (await buildDay(fetcher, o)).board;
@@ -179,6 +186,13 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
   // Fork, giấy phép, commit cuối, người đóng góp cho thẻ Quick stats (sources/repofacts.ts).
   const repoFacts = o.measureSize === false ? new Map<string, RepoFacts>()
     : await readRepoFacts(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, path: sizes.get(s.key)?.path })));
+  // Số token thật của SKILL.md (sources/tokens.ts); không có khóa thì để trống và ghi vào missing.
+  const tokenInputs = o.measureSize === false ? [] : ranked.flatMap((s) => {
+    const z = sizes.get(s.key);
+    return z?.text !== undefined ? [{ key: s.key, name: z.frontName, description: z.description, text: z.text }] : [];
+  });
+  const tokens = o.measureSize === false ? { counts: new Map<string, TokenCounts>() } : await readTokenCounts(fetcher, o.anthropicKey, tokenInputs, startedAt + 280_000);
+  if (tokens.error) missing.push({ source: 'anthropic-count-tokens', error: tokens.error });
   const snapshot: Previous = {};
   for (const s of merged) {
     if (s.installs === undefined && s.stars === undefined) continue;
@@ -202,7 +216,9 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       ...(sizes.has(s.key) ? { size: sizeOnly(sizes.get(s.key)!) } : {}),
       ...(sizes.get(s.key)?.file ? { skillFile: sizes.get(s.key)!.file } : {}),
       ...(repoFacts.has(s.key) ? { github: repoFacts.get(s.key) } : {}),
+      ...tokenFields(tokens.counts.get(s.key)),
     })),
+    ...(tokens.counts.size > 0 ? { tokenModel: TOKEN_MODEL } : {}),
     missing,
     safety,
     safetyNotices,
@@ -216,6 +232,11 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
  */
 function skillDescription(size: SkillSize | undefined): string | undefined {
   return size?.description;
+}
+
+function tokenFields(t: TokenCounts | undefined): { descriptionTokens?: number; skillMdTokens?: number } {
+  if (!t) return {};
+  return { ...(t.descriptionTokens !== undefined ? { descriptionTokens: t.descriptionTokens } : {}), skillMdTokens: t.skillMdTokens };
 }
 
 /** Phần "size" trên bảng giữ đúng 3 số như trước; mô tả đã nằm ở "description". */

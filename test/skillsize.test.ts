@@ -41,7 +41,7 @@ test('độ dài: đọc cây kho một lần cho nhiều skill cùng kho, đế
     { key: 'broken/repo#x', repo: 'broken/repo', slug: 'x' },
     { key: '~#nogit', slug: 'nogit' },
   ]);
-  assert.deepEqual(out.get('anthropics/skills#frontend-design'), { path: 'skills/frontend-design/SKILL.md', words: 4, bytes: 4410,
+  assert.deepEqual(out.get('anthropics/skills#frontend-design'), { path: 'skills/frontend-design/SKILL.md', words: 4, bytes: 4410, text: 'one two three four',
     file: { compatibility: null, license: null, allowedTools: [], shellCommands: 0, scriptFiles: 0 } });
   assert.equal(out.get('anthropics/skills#pdf')?.words, 2);
   assert.equal(out.has('broken/repo#x'), false);

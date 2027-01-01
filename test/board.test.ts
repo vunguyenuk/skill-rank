@@ -130,6 +130,11 @@ test('bảng: chạy đủ từ đầu tới cuối, có nguồn thiếu, chỉ 
   assert.ok(f.calls.filter((c) => c.url.includes('search/issues')).length <= 3);
   assert.equal(new Set(board.skills.map((s) => s.key)).size, board.skills.length, 'không có dòng trùng');
   assert.ok(board.skills.every((s) => (s.mentionCount ?? 0) >= s.mentions.length && s.mentions.length <= 3), 'mentionCount là tổng, mentions giữ tối đa 3');
+  // Không có ANTHROPIC_API_KEY: không có số token nào, ghi rõ vào missing; nguyên văn SKILL.md không lên bảng.
+  assert.ok(board.missing.some((m) => m.source === 'anthropic-count-tokens' && /missing ANTHROPIC_API_KEY/.test(m.error)));
+  assert.equal(board.tokenModel, undefined);
+  assert.ok(board.skills.every((s) => s.skillMdTokens === undefined && s.descriptionTokens === undefined));
+  assert.ok(board.skills.every((s) => !s.size || !('text' in s.size) && !('frontName' in s.size)), 'size chỉ giữ path, words, bytes');
 });
 
 test('bảng: ngày sau dùng số của bảng hôm qua để tính mức tăng 24 giờ', async () => {
