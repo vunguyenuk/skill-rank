@@ -55,39 +55,46 @@ export async function readTokenCounts(fetcher: Fetcher, apiKey: string | undefin
   const counts = new Map<string, TokenCounts>();
   if (!apiKey) return { counts, error: 'missing ANTHROPIC_API_KEY: token counts left empty' };
   if (items.length === 0) return { counts };
+  // Hàm chạy hằng ngày có tối đa 300 giây. Trước MỌI lượt gọi đều xem còn giờ không: một lượt xấu nhất
+  // mất ~33 giây (15 giây chờ + 3 giây nghỉ + 15 giây thử lại), nên hạn chót phải cách 300 giây đủ xa (board.ts đặt 240 giây).
+  const outOfTime = () => Date.now() >= deadline;
+  if (outOfTime()) return { counts, error: `${items.length} skill(s) not counted: out of time` };
   let framing: number;
   try {
     framing = (await countMessage(fetcher, apiKey, 'a')) - 1;
   } catch (e) {
     return { counts, error: (e as Error).message };
   }
+  class OutOfTime extends Error {}
   const exact = async (content: string) => {
     await sleep(tokenPace.gapMs);
+    if (outOfTime()) throw new OutOfTime();
     return (await countMessage(fetcher, apiKey, content)) - framing;
   };
   let failures = 0;
   let lastError: string | undefined;
   let skipped = 0;
   for (const it of items) {
-    // Hàm chạy hằng ngày có tối đa 300 giây: gần hết giờ thì để trống các skill còn lại, không đoán.
-    if (Date.now() >= deadline) { skipped++; continue; }
     let skillMdTokens: number;
     try {
       skillMdTokens = await exact(it.text);
     } catch (e) {
+      if (e instanceof OutOfTime) { skipped++; continue; }
       failures++; lastError = (e as Error).message;
       continue;
     }
     const entry: TokenCounts = { skillMdTokens };
     const desc = descriptionText(it.name, it.description);
     if (desc) {
-      try { entry.descriptionTokens = await exact(desc); } catch (e) { failures++; lastError = (e as Error).message; }
+      try { entry.descriptionTokens = await exact(desc); } catch (e) {
+        if (e instanceof OutOfTime) skipped++; else { failures++; lastError = (e as Error).message; }
+      }
     }
     counts.set(it.key, entry);
   }
   const problems = [
     ...(failures > 0 ? [`${failures} token count(s) failed, last: ${lastError}`] : []),
-    ...(skipped > 0 ? [`${skipped} skill(s) not counted: out of time`] : []),
+    ...(skipped > 0 ? [`${skipped} count(s) skipped: out of time`] : []),
   ];
   return problems.length > 0 ? { counts, error: problems.join('; ') } : { counts };
 }

@@ -191,7 +191,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
     const z = sizes.get(s.key);
     return z?.text !== undefined ? [{ key: s.key, name: z.frontName, description: z.description, text: z.text }] : [];
   });
-  const tokens = o.measureSize === false ? { counts: new Map<string, TokenCounts>() } : await readTokenCounts(fetcher, o.anthropicKey, tokenInputs, startedAt + 280_000);
+  const tokens = o.measureSize === false ? { counts: new Map<string, TokenCounts>() } : await readTokenCounts(fetcher, o.anthropicKey, tokenInputs, startedAt + 240_000);
   if (tokens.error) missing.push({ source: 'anthropic-count-tokens', error: tokens.error });
   const snapshot: Previous = {};
   for (const s of merged) {

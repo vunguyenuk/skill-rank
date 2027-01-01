@@ -82,6 +82,31 @@ test('token: hết giờ thì các skill còn lại để trống và ghi rõ', 
   const { f, seen } = fakeApi();
   const out = await readTokenCounts(f, 'k', [{ key: 'a', text: 'x' }, { key: 'b', text: 'y' }], Date.now() - 1);
   assert.equal(out.counts.size, 0);
-  assert.equal(seen.length, 1, 'chỉ có lượt đo mốc');
+  assert.equal(seen.length, 0, 'hết giờ từ đầu thì không gọi lượt nào');
   assert.match(out.error ?? '', /2 skill\(s\) not counted: out of time/);
+});
+
+test('token: hết giờ giữa chừng thì không gọi thêm lượt nào, kể cả phần mô tả của skill đang đếm', async () => {
+  let now = 1_000;
+  const realNow = Date.now;
+  Date.now = () => now;
+  try {
+    const seen: string[] = [];
+    const f: Fetcher = async (_url, init) => {
+      const content = JSON.parse(String(init?.body)).messages[0].content as string;
+      seen.push(content);
+      if (content === 'whole file') now = 5_000; // lượt này làm lố hạn chót
+      return Response.json({ input_tokens: fakeCount(content) });
+    };
+    const out = await readTokenCounts(f, 'k', [
+      { key: 'a', name: 'n', description: 'd', text: 'whole file' },
+      { key: 'b', text: 'next' },
+    ], 2_000);
+    assert.deepEqual(seen, ['a', 'whole file'], 'không gọi phần mô tả hay skill sau khi đã quá hạn');
+    assert.deepEqual(out.counts.get('a'), { skillMdTokens: 'whole file'.length });
+    assert.equal(out.counts.has('b'), false);
+    assert.match(out.error ?? '', /2 count\(s\) skipped: out of time/);
+  } finally {
+    Date.now = realNow;
+  }
 });
