@@ -37,7 +37,7 @@ export function knownVersion(versions: SkillVersions, skillId: string, fingerpri
 
 /**
  * Ghép các bản thấy hôm nay vào sổ. Không đổi dòng cũ, chỉ thêm dòng mới khi dấu vân tay chưa có.
- * Ngoại lệ duy nhất: dòng cũ thiếu số token (hôm đó chưa đếm được) thì điền số token hôm nay của đúng bản đó.
+ * Ngoại lệ duy nhất: dòng cũ thiếu số token (hôm đó chưa đếm được, cả file hay phần mô tả) thì điền số hôm nay của đúng bản đó.
  */
 export function recordVersions(previous: SkillVersions, seen: SeenVersion[], today: string): { versions: SkillVersions; firstSeen: Map<string, string>; added: number } {
   const versions: SkillVersions = structuredClone(previous);
@@ -51,6 +51,8 @@ export function recordVersions(previous: SkillVersions, seen: SeenVersion[], tod
         old.skillMdTokens = s.skillMdTokens;
         if (s.descriptionTokens !== undefined) old.descriptionTokens = s.descriptionTokens;
         if (s.tokenModel) old.tokenModel = s.tokenModel;
+      } else if (old.descriptionTokens === undefined && s.descriptionTokens !== undefined && (!old.tokenModel || old.tokenModel === s.tokenModel)) {
+        old.descriptionTokens = s.descriptionTokens;
       }
       firstSeen.set(s.skillId, old.firstSeen);
       continue;

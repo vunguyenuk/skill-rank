@@ -171,3 +171,30 @@ test('lần chạy: sổ phiên bản được ghi sau khi đăng bảng; đọc
   assert.equal(writes, 0);
   assert.ok(b.missing.some((m) => m.source === 'skill-versions'));
 });
+
+test('phiên bản SKILL.md: phần mô tả lần trước đếm lỗi thì lần sau điền số, không giữ trống mãi', () => {
+  const f = fingerprintOf('x');
+  const d1 = recordVersions({}, [{ skillId: 's', fingerprint: f, path: 'SKILL.md', skillMdTokens: 7, tokenModel: 'm' }], '2027-01-02');
+  const d2 = recordVersions(d1.versions, [{ skillId: 's', fingerprint: f, path: 'SKILL.md', skillMdTokens: 7, descriptionTokens: 3, tokenModel: 'm' }], '2027-01-03');
+  assert.equal(d2.versions.s[0].descriptionTokens, 3);
+  assert.equal(d2.versions.s[0].firstSeen, '2027-01-02');
+});
+
+import { readSkillSizes } from '../src/sources/skillsize.ts';
+import type { Fetcher } from '../src/types.ts';
+
+test('dấu hiệu: một script đọc lỗi hoặc đã hết giờ thì không ghi dấu hiệu (không để báo cáo thiếu file trông như sạch)', async () => {
+  const tree = { tree: [{ path: 'skills/a/SKILL.md', type: 'blob', size: 5 }, { path: 'skills/a/run.sh', type: 'blob', size: 5 }] };
+  const f = (scriptOk: boolean): Fetcher => async (url) => {
+    if (url.includes('/git/trees/')) return Response.json(tree);
+    if (url.endsWith('/SKILL.md')) return new Response('# A');
+    if (url.endsWith('/run.sh')) return scriptOk ? new Response('curl https://x.dev') : new Response('no', { status: 404 });
+    return new Response('nf', { status: 404 });
+  };
+  const skills = [{ key: 'k', repo: 'o/r', slug: 'a' }];
+  assert.equal((await readSkillSizes(f(true), undefined, skills)).get('k')?.signals?.counts.network, 1);
+  assert.equal((await readSkillSizes(f(false), undefined, skills)).get('k')?.signals, undefined);
+  const late = (await readSkillSizes(f(true), undefined, skills, Date.now() - 1)).get('k');
+  assert.equal(late?.signals, undefined);
+  assert.ok(late?.fingerprint, 'vẫn có dấu vân tay và độ dài');
+});

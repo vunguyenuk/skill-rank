@@ -202,7 +202,8 @@ export function readSkillFileFacts(text: string, entries: TreeEntry[], skillPath
 const rawUrl = (repo: string, path: string) => `https://raw.githubusercontent.com/${repo}/HEAD/${path.split('/').map(encodeURIComponent).join('/')}`;
 
 /** Đo độ dài cho từng skill { key, repo, slug }. Kho lỗi, quá lớn hoặc không có SKILL.md: bỏ qua skill đó. */
-export async function readSkillSizes(fetcher: Fetcher, token: string | undefined, skills: { key: string; repo?: string; slug: string }[]): Promise<Map<string, SkillSize>> {
+/** deadline: quá giờ này thì không đọc script nữa (skill đó không có signals), để lần chạy hằng ngày không quá 300 giây. */
+export async function readSkillSizes(fetcher: Fetcher, token: string | undefined, skills: { key: string; repo?: string; slug: string }[], deadline = Infinity): Promise<Map<string, SkillSize>> {
   const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
   const trees = new Map<string, Promise<TreeEntry[] | undefined>>();
   const tree = (repo: string) => {
@@ -224,17 +225,18 @@ export async function readSkillSizes(fetcher: Fetcher, token: string | undefined
       const text = await getText(fetcher, rawUrl(s.repo, file.path));
       const description = readFrontmatterDescription(text);
       const frontName = asText(readFrontmatter(text).get('name'));
-      const scripts: { path: string; text: string }[] = [];
-      for (const sf of scriptsToScan(entries, file.path)) {
-        try { scripts.push({ path: sf.path, text: await getText(fetcher, rawUrl(s.repo, sf.path)) }); } catch { /* file lỗi: bỏ qua file đó */ }
-      }
+      // Đọc các script cùng lúc (tối đa 8). Hết giờ, hay có file đọc lỗi, thì không ghi dấu hiệu cho skill này,
+      // vì báo cáo thiếu file có thể bị đọc nhầm là "không có dấu hiệu".
+      const picked = Date.now() < deadline ? scriptsToScan(entries, file.path) : undefined;
+      const scripts = picked && await Promise.all(picked.map(async (sf) => ({ path: sf.path, text: await getText(fetcher, rawUrl(s.repo!, sf.path)) })))
+        .catch(() => undefined);
       out.set(s.key, {
         path: file.path, words: countWords(text), bytes: file.size ?? new TextEncoder().encode(text).length,
         ...(description ? { description } : {}),
         ...(frontName ? { frontName } : {}),
         text,
         fingerprint: fingerprintOf(text),
-        signals: scanSkill([{ path: file.path, text }, ...scripts]),
+        ...(scripts ? { signals: scanSkill([{ path: file.path, text }, ...scripts]) } : {}),
         file: readSkillFileFacts(text, entries, file.path),
       });
     } catch {

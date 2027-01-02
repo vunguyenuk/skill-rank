@@ -8,7 +8,7 @@ import type { Field } from './fields.ts';
 import { readAudit, screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
 import { readSkillSizes, type SkillFileFacts, type SkillSize } from './sources/skillsize.ts';
 import { maintenanceOf, readRepoFacts, skillDir, type Maintenance, type RepoFacts } from './sources/repofacts.ts';
-import { readTokenCounts, TOKEN_MODEL, type TokenCounts } from './sources/tokens.ts';
+import { descriptionText, readTokenCounts, TOKEN_MODEL, type TokenCounts } from './sources/tokens.ts';
 import type { SignalReport } from './sources/signals.ts';
 import { knownVersion, recordVersions, type SkillVersions } from './versions.ts';
 
@@ -237,7 +237,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
   if (!o.vercelOidcToken) missing.push({ source: 'skills.sh-audit', error: 'missing Vercel OIDC token: no skill could be checked' });
   // Độ dài SKILL.md cho các skill lên bảng (sources/skillsize.ts).
   const sizes = o.measureSize === false ? new Map<string, SkillSize>()
-    : await readSkillSizes(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, slug: s.slug })));
+    : await readSkillSizes(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, slug: s.slug })), startedAt + 180_000);
   // Fork, giấy phép, commit cuối, người đóng góp cho thẻ Quick stats (sources/repofacts.ts).
   const repoFacts = o.measureSize === false ? new Map<string, RepoFacts>()
     : await readRepoFacts(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, path: sizes.get(s.key)?.path })), 4, o.now);
@@ -250,7 +250,9 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
     const z = sizes.get(s.key);
     if (z?.text === undefined || !z.fingerprint) return [];
     const old = knownVersion(previousVersions, idOf(s), z.fingerprint);
-    if (old?.skillMdTokens !== undefined && old.tokenModel === TOKEN_MODEL) {
+    // Chỉ dùng lại khi bản cũ có đủ số: thiếu số phần mô tả (lần trước đếm lỗi) thì đếm lại.
+    const needsDescription = descriptionText(z.frontName, z.description) !== undefined;
+    if (old?.skillMdTokens !== undefined && old.tokenModel === TOKEN_MODEL && (!needsDescription || old.descriptionTokens !== undefined)) {
       reused.set(s.key, { skillMdTokens: old.skillMdTokens, ...(old.descriptionTokens !== undefined ? { descriptionTokens: old.descriptionTokens } : {}) });
       return [];
     }

@@ -67,6 +67,7 @@ export async function readTokenCounts(fetcher: Fetcher, apiKey: string | undefin
   }
   class OutOfTime extends Error {}
   const exact = async (content: string) => {
+    if (outOfTime()) throw new OutOfTime();
     await sleep(tokenPace.gapMs);
     if (outOfTime()) throw new OutOfTime();
     return (await countMessage(fetcher, apiKey, content)) - framing;
@@ -74,23 +75,28 @@ export async function readTokenCounts(fetcher: Fetcher, apiKey: string | undefin
   let failures = 0;
   let lastError: string | undefined;
   let skipped = 0;
-  for (const it of items) {
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    // Quá hạn thì dừng ngay, tính mọi lượt còn lại là bỏ qua (không ngủ thêm cho từng skill còn lại).
+    const stop = (pending: number) => { skipped += pending; };
     let skillMdTokens: number;
     try {
       skillMdTokens = await exact(it.text);
     } catch (e) {
-      if (e instanceof OutOfTime) { skipped++; continue; }
+      if (e instanceof OutOfTime) { stop(items.length - i); break; }
       failures++; lastError = (e as Error).message;
       continue;
     }
     const entry: TokenCounts = { skillMdTokens };
     const desc = descriptionText(it.name, it.description);
+    let timedOut = false;
     if (desc) {
       try { entry.descriptionTokens = await exact(desc); } catch (e) {
-        if (e instanceof OutOfTime) skipped++; else { failures++; lastError = (e as Error).message; }
+        if (e instanceof OutOfTime) timedOut = true; else { failures++; lastError = (e as Error).message; }
       }
     }
     counts.set(it.key, entry);
+    if (timedOut) { stop(1 + (items.length - i - 1)); break; }
   }
   const problems = [
     ...(failures > 0 ? [`${failures} token count(s) failed, last: ${lastError}`] : []),
