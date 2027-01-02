@@ -198,3 +198,12 @@ test('dấu hiệu: một script đọc lỗi hoặc đã hết giờ thì khôn
   assert.equal(late?.signals, undefined);
   assert.ok(late?.fingerprint, 'vẫn có dấu vân tay và độ dài');
 });
+
+test('quét: dịch vụ API còn trả mà trang skills.sh không hiện (Runlayer, ZeroLeaks) nằm riêng, kèm ngày, không lẫn vào kết quả đang hiện', async () => {
+  const b = await runDaily(fakeFetch({ 'skills/audit/': 'skillssh-audit-five.json', 'view=hot': 'skillssh-hot.json', 'view=all-time': 'skillssh-alltime.json' }),
+    memoryStore(), { now: at('2026-12-21'), vercelOidcToken: 't', prTop: 0 });
+  const scans = rowOf(b, 'figma-auto-layout-pro').scans!;
+  assert.deepEqual(scans.results.map((r) => r.provider), ['Gen Agent Trust Hub', 'Socket', 'Snyk']);
+  assert.deepEqual(scans.notShownOnPage?.map((r) => [r.provider, r.auditedAt]),
+    [['Runlayer', '2026-02-26T16:11:43.664Z'], ['ZeroLeaks', '2026-04-16T08:13:04.747Z']]);
+});

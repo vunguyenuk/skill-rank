@@ -5,7 +5,7 @@ import { mergeSkills } from './merge.ts';
 import { lookup, rankSkills, SCORE_FORMULA, type GainBasis, type Previous } from './score.ts';
 import { readPrActivity } from './sources/prs.ts';
 import type { Field } from './fields.ts';
-import { readAudit, screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
+import { readAudit, REQUIRED_AUDITS, screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
 import { readSkillSizes, type SkillFileFacts, type SkillSize } from './sources/skillsize.ts';
 import { maintenanceOf, readRepoFacts, skillDir, type Maintenance, type RepoFacts } from './sources/repofacts.ts';
 import { descriptionText, readTokenCounts, TOKEN_MODEL, type TokenCounts } from './sources/tokens.ts';
@@ -77,12 +77,21 @@ export interface SkillScans {
   /** audited: có ít nhất một dịch vụ quét. not-audited: skills.sh chưa có lần quét nào. unknown: không hỏi được. */
   state: 'audited' | 'not-audited' | 'unknown';
   reason?: string;
-  results: { provider: string; status: string; riskLevel?: string; auditedAt?: string; summary?: string }[];
+  /** Kết quả của các dịch vụ đang hiện trên trang skill của skills.sh (SHOWN_SCANNERS). */
+  results: ScanResult[];
+  /** API của skills.sh còn trả kết quả của dịch vụ mà trang không hiện nữa (đối chiếu 02/01/2027: Runlayer, ZeroLeaks,
+   *  ngày quét từ 02–04/2026). Giữ lại kèm ngày để truy được, nhưng không phải kết quả đang hiện. */
+  notShownOnPage?: ScanResult[];
   /** Trang skill trên skills.sh, nơi hiện các kết quả này. */
   sourceUrl?: string;
   /** Giờ hỏi skills.sh. */
   checkedAt?: string;
 }
+
+export interface ScanResult { provider: string; status: string; riskLevel?: string; auditedAt?: string; summary?: string }
+
+/** Dịch vụ quét đang hiện trên trang skill của skills.sh (đối chiếu trang frontend-design và grill-me ngày 02/01/2027). */
+export const SHOWN_SCANNERS = REQUIRED_AUDITS;
 
 /** Skill nằm trong top lâu năm của skills.sh (theo tổng lượt cài) mà không lên bảng hôm nay, kèm lý do. */
 export interface CoverageEntry {
@@ -286,8 +295,12 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       if (previous && previous.state !== 'unknown') return previous;
       return { state: 'unknown', reason: ob ? 'skills.sh audit page could not be read' : 'not checked in this run', results: [], sourceUrl };
     }
-    return { state: ob.audit.state, results: ob.audit.results.map(({ provider, status, riskLevel, auditedAt, summary }) =>
-      ({ provider, status, ...(riskLevel ? { riskLevel } : {}), ...(auditedAt ? { auditedAt } : {}), ...(summary ? { summary } : {}) })),
+    const all: ScanResult[] = ob.audit.results.map(({ provider, status, riskLevel, auditedAt, summary }) =>
+      ({ provider, status, ...(riskLevel ? { riskLevel } : {}), ...(auditedAt ? { auditedAt } : {}), ...(summary ? { summary } : {}) }));
+    const shown = (r: ScanResult) => SHOWN_SCANNERS.some((x) => x.match.test(r.provider));
+    const results = all.filter(shown);
+    const hidden = all.filter((r) => !shown(r));
+    return { state: results.length ? 'audited' : 'not-audited', results, ...(hidden.length ? { notShownOnPage: hidden } : {}),
       sourceUrl, checkedAt: observedAt };
   };
   const newFields = (s: (typeof ranked)[number]) => {

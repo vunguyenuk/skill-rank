@@ -7,7 +7,7 @@
 import { readSkillSizes } from '../src/sources/skillsize.ts';
 import { maintenanceOf, readRepoFacts } from '../src/sources/repofacts.ts';
 import { readTokenCounts, TOKEN_MODEL } from '../src/sources/tokens.ts';
-import { skillIdOf, type Board } from '../src/board.ts';
+import { SHOWN_SCANNERS, skillIdOf, type Board } from '../src/board.ts';
 
 const LATEST = 'https://6ehhzwmt0h9hljov.public.blob.vercel-storage.com/latest.json';
 const n = Number(process.argv[2] ?? 20);
@@ -36,8 +36,12 @@ const out = top.map((s) => {
     installs: { value: s.installs ?? null, at: board.date, source: skillsShPage ?? null, from: `latest.json generatedAt ${board.generatedAt}` },
     installGain24h: { value: s.gain, basis: s.gainBasis, comparedTo: board.comparedTo },
     hotScore: { formula: 'hot-v2', value: Math.round(Math.log1p(s.gain) * 1000) / 1000, oldFormulaValue: s.score },
-    scans: { results: (s.audit?.results ?? []).map(({ provider, status, auditedAt }) => ({ provider, status, auditedAt: auditedAt ?? null })),
-      state: s.audit?.state ?? 'unknown', source: skillsShPage ?? null },
+    scans: {
+      results: (s.audit?.results ?? []).filter((r) => SHOWN_SCANNERS.some((x) => x.match.test(r.provider)))
+        .map(({ provider, status, auditedAt }) => ({ provider, status, auditedAt: auditedAt ?? null })),
+      notShownOnPage: (s.audit?.results ?? []).filter((r) => !SHOWN_SCANNERS.some((x) => x.match.test(r.provider)))
+        .map(({ provider, status, auditedAt }) => ({ provider, status, auditedAt: auditedAt ?? null })),
+      source: skillsShPage ?? null },
     maintenance: maintenanceOf(s.repo, z?.path, f, now.toISOString()),
     repo_stars: f?.repoStars !== undefined ? { value: f.repoStars, at: now.toISOString(), source: `https://github.com/${s.repo}` } : { value: null, reason: 'GitHub repository could not be read' },
     skillMd: z ? { path: z.path, fingerprint: z.fingerprint, source: `https://github.com/${s.repo}/blob/HEAD/${z.path}` } : { value: null, reason: 'SKILL.md not found' },
