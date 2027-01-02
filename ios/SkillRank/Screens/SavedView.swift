@@ -45,15 +45,16 @@ struct SavedView: View {
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s20) {
-                ScreenHeader(title: L10n.t("Saved"), summary: summary)
+                ScreenHeader(title: L10n.choose("Watch", "Theo dõi"), summary: summary)
                 if saved.items.isEmpty {
                     EmptyState(illustration: "Illustration-SavedSkills",
                                icon: "teera-library",
-                               title: L10n.t("Save skills to compare them later"),
-                               message: L10n.t("Tap Save at the bottom of any skill. Saved skills stay on this phone, even offline."))
+                               title: L10n.choose("Save skills to watch them", "Lưu skill để theo dõi"),
+                               message: L10n.choose("Tap Save at the bottom of any skill. SkillRank checks each saved skill’s SKILL.md every morning and tells you when a new version adds terminal commands or tool permissions.",
+                                                    "Bấm Lưu ở cuối trang skill. Mỗi sáng SkillRank xem SKILL.md của skill đã lưu và báo khi bản mới thêm lệnh terminal hay quyền công cụ."))
                         .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? 420 : max(420, viewportHeight * 0.80))
                 } else {
-                    SearchField(text: $query, placeholder: L10n.t("Search saved skills"))
+                    SearchField(text: $query, placeholder: L10n.choose("Search watched skills", "Tìm skill đang theo dõi"))
                     if let pair = overlap {
                         CompareHint(first: pair.0, second: pair.1) {
                             selectedPair = pair
@@ -116,9 +117,6 @@ struct SavedView: View {
                             .accessibilityAction(named: Text(L10n.t("Remove from Saved"))) { remove(item) }
                         }
                     }
-                    .padding(.horizontal, SR.Space.s16)
-                    .padding(.vertical, SR.Space.s4)
-                    .srCard()
                     }
                 }
             }
@@ -277,17 +275,23 @@ struct SavedView: View {
         let n = saved.items.count
         guard n > 0 else { return L10n.t("Nothing saved yet") }
         let base = L10n.choose("\(n) skill\(n == 1 ? "" : "s")", "\(n) skill")
+        let onBoard = saved.items.compactMap { item in store.board?.skills.first { $0.key == item.key } }
         let updated = saved.items.filter { item in
             Self.hasNewVersion(item, store.board?.skills.first { $0.key == item.key })
         }.count
-        guard updated > 0 else { return base }
-        return base + L10n.choose(" · \(updated) \(updated == 1 ? "has" : "have") a new version", " · \(updated) có bản mới")
+        if updated > 0 {
+            return base + L10n.choose(" · \(updated) \(updated == 1 ? "has" : "have") a new SKILL.md", " · \(updated) có SKILL.md mới")
+        }
+        // Chỉ nói "đang kiểm hằng ngày" khi bảng thật sự có bản SKILL.md của skill đã lưu.
+        if onBoard.contains(where: { $0.skillMd != nil || !$0.versions.isEmpty }) {
+            return base + L10n.choose(" · SKILL.md checked every day at 7:00", " · SKILL.md được kiểm mỗi ngày lúc 7:00")
+        }
+        return base + L10n.choose(" · version checks start at the next 7:00 run", " · kiểm phiên bản bắt đầu từ lần chạy 7:00 tới")
     }
 
-    /// Có bản mới khi lần sửa cuối của thư mục skill trên GitHub muộn hơn lúc lưu.
+    /// Có bản mới khi SKILL.md có bản được thấy lần đầu sau ngày lưu (sổ phiên bản của bộ gom, 02/01).
     static func hasNewVersion(_ item: SavedSkill, _ skill: BoardSkill?) -> Bool {
-        guard let changed = skill?.github?.lastCommitDate else { return false }
-        return changed > item.operation
+        Evidence.hasNewVersion(savedAt: item.operation, skill: skill)
     }
 }
 
@@ -319,9 +323,9 @@ struct SavedRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var rankText: String {
-        if let rank = boardSkill?.rank { return L10n.choose("#\(rank) today", "#\(rank) hôm nay") }
-        return L10n.t("Not on today's board")
+    /// Figma Watch 606:8583: chỉ lĩnh vực; skill không có trên bảng hôm nay thì nói rõ (không hiện số hạng).
+    private var boardText: String? {
+        boardSkill == nil ? L10n.t("Not on today's board") : nil
     }
 
     private var text: some View {
@@ -335,13 +339,15 @@ struct SavedRow: View {
             }
             // Figma Saved Row (31/12): lĩnh vực theo nhãn bộ gom, rồi "· #N today" hoặc "· Not on today's board".
             let field = (boardSkill?.fields ?? item.fields ?? []).lazy.compactMap(SkillField.init(rawValue:)).first
+            if field != nil || boardText != nil {
             HStack(spacing: SR.Space.s6) {
                 if let field {
                     Circle().fill(field.color).frame(width: 8, height: 8).accessibilityHidden(true)
                 }
-                Text([field.map { L10n.t($0.rawValue) }, rankText].compactMap { $0 }.joined(separator: " · "))
+                Text([field.map { L10n.t($0.rawValue) }, boardText].compactMap { $0 }.joined(separator: " · "))
                     .srFont(.captionRegular)
                     .foregroundStyle(Color.sr.textSecondary)
+            }
             }
             if let notice = safetyNotice {
                 Label(L10n.choose("Safety warning · \(notice.riskyResults.map { "\($0.provider): \($0.status.uppercased())" }.joined(separator: ", "))", "Cảnh báo an toàn · \(notice.riskyResults.map { "\($0.provider): \($0.status.uppercased())" }.joined(separator: ", "))"),

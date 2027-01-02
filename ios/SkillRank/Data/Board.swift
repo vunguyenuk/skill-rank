@@ -18,6 +18,12 @@ struct Board: Codable, Equatable {
     let safety: SafetyStats?
     /// Cảnh báo thật từ bộ gom, độc lập với danh sách skill đang xếp hạng.
     let safetyNotices: [SafetyNotice]
+    /// Phiên bản công thức Hot Score ("hot-v2" từ 02/01: chỉ lượt cài tăng trên skills.sh). nil với bảng cũ.
+    var scoreFormula: String? = nil
+    /// Top lâu năm của skills.sh không có trên bảng hôm nay, kèm lý do (bộ gom 02/01).
+    var coverage: [CoverageEntry] = []
+    /// Mô hình đã đếm token SKILL.md; nil khi bộ gom không đếm được skill nào.
+    var tokenModel: String? = nil
 
     init(date: String, generatedAt: String, firstDay: Bool, comparedTo: String?, skills: [BoardSkill],
          missing: [MissingSource], safety: SafetyStats?, safetyNotices: [SafetyNotice] = []) {
@@ -35,6 +41,9 @@ struct Board: Codable, Equatable {
         missing = (try? c.decode(Lossy<MissingSource>.self, forKey: .missing).items) ?? []
         safety = c.value(.safety, default: nil)
         safetyNotices = (try? c.decode(Lossy<SafetyNotice>.self, forKey: .safetyNotices).items) ?? []
+        scoreFormula = c.value(.scoreFormula, default: nil)
+        coverage = (try? c.decode(Lossy<CoverageEntry>.self, forKey: .coverage).items) ?? []
+        tokenModel = c.value(.tokenModel, default: nil)
     }
 
     var revision: BoardRevision? { BoardRevision(day: date, generatedAt: generatedAt) }
@@ -131,7 +140,33 @@ struct BoardSkill: Codable, Equatable, Identifiable {
     /// Fork, giấy phép, commit cuối, người đóng góp, đọc từ GitHub (bộ gom 31/12). Phần nào thiếu thì app ẩn dòng đó.
     let github: RepoFacts?
 
+    // Bằng chứng thẩm định (bộ gom 02/01, src/board.ts). Bảng cũ không có: app ghi "chưa kiểm", không đoán.
+    /// Mã ổn định: kho + thư mục + tên.
+    var skillId: String? = nil
+    var skillPath: String? = nil
+    /// Ngày của số lượt cài (giờ Việt Nam); khác ngày bảng khi skills.sh lỗi và số được giữ từ hôm trước.
+    var installsAt: String? = nil
+    /// Sao của cả kho; chỉ để xem, không dùng xếp hạng.
+    var repoStars: Int? = nil
+    var repoStarsAt: String? = nil
+    var maintenance: Maintenance? = nil
+    var skillMd: SkillMdVersion? = nil
+    var signals: SignalReport? = nil
+    var scans: SkillScans? = nil
+    /// Các bản SKILL.md đã thấy, mới nhất trước.
+    var versions: [SkillVersion] = []
+    var descriptionTokens: Int? = nil
+    var skillMdTokens: Int? = nil
+
     var id: String { key }
+
+    enum CodingKeys: String, CodingKey {
+        case rank, key, name, repo, url, description, fields, gain, gainBasis, installs, stars, prs7d, prDays7d
+        case discussion, sources, score, rankChange, safety, isNew, mentions, mentionCount, size, audit, skillFile, github
+        case skillId, skillPath, installsAt, maintenance, skillMd, signals, scans, versions, descriptionTokens, skillMdTokens
+        case repoStars = "repo_stars"
+        case repoStarsAt = "repo_stars_at"
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -160,6 +195,18 @@ struct BoardSkill: Codable, Equatable, Identifiable {
         audit = c.value(.audit, default: nil)
         skillFile = c.value(.skillFile, default: nil)
         github = c.value(.github, default: nil)
+        skillId = c.value(.skillId, default: nil)
+        skillPath = c.value(.skillPath, default: nil)
+        installsAt = c.value(.installsAt, default: nil)
+        repoStars = c.value(.repoStars, default: nil)
+        repoStarsAt = c.value(.repoStarsAt, default: nil)
+        maintenance = c.value(.maintenance, default: nil)
+        skillMd = c.value(.skillMd, default: nil)
+        signals = c.value(.signals, default: nil)
+        scans = c.value(.scans, default: nil)
+        versions = (try? c.decodeIfPresent(Lossy<SkillVersion>.self, forKey: .versions))?.map(\.items) ?? []
+        descriptionTokens = c.value(.descriptionTokens, default: nil)
+        skillMdTokens = c.value(.skillMdTokens, default: nil)
     }
 
     var isUnchecked: Bool { safety != "checked" }
@@ -300,6 +347,8 @@ enum SourceInfo {
         "claude-skills-hub": "Skills Hub",
         "claude-marketplaces": "Marketplaces",
         "aiuxplayground": "AI UX Playground",
+        "anthropic-count-tokens": "Token count",
+        "skill-versions": "SKILL.md version log",
     ]
 
     /// Chỉ hai nguồn có logo: GitHub (được dùng khi báo có lấy dữ liệu từ GitHub, giữ nguyên hình, chỉ trắng hoặc đen)
@@ -354,5 +403,133 @@ struct BoardHistory: Codable, Equatable {
         var installs: Int? = nil
         var gain: Double? = nil
         var gainBasis: String? = nil
+    }
+}
+
+// MARK: - Bằng chứng thẩm định (bộ gom 02/01)
+
+/// Duy trì theo riêng thư mục skill trên GitHub (src/sources/repofacts.ts).
+struct Maintenance: Codable, Equatable {
+    /// "known" hoặc "unknown".
+    let status: String
+    let reason: String?
+    let path: String?
+    let lastCommit: String?
+    let commits90d: Int?
+    let commits90dMore: Bool
+    let sourceUrl: String?
+    let checkedAt: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        status = c.value(.status, default: "unknown")
+        reason = c.value(.reason, default: nil)
+        path = c.value(.path, default: nil)
+        lastCommit = c.value(.lastCommit, default: nil)
+        commits90d = c.value(.commits90d, default: nil)
+        commits90dMore = c.value(.commits90dMore, default: false)
+        sourceUrl = c.value(.sourceUrl, default: nil)
+        checkedAt = c.value(.checkedAt, default: nil)
+    }
+}
+
+/// Bản SKILL.md đang thấy: dấu vân tay, ngày thấy lần đầu, link file.
+struct SkillMdVersion: Codable, Equatable {
+    let fingerprint: String
+    let firstSeen: String
+    let path: String
+    let sourceUrl: String?
+}
+
+/// Một bản SKILL.md trong sổ phiên bản (src/versions.ts).
+struct SkillVersion: Codable, Equatable {
+    let fingerprint: String
+    let firstSeen: String
+    let path: String
+    let descriptionTokens: Int?
+    let skillMdTokens: Int?
+    /// Số dòng khớp theo từng loại dấu hiệu trong bản này.
+    let signalCounts: [String: Int]?
+    /// allowed-tools của bản này; nil khi bộ gom ghi bản này trước ngày có trường này.
+    let allowedTools: [String]?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        fingerprint = try c.decode(String.self, forKey: .fingerprint)
+        firstSeen = try c.decode(String.self, forKey: .firstSeen)
+        path = c.value(.path, default: "")
+        descriptionTokens = c.value(.descriptionTokens, default: nil)
+        skillMdTokens = c.value(.skillMdTokens, default: nil)
+        signalCounts = c.value(.signalCounts, default: nil)
+        allowedTools = c.value(.allowedTools, default: nil)
+    }
+}
+
+/// Dấu hiệu "skill đụng tới đâu" kèm dòng trích (src/sources/signals.ts). Không phải kết luận.
+struct SignalReport: Codable, Equatable {
+    let checked: [String]
+    let counts: [String: Int]
+    let hits: [SignalHit]
+    let files: [String]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        checked = c.value(.checked, default: [])
+        counts = c.value(.counts, default: [:])
+        hits = (try? c.decodeIfPresent(Lossy<SignalHit>.self, forKey: .hits))?.map(\.items) ?? []
+        files = c.value(.files, default: [])
+    }
+}
+
+struct SignalHit: Codable, Equatable {
+    let kind: String
+    let file: String
+    let line: Int
+    let quote: String
+}
+
+/// Kết quả riêng của từng dịch vụ quét mà trang skills.sh đang hiện. Không bao giờ gộp thành "an toàn".
+struct SkillScans: Codable, Equatable {
+    /// "audited", "not-audited" hoặc "unknown".
+    let state: String
+    let reason: String?
+    let results: [AuditResult]
+    let sourceUrl: String?
+    let checkedAt: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        state = c.value(.state, default: "unknown")
+        reason = c.value(.reason, default: nil)
+        results = (try? c.decodeIfPresent(Lossy<AuditResult>.self, forKey: .results))?.map(\.items) ?? []
+        sourceUrl = c.value(.sourceUrl, default: nil)
+        checkedAt = c.value(.checkedAt, default: nil)
+    }
+}
+
+/// Skill trong top lâu năm của skills.sh nhưng không có trên bảng hôm nay, kèm lý do.
+struct CoverageEntry: Codable, Equatable, Identifiable {
+    let skillsShId: String
+    let key: String
+    let name: String
+    let repo: String?
+    let installs: Int
+    let allTimeRank: Int
+    /// "ranked-below", "scan-flagged" hoặc "install-pattern".
+    let reason: String
+    let sourceUrl: String?
+
+    var id: String { key }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        skillsShId = c.value(.skillsShId, default: "")
+        key = try c.decode(String.self, forKey: .key)
+        name = try c.decode(String.self, forKey: .name)
+        repo = c.value(.repo, default: nil)
+        installs = try c.decode(Int.self, forKey: .installs)
+        allTimeRank = c.value(.allTimeRank, default: 0)
+        reason = c.value(.reason, default: "ranked-below")
+        sourceUrl = c.value(.sourceUrl, default: nil)
     }
 }

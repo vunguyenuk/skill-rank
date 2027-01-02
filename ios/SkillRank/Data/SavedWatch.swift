@@ -79,6 +79,40 @@ enum SavedWatch {
         return (alerts, next)
     }
 
+    /// Bản SKILL.md đã thấy lần trước của từng skill đã lưu: khóa skill → dấu vân tay.
+    typealias VersionSeen = [String: String]
+
+    /// Skill đã lưu có bản SKILL.md mới (dấu vân tay khác lần trước) mà bản mới thêm dòng lệnh terminal
+    /// hoặc xin thêm quyền công cụ (allowed-tools). Đo bằng sổ phiên bản bộ gom gắn trên bảng; lần đầu thấy chỉ ghi nhớ.
+    static func checkVersions(board: Board, savedKeys: [String], seen: VersionSeen) -> (alerts: [Alert], seen: VersionSeen) {
+        var next = seen.filter { savedKeys.contains($0.key) }
+        var alerts: [Alert] = []
+        for key in Set(savedKeys).sorted() {
+            guard let skill = board.skills.first(where: { $0.key == key }),
+                  let current = skill.skillMd?.fingerprint ?? skill.versions.first?.fingerprint else { continue }
+            let previous = seen[key]
+            next[key] = current
+            guard let previous, previous != current,
+                  let newVersion = skill.versions.first(where: { $0.fingerprint == current }),
+                  let oldVersion = skill.versions.first(where: { $0.fingerprint == previous }) else { continue }
+            let change = Evidence.versionChange(from: oldVersion, to: newVersion)
+            guard change.addsRisk else { continue }
+            var parts: [String] = []
+            if change.addedTerminalLines > 0 {
+                let n = change.addedTerminalLines
+                parts.append(L10n.choose("\(n) more terminal command line\(n == 1 ? "" : "s")", "thêm \(n) dòng lệnh terminal"))
+            }
+            if !change.addedTools.isEmpty {
+                parts.append(L10n.choose("asks for new tools: ", "xin thêm quyền: ") + change.addedTools.joined(separator: ", "))
+            }
+            alerts.append(Alert(skillKey: key, boardDate: board.date,
+                                title: L10n.choose("New SKILL.md: \(skill.name)", "SKILL.md mới: \(skill.name)"),
+                                body: L10n.choose("The new version ", "Bản mới ") + parts.joined(separator: L10n.choose(" and ", " và "))
+                                    + L10n.choose(". Read it in Watch before you update.", ". Xem trong mục Theo dõi trước khi cập nhật.")))
+        }
+        return (alerts, next)
+    }
+
     private static func rankOf(_ status: String) -> Int {
         switch status.lowercased() {
         case "fail": return 2
@@ -108,10 +142,18 @@ enum SavedWatch {
     struct DeliveryState: Codable, Equatable {
         var seen: Seen = [:]
         var pending: [String: Alert] = [:]
+        /// Tuỳ chọn để đọc được trạng thái đã lưu của bản app trước (chưa có hai trường này).
+        var versionSeen: VersionSeen? = nil
+        var pendingVersions: [String: Alert]? = nil
 
         mutating func observe(board: Board, savedKeys: [String], enabled: Bool) {
             let result = SavedWatch.check(board: board, savedKeys: savedKeys, seen: seen)
             seen = result.seen
+            let versions = SavedWatch.checkVersions(board: board, savedKeys: savedKeys, seen: versionSeen ?? [:])
+            versionSeen = versions.seen
+            var outbox = (pendingVersions ?? [:]).filter { savedKeys.contains($0.key) }
+            for alert in versions.alerts { outbox[alert.skillKey] = alert }
+            pendingVersions = enabled ? outbox : [:]
             guard enabled else { pending = [:]; return }
             pending = pending.filter { key, _ in
                 savedKeys.contains(key) && (seen[key]?.values.contains { ["warn", "fail"].contains($0) } ?? false)
@@ -129,6 +171,10 @@ enum SavedWatch {
 
         mutating func delivered(_ alert: Alert) {
             if pending[alert.skillKey] == alert { pending[alert.skillKey] = nil }
+        }
+
+        mutating func deliveredVersion(_ alert: Alert) {
+            if pendingVersions?[alert.skillKey] == alert { pendingVersions?[alert.skillKey] = nil }
         }
     }
 
@@ -200,6 +246,23 @@ enum SavedWatch {
             } catch {
                 // Outbox remains durable; the next active/background refresh retries.
                 logger.error("Safety alert scheduling failed: \(error.localizedDescription, privacy: .private)")
+            }
+        }
+        for alert in (state.pendingVersions ?? [:]).values.sorted(by: { $0.skillKey < $1.skillKey }) {
+            guard isEnabled else { return }
+            let content = UNMutableNotificationContent()
+            content.title = alert.title
+            content.body = alert.body
+            content.sound = .default
+            content.userInfo = ["skillKey": alert.skillKey]
+            let id = "skillrank.saved-version.\(alert.skillKey).\(alert.boardDate)"
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+            do {
+                try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
+                state.deliveredVersion(alert)
+                _ = persist(state)
+            } catch {
+                logger.error("Version alert scheduling failed: \(error.localizedDescription, privacy: .private)")
             }
         }
     }

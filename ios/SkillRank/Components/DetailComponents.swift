@@ -273,13 +273,16 @@ struct DailyChart: View {
     let subtitle: String
     /// Câu ghi chú dưới cột (ví dụ điểm trước 23/12 bị bỏ vì công thức cũ).
     var note: String?
+    var title: String = L10n.t("Hot score per day")
+    var emptyText: String = L10n.choose("No score history yet.", "Chưa có lịch sử điểm.")
+    var gapText: String = L10n.t("Gaps indicate days with no available score.")
 
     private var window: ScorePlotWindow { ScorePlotWindow(series) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
             VStack(alignment: .leading, spacing: SR.Space.s4) {
-                Text(L10n.t("Hot score per day"))
+                Text(title)
                     .srFont(.labelMD)
                     .foregroundStyle(Color.sr.textPrimary)
                 Text(subtitle)
@@ -287,7 +290,7 @@ struct DailyChart: View {
                     .foregroundStyle(Color.sr.textSecondary)
             }
             if window.values.isEmpty {
-                Text(L10n.choose("No score history yet.", "Chưa có lịch sử điểm."))
+                Text(emptyText)
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 64)
@@ -295,7 +298,7 @@ struct DailyChart: View {
                 trendLine
                 axisLabels
                 if window.values.contains(where: { $0 == nil }) {
-                    Text(L10n.t("Gaps indicate days with no available score."))
+                    Text(gapText)
                         .srFont(.captionRegular)
                         .foregroundStyle(Color.sr.textSecondary)
                 }
@@ -314,8 +317,9 @@ struct DailyChart: View {
     private var accessibleSummary: String {
         let count = window.values.compactMap { $0 }.count
         let gap = window.values.contains { $0 == nil }
-        let base = L10n.choose("Hot score per day. \(subtitle). \(count) of the displayed \(window.values.count) days have a score.", "Điểm xu hướng theo ngày. \(subtitle). Có điểm trong \(count)/\(window.values.count) ngày hiển thị.")
-        return base + (gap ? " " + L10n.t("Gaps indicate days with no available score.") : "") + (note.map { " " + $0 } ?? "")
+        if window.values.isEmpty { return "\(title). \(subtitle). \(emptyText)" + (note.map { " " + $0 } ?? "") }
+        let base = L10n.choose("\(title). \(subtitle). \(count) of the displayed \(window.values.count) days have a number.", "\(title). \(subtitle). Có số trong \(count)/\(window.values.count) ngày hiển thị.")
+        return base + (gap ? " " + gapText : "") + (note.map { " " + $0 } ?? "")
     }
 
     private func dateLabel(_ date: String) -> String {

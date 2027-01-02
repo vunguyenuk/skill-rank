@@ -14,8 +14,8 @@ struct CompareView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var tickHeight: CGFloat = 16
 
-    /// Ngày đổi công thức điểm: biểu đồ chỉ dùng các ngày từ đây.
-    private let scoreFormulaSince = "2026-12-23"
+    /// Ngày bắt đầu công thức hot-v2 (chỉ lượt cài tăng trên skills.sh): điểm trước ngày này tính khác nên không vẽ chung.
+    private let scoreFormulaSince = "2027-01-02"
 
     private var a: BoardSkill? { store.board?.skills.first { $0.key == first.key } }
     private var b: BoardSkill? { store.board?.skills.first { $0.key == second.key } }
@@ -24,11 +24,12 @@ struct CompareView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: SR.Space.s20) {
-                    BackButton(title: L10n.t("Saved")) { dismiss() }
+                    BackButton(title: L10n.choose("Watch", "Theo dõi")) { dismiss() }
                     ScreenHeader(title: L10n.t("Compare"),
                                  summary: shared.isEmpty ? L10n.choose("Review both skills before choosing what to keep.", "Xem cả hai skill trước khi chọn giữ lại.") : L10n.choose("Shared terms: \(Overlap.list(shared)). Compare both before deciding.", "Từ khóa chung: \(Overlap.list(shared)). So sánh trước khi quyết định."))
                     VStack(alignment: .leading, spacing: SR.Space.s16) {
                         scoreCard
+                        evidenceCard
                         // Figma 347:8992 (31/12): thẻ "How they differ" ngay sau thẻ điểm.
                         if let a, let b { CompareNotesCard(first: first, second: second, a: a, b: b) }
                         headToHead
@@ -124,9 +125,8 @@ struct CompareView: View {
     }
 
     private func metaLine(_ item: SavedSkill, board: BoardSkill?) -> String {
-        let publisher = board?.publisher ?? item.publisher
-        let rank = board.map { "#\($0.rank)" }
-        return [publisher, rank].compactMap { $0 }.joined(separator: " · ")
+        // Không hiện số hạng (Vu bỏ số hạng khỏi thiết kế thẩm định, 02/01).
+        board?.publisher ?? item.publisher ?? ""
     }
 
     // MARK: - Đối đầu
@@ -140,30 +140,86 @@ struct CompareView: View {
         let textB: String
         /// Độ dài skill không tính thắng thua.
         var scored = true
+        var knownA = true
+        var knownB = true
     }
 
+    /// Cùng một thang cho cả hai skill. Một bên không có số thì ghi "Unknown", không vẽ vạch và không coi là 0.
+    /// Cả hai bên đều không có số thì bỏ hàng đó.
     private var rows: [Row] {
-        guard let a, let b else { return [] }
         var out: [Row] = []
-        if a.gainBasis != "none", b.gainBasis != "none" {
-            out.append(Row(id: "gain", label: L10n.t("Install growth today"), a: a.gain, b: b.gain,
-                           textA: signed(Int(a.gain)), textB: signed(Int(b.gain))))
+        func add(_ id: String, _ label: String, _ va: Double?, _ vb: Double?, _ text: (Double) -> String, scored: Bool = true) {
+            guard va != nil || vb != nil else { return }
+            out.append(Row(id: id, label: label, a: va ?? 0, b: vb ?? 0,
+                           textA: va.map(text) ?? unknownText, textB: vb.map(text) ?? unknownText,
+                           scored: scored, knownA: va != nil, knownB: vb != nil))
         }
-        if let ia = a.installs, let ib = b.installs {
-            out.append(Row(id: "installs", label: L10n.t("Total installs"), a: Double(ia), b: Double(ib),
-                           textA: ScoreText.grouped(ia), textB: ScoreText.grouped(ib)))
-        }
-        out.append(Row(id: "sources", label: L10n.t("Listed in sources"), a: Double(a.sources.count), b: Double(b.sources.count),
-                       textA: "\(a.sources.count)", textB: "\(b.sources.count)"))
-        if let ra = a.rankChange, let rb = b.rankChange {
-            out.append(Row(id: "moved", label: L10n.t("Places moved up"), a: Double(ra), b: Double(rb),
-                           textA: signed(ra), textB: signed(rb)))
-        }
-        if let wa = a.size?.words, let wb = b.size?.words {
-            out.append(Row(id: "length", label: L10n.t("Length when loaded · shorter uses less room"), a: Double(wa), b: Double(wb),
-                           textA: L10n.choose("\(ScoreText.grouped(wa)) words", "\(ScoreText.grouped(wa)) từ"), textB: L10n.choose("\(ScoreText.grouped(wb)) words", "\(ScoreText.grouped(wb)) từ"), scored: false))
-        }
+        add("gain", L10n.t("Install growth today"),
+            a.flatMap { $0.gainBasis == "installs" ? $0.gain : nil }, b.flatMap { $0.gainBasis == "installs" ? $0.gain : nil },
+            { signed(Int($0)) })
+        add("installs", L10n.t("Total installs"), a?.installs.map { Double($0) }, b?.installs.map { Double($0) },
+            { ScoreText.grouped(Int($0)) })
+        add("commits", L10n.choose("Changes to the skill folder, 90 days", "Số lần sửa thư mục skill, 90 ngày"),
+            a?.maintenance?.commits90d.map { Double($0) }, b?.maintenance?.commits90d.map { Double($0) },
+            { ScoreText.grouped(Int($0)) })
+        add("stars", L10n.choose("GitHub stars of the whole repository", "Sao GitHub của cả kho"),
+            a?.repoStars.map { Double($0) }, b?.repoStars.map { Double($0) }, { ScoreText.grouped(Int($0)) })
+        add("tokens", L10n.choose("SKILL.md size in tokens · smaller uses less room", "Cỡ SKILL.md tính bằng token · nhỏ hơn thì tốn ít chỗ hơn"),
+            a?.skillMdTokens.map { Double($0) }, b?.skillMdTokens.map { Double($0) },
+            { L10n.choose("\(ScoreText.grouped(Int($0))) tokens", "\(ScoreText.grouped(Int($0))) token") }, scored: false)
+        add("length", L10n.t("Length when loaded · shorter uses less room"),
+            a?.size.map { Double($0.words) }, b?.size.map { Double($0.words) },
+            { L10n.choose("\(ScoreText.grouped(Int($0))) words", "\(ScoreText.grouped(Int($0))) từ") }, scored: false)
         return out
+    }
+
+    private var unknownText: String { L10n.choose("Unknown", "Không rõ") }
+
+    // MARK: - Bằng chứng, cùng thang
+
+    /// Bốn ô bằng chứng của hai skill đặt cạnh nhau. Skill không có trên bảng hôm nay thì mọi ô là "Unknown".
+    private var evidenceCard: some View {
+        let factsA = a.map(Evidence.all)
+        let factsB = b.map(Evidence.all)
+        let titles = [L10n.choose("Safety", "An toàn"), L10n.choose("Maintenance", "Duy trì"),
+                      L10n.choose("Compatibility", "Tương thích"), L10n.choose("Tested by SkillRank", "SkillRank đã thử")]
+        return VStack(alignment: .leading, spacing: SR.Space.s16) {
+            Text(L10n.choose("BEFORE YOU INSTALL", "TRƯỚC KHI CÀI"))
+                .srFont(.monoLabel)
+                .foregroundStyle(Color.sr.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
+                VStack(alignment: .leading, spacing: SR.Space.s6) {
+                    Text(title)
+                        .srFont(.captionRegular)
+                        .foregroundStyle(Color.sr.textSecondary)
+                    HStack(alignment: .top, spacing: SR.Space.s12) {
+                        evidenceSide(factsA?[index], name: first.name)
+                        evidenceSide(factsB?[index], name: second.name)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text(L10n.choose("Separate facts, not a winner. Unknown means SkillRank has no data, not zero.",
+                             "Các dữ kiện riêng, không phân thắng thua. Không rõ nghĩa là SkillRank chưa có dữ liệu, không phải bằng 0."))
+                .srFont(.captionRegular)
+                .foregroundStyle(Color.sr.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(SR.Space.s16)
+        .srOverlayCard()
+    }
+
+    private func evidenceSide(_ fact: EvidenceFact?, name: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: SR.Space.s6) {
+            EvidenceDot(level: fact?.level ?? .unknown)
+            Text(fact?.value ?? L10n.t("Not on today’s board"))
+                .srFont(.bodySM)
+                .foregroundStyle(Color.sr.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityLabel("\(name): \(fact?.value ?? L10n.t("Not on today’s board"))")
     }
 
     private func signed(_ n: Int) -> String {
@@ -203,9 +259,9 @@ struct CompareView: View {
     /// FIG-03: the same scale is used for both series within each metric. Tick meters
     /// depict non-negative magnitude only; the actual signed value is always displayed.
     private func rowView(_ row: Row) -> some View {
-        let largest = max(max(row.a, row.b), 0)
-        let fa = largest > 0 ? max(row.a, 0) / largest : 0
-        let fb = largest > 0 ? max(row.b, 0) / largest : 0
+        let largest = max(max(row.knownA ? row.a : 0, row.knownB ? row.b : 0), 0)
+        let fa = largest > 0 && row.knownA ? max(row.a, 0) / largest : 0
+        let fb = largest > 0 && row.knownB ? max(row.b, 0) / largest : 0
         return VStack(alignment: .leading, spacing: SR.Space.s6) {
             Text(row.label)
                 .srFont(.captionRegular)

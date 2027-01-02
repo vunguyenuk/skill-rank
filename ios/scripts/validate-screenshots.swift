@@ -12,9 +12,9 @@ guard !paths.isEmpty else {
 }
 let smokeMarkers: [String: [String]] = [
     "welcome-dark": ["skillrank", "get started"],
-    "today-dark": ["today", "search skills"],
+    "today-dark": ["explore", "hot today"],
     "skill-detail-dark": ["done", "before you install"],
-    "saved-compare-hint-dark": ["saved", "compare them"],
+    "saved-compare-hint-dark": ["watch", "compare them"],
     "compare-dark": ["compare", "how they differ"],
     "compare-bottom-dark": ["hot score per day", "of history", "keep"],
     "share-card": ["skillrank", "hot score"]
@@ -71,7 +71,7 @@ func check(_ path: String) -> (Bool, String) {
     // skip scrolled content and overlays where unrelated orange could fool this check.
     let tabAccentShots = ["ui-today-dark-after-appearance", "ui-today-light-matched", "ui-saved-empty-light", "ui-settings-dark"]
     if tabAccentShots.contains(name) {
-        let region = samples(image, x: 0.29...0.71, y: 0.91...0.98)
+        let region = samples(image, x: 0.04...0.96, y: 0.91...0.98)  // 4 tabs (02/01): Explore sits left, Settings right
         let ember = region.filter {
             $0.redComponent > 0.40 && $0.redComponent > $0.greenComponent * 1.30 &&
             $0.greenComponent > $0.blueComponent * 1.12
