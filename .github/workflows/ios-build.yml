@@ -348,7 +348,7 @@ jobs:
           visit(json.loads((src / 'manifest.json').read_text()))
           PY
           fi
-          for f in shots/ui-skill-detail-dark.png shots/ui-settings-light.png shots/ui-today-vietnamese-dark.png; do
+          for f in shots/ui-skill-detail-dark.png shots/ui-settings-light.png shots/ui-today-vietnamese-dark.png shots/today-dark.png shots/skill-detail-dark.png shots/saved-compare-hint-dark.png; do
             [ -f "$f" ] && cp "$f" review/
           done
           if [ -n "${SIMULATOR_UDID:-}" ]; then

@@ -319,8 +319,10 @@ struct EvidenceSkillRow: View {
 
     @ViewBuilder
     private func dots(_ safety: EvidenceFact, _ maintenance: EvidenceFact, _ compatibility: EvidenceFact) -> some View {
-        dot(safety.level, safety.level == .unknown ? L10n.choose("Safety not checked", "Chưa kiểm an toàn") : safety.title)
-        dot(maintenance.level, maintenance.level == .unknown ? L10n.choose("Maintenance unknown", "Chưa rõ duy trì") : maintenance.title)
+        // Figma 600:1768: một hàng "Safety · Maintenance · Compatibility unknown". Chưa biết thì chấm là vòng rỗng
+        // (khác hình, không chỉ khác màu); chữ đầy đủ nằm trong nhãn đọc màn hình của cả dòng.
+        dot(safety.level, safety.title)
+        dot(maintenance.level, maintenance.title)
         dot(compatibility.level, compatibility.level == .unknown ? L10n.choose("Compatibility unknown", "Chưa rõ tương thích") : compatibility.title)
     }
 

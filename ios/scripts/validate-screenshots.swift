@@ -71,7 +71,7 @@ func check(_ path: String) -> (Bool, String) {
     // skip scrolled content and overlays where unrelated orange could fool this check.
     let tabAccentShots = ["ui-today-dark-after-appearance", "ui-today-light-matched", "ui-saved-empty-light", "ui-settings-dark"]
     if tabAccentShots.contains(name) {
-        let region = samples(image, x: 0.29...0.71, y: 0.91...0.98)
+        let region = samples(image, x: 0.04...0.96, y: 0.91...0.98)  // 4 tabs (02/01): Explore sits left, Settings right
         let ember = region.filter {
             $0.redComponent > 0.40 && $0.redComponent > $0.greenComponent * 1.30 &&
             $0.greenComponent > $0.blueComponent * 1.12
