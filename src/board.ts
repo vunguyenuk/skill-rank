@@ -337,7 +337,8 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
     if (onBoard.has(s.key)) return [];
     const verdict = observations.get(s.skillsShId!)?.verdict;
     const flagged = verdict === 'flagged' || notices.has(s.key) || blockedIds.has(s.skillsShId!);
-    const pattern = verdict !== 'pass' && (s.burst || s.cluster || s.webSource);
+    // Giống screen(): không đủ pass mà có dấu hiệu bơm số, hoặc đủ pass mà vừa burst vừa cluster, đều bị bỏ vì dấu hiệu bơm số.
+    const pattern = (verdict !== 'pass' && (s.burst || s.cluster || s.webSource)) || (verdict === 'pass' && s.burst && s.cluster);
     const idx = hotIndex.get(s.key);
     const c = candidates[idx ?? -1];
     return [{ skillsShId: s.skillsShId!, key: s.key, name: s.name, ...(s.repo ? { repo: s.repo } : {}), installs: s.installs!, allTimeRank: i + 1,
