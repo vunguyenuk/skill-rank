@@ -72,7 +72,7 @@ struct SearchView: View {
         }
         let n = matches.count
         if trimmed.isEmpty, field != nil {
-            return L10n.choose("\(n) skill\(n == 1 ? "" : "s") in this field on today’s board", "\(n) skill thuộc lĩnh vực này trong bảng hôm nay")
+            return L10n.choose("\(n) skill\(n == 1 ? "" : "s") in this field", "\(n) skill thuộc lĩnh vực này")
         }
         if trimmed.isEmpty {
             return L10n.choose("Search by what you want to do · \(board.skills.count) skills on today’s board",

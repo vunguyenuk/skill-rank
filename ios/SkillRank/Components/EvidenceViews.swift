@@ -239,7 +239,8 @@ struct HotScoreCard: View {
                        subtitle: chartSubtitle,
                        note: nil,
                        title: L10n.choose("Installs gained per day", "Lượt cài tăng mỗi ngày"),
-                       emptyText: L10n.choose("No daily install numbers yet.", "Chưa có số lượt cài theo ngày."))
+                       emptyText: L10n.choose("No daily install numbers yet.", "Chưa có số lượt cài theo ngày."),
+                       gapText: L10n.choose("Gaps are days with no daily install number.", "Chỗ trống là ngày không có số lượt cài."))
         }
     }
 

@@ -275,6 +275,7 @@ struct DailyChart: View {
     var note: String?
     var title: String = L10n.t("Hot score per day")
     var emptyText: String = L10n.choose("No score history yet.", "Chưa có lịch sử điểm.")
+    var gapText: String = L10n.t("Gaps indicate days with no available score.")
 
     private var window: ScorePlotWindow { ScorePlotWindow(series) }
 
@@ -297,7 +298,7 @@ struct DailyChart: View {
                 trendLine
                 axisLabels
                 if window.values.contains(where: { $0 == nil }) {
-                    Text(L10n.t("Gaps indicate days with no available score."))
+                    Text(gapText)
                         .srFont(.captionRegular)
                         .foregroundStyle(Color.sr.textSecondary)
                 }
@@ -318,7 +319,7 @@ struct DailyChart: View {
         let gap = window.values.contains { $0 == nil }
         if window.values.isEmpty { return "\(title). \(subtitle). \(emptyText)" + (note.map { " " + $0 } ?? "") }
         let base = L10n.choose("\(title). \(subtitle). \(count) of the displayed \(window.values.count) days have a number.", "\(title). \(subtitle). Có số trong \(count)/\(window.values.count) ngày hiển thị.")
-        return base + (gap ? " " + L10n.t("Gaps indicate days with no available score.") : "") + (note.map { " " + $0 } ?? "")
+        return base + (gap ? " " + gapText : "") + (note.map { " " + $0 } ?? "")
     }
 
     private func dateLabel(_ date: String) -> String {
