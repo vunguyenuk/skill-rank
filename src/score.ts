@@ -1,10 +1,14 @@
-// Bước A3 · điểm "đang lên". Theo kế hoạch: mức tăng 24 giờ, cộng thảo luận, cộng độ đều của PR.
-// Dùng log để một skill rất lớn không đè hết; các hệ số là mặc định ban đầu, chỉnh lại sau 30 ngày có số thật.
+// Bước A3 · điểm "đang lên" (Hot Score).
+// hot-v2 (kế hoạch 01/01, Vu duyệt 02/01): chỉ còn lượt cài tăng trong ngày trên skills.sh, ln(1 + mức tăng).
+// Bỏ khỏi công thức: thảo luận, số ngày có PR, số nơi liệt kê, và mức tăng sao của kho. Các số đó vẫn được ghi lại,
+// chỉ không cộng vào điểm. Bảng ghi scoreFormula để điểm khác công thức không bị đem so với nhau.
 import type { MergedSkill } from './merge.ts';
 import type { SourceId } from './types.ts';
 import { tagFields, type Field } from './fields.ts';
 
-export const WEIGHTS = { gain: 1, discussion: 0.5, prRegularity: 1, extraSource: 0.25 };
+export const SCORE_FORMULA = 'hot-v2';
+/** Công thức cũ hot-v1 (22/12 tới 01/01): ln(1+mức tăng) + 0.5·ln(1+thảo luận) + ngày có PR/7 + 0.25·(số nguồn − 1). */
+export const WEIGHTS = { gain: 1 };
 
 /** Số của skill trong bảng hôm qua, theo khóa gộp. Bước A4 lưu và đưa vào. */
 /** Ngày của từng số (installsAt, starsAt) để tính đúng khi số được mang sang từ ngày trước. */
@@ -24,17 +28,12 @@ export function scoreSkill(s: MergedSkill, prev?: Previous[string], pr?: PrActiv
   let gainBasis: GainBasis = 'none';
   // Chỉ một cách: tổng hôm nay trừ tổng hôm qua. Chưa có số hôm qua thì gain = 0, gainBasis = 'none' (không nhân số theo giờ lên).
   if (prev?.installs !== undefined && s.installs !== undefined) { gain += Math.max(0, s.installs - prev.installs) / daysSince(prev.installsAt); gainBasis = 'day'; }
-  // Sao là của cả kho: chỉ tính khi kho có một skill, skill không có lượt cài riêng, và hai ngày lấy sao cùng một nguồn.
-  const sameStarSource = prev?.starsFrom === undefined || prev.starsFrom === s.starsFrom;
-  if (!s.repoShared && s.installs === undefined && sameStarSource && prev?.stars !== undefined && s.stars !== undefined) {
-    gain += Math.max(0, s.stars - prev.stars) / daysSince(prev.starsAt); gainBasis = 'day';
-  }
+  // hot-v2: sao của kho không còn tính vào mức tăng.
   gain = Math.round(gain);
   const discussion = s.mentions.reduce((sum, m) => sum + 1 + m.points + 2 * m.comments, 0);
   const prs7d = pr?.prs7d ?? 0;
   const prDays7d = pr?.prDays7d ?? 0;
-  const score = WEIGHTS.gain * Math.log1p(gain) + WEIGHTS.discussion * Math.log1p(discussion)
-    + WEIGHTS.prRegularity * (prDays7d / 7) + WEIGHTS.extraSource * Math.max(0, s.sources.length - 1);
+  const score = WEIGHTS.gain * Math.log1p(gain);
   return { gain, gainBasis, discussion, prs7d, prDays7d, score };
 }
 
@@ -50,7 +49,8 @@ export function rankSkills(skills: MergedSkill[], o: { previous?: Previous; prev
   return skills
     .map((s) => ({ ...s, ...scoreSkill(s, lookup(o.previous, s), s.repo ? o.prActivity?.get(s.repo) : undefined, { today: o.today, days: o.previousDays }),
       fields: fieldsOf(s) }))
-    .sort((a, b) => b.score - a.score || b.gain - a.gain || (b.stars ?? -1) - (a.stars ?? -1) || a.name.localeCompare(b.name));
+    // Bằng điểm thì xếp theo tên: sao của kho không dùng để xếp hạng (kế hoạch 01/01).
+    .sort((a, b) => b.score - a.score || b.gain - a.gain || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
 }
 
 /** Số hôm qua của skill: theo khóa chính, không có thì theo khóa phụ. */

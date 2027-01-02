@@ -1,8 +1,10 @@
 // Độ dài thật của skill: đọc file SKILL.md trong kho GitHub và đếm chữ.
 // Đây là phần Claude đọc vào khi dùng skill, nên app ghi là "Length when loaded".
 // Chỉ ghi số đếm được từ file thật; không tìm ra file thì để trống, không ước lượng.
+import { createHash } from 'node:crypto';
 import type { Fetcher } from '../types.ts';
 import { getJson, getText } from '../util.ts';
+import { scanSkill, type SignalReport } from './signals.ts';
 
 export interface SkillSize {
   /** Đường dẫn của SKILL.md trong kho. */
@@ -15,6 +17,31 @@ export interface SkillSize {
   description?: string;
   /** Những gì đọc được từ chính file và thư mục của skill (30/12). Không có khi không tải được SKILL.md. */
   file?: SkillFileFacts;
+  /** `name` trong phần đầu SKILL.md, đúng chữ tác giả ghi (để đếm token phần mô tả). */
+  frontName?: string;
+  /** Nguyên văn SKILL.md, chỉ dùng trong lúc chạy để đếm token; không ghi lên bảng. */
+  text?: string;
+  /** Dấu vân tay nội dung SKILL.md: "sha256:" + mã hex của đúng các byte trong file. */
+  fingerprint?: string;
+  /** Dấu hiệu "skill đụng tới đâu" trong SKILL.md và script của thư mục skill (sources/signals.ts). */
+  signals?: SignalReport;
+}
+
+/** Dấu vân tay của nội dung file. Đổi một ký tự là đổi dấu vân tay. */
+export const fingerprintOf = (text: string) => `sha256:${createHash('sha256').update(text, 'utf8').digest('hex')}`;
+
+const SIGNAL_SCRIPT = /\.(sh|bash|zsh|py|js|mjs|cjs|ts|rb|ps1)$/i;
+const MAX_SCRIPTS = 8;
+const MAX_SCRIPT_BYTES = 100_000;
+
+/** Script trong thư mục skill sẽ đọc để tìm dấu hiệu: tối đa 8 file, mỗi file tối đa 100 KB, theo thứ tự đường dẫn. */
+export function scriptsToScan(entries: TreeEntry[], skillPath: string): TreeEntry[] {
+  const dir = skillPath.includes('/') ? skillPath.slice(0, skillPath.lastIndexOf('/') + 1) : '';
+  return entries
+    .filter((e) => e.type === 'blob' && e.path.startsWith(dir) && SIGNAL_SCRIPT.test(e.path)
+      && !/(^|\/)node_modules\//.test(e.path) && (e.size ?? 0) <= MAX_SCRIPT_BYTES)
+    .sort((a, b) => a.path.localeCompare(b.path))
+    .slice(0, MAX_SCRIPTS);
 }
 
 export interface SkillFileFacts {
@@ -172,8 +199,11 @@ export function readSkillFileFacts(text: string, entries: TreeEntry[], skillPath
   };
 }
 
+const rawUrl = (repo: string, path: string) => `https://raw.githubusercontent.com/${repo}/HEAD/${path.split('/').map(encodeURIComponent).join('/')}`;
+
 /** Đo độ dài cho từng skill { key, repo, slug }. Kho lỗi, quá lớn hoặc không có SKILL.md: bỏ qua skill đó. */
-export async function readSkillSizes(fetcher: Fetcher, token: string | undefined, skills: { key: string; repo?: string; slug: string }[]): Promise<Map<string, SkillSize>> {
+/** deadline: quá giờ này thì không đọc script nữa (skill đó không có signals), để lần chạy hằng ngày không quá 300 giây. */
+export async function readSkillSizes(fetcher: Fetcher, token: string | undefined, skills: { key: string; repo?: string; slug: string }[], deadline = Infinity): Promise<Map<string, SkillSize>> {
   const headers: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
   const trees = new Map<string, Promise<TreeEntry[] | undefined>>();
   const tree = (repo: string) => {
@@ -192,11 +222,21 @@ export async function readSkillSizes(fetcher: Fetcher, token: string | undefined
     const file = pickSkillFile(entries, s.slug);
     if (!file) continue;
     try {
-      const text = await getText(fetcher, `https://raw.githubusercontent.com/${s.repo}/HEAD/${file.path.split('/').map(encodeURIComponent).join('/')}`);
+      const text = await getText(fetcher, rawUrl(s.repo, file.path));
       const description = readFrontmatterDescription(text);
+      const frontName = asText(readFrontmatter(text).get('name'));
+      // Đọc các script cùng lúc (tối đa 8). Hết giờ, hay có file đọc lỗi, thì không ghi dấu hiệu cho skill này,
+      // vì báo cáo thiếu file có thể bị đọc nhầm là "không có dấu hiệu".
+      const picked = Date.now() < deadline ? scriptsToScan(entries, file.path) : undefined;
+      const scripts = picked && await Promise.all(picked.map(async (sf) => ({ path: sf.path, text: await getText(fetcher, rawUrl(s.repo!, sf.path)) })))
+        .catch(() => undefined);
       out.set(s.key, {
         path: file.path, words: countWords(text), bytes: file.size ?? new TextEncoder().encode(text).length,
         ...(description ? { description } : {}),
+        ...(frontName ? { frontName } : {}),
+        text,
+        fingerprint: fingerprintOf(text),
+        ...(scripts ? { signals: scanSkill([{ path: file.path, text }, ...scripts]) } : {}),
         file: readSkillFileFacts(text, entries, file.path),
       });
     } catch {

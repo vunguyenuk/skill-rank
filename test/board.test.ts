@@ -79,22 +79,24 @@ test('điểm: ngày đầu chưa có bảng hôm qua thì không có mức tăn
   assert.equal(scoreSkill(s).gain, 0);
   assert.equal(scoreSkill(s).gainBasis, 'none');
 });
-test('điểm: sao mới chỉ cộng khi kho có một skill', () => {
+test('điểm hot-v2: sao của kho không còn tính vào mức tăng hay điểm', () => {
   const single = mergeSkills([res('github', [raw('github', 'solo', 'o/solo', { stars: 150 })])])[0];
-  assert.equal(scoreSkill(single, { stars: 100 }).gain, 50);
-  const shared = mergeSkills([res('anthropic', [raw('anthropic', 'pdf', 'anthropics/skills'), raw('anthropic', 'docx', 'anthropics/skills')]),
-    res('github', [raw('github', 'skills', 'anthropics/skills', { stars: 40500 })])])[0];
-  assert.equal(scoreSkill(shared, { stars: 40000 }).gain, 0);
+  const s = scoreSkill(single, { stars: 100 });
+  assert.equal(s.gain, 0);
+  assert.equal(s.gainBasis, 'none');
+  assert.equal(s.score, 0);
 });
 
-test('điểm: thảo luận và PR đều đặn đẩy skill lên khi mức tăng bằng nhau', () => {
+test('điểm hot-v2: thảo luận và PR không còn cộng vào điểm, vẫn được ghi lại', () => {
   const m: Mention = { source: 'stackoverflow', url: 'u', title: 't', points: 3, comments: 2, repos: ['a/talked'], createdAt: '' };
   const merged = mergeSkills([res('skills.sh', [raw('skills.sh', 'quiet', 'a/quiet', { installs: 200 }), raw('skills.sh', 'talked', 'a/talked', { installs: 200 }),
     raw('skills.sh', 'busy', 'a/busy', { installs: 200 })]), res('stackoverflow', [], [m])]);
   const previous = { 'a/quiet#quiet': { installs: 100 }, 'a/talked#talked': { installs: 100 }, 'a/busy#busy': { installs: 100 } };
   const ranked = rankSkills(merged, { previous, prActivity: new Map([['a/busy', { prs7d: 9, prDays7d: 7 }]]) });
-  assert.equal(ranked[2].slug, 'quiet');
+  assert.ok(ranked.every((r) => r.score === Math.log1p(100)), 'cùng mức tăng thì cùng điểm');
+  assert.deepEqual(ranked.map((r) => r.slug), ['busy', 'quiet', 'talked'], 'bằng điểm thì xếp theo tên');
   assert.equal(ranked.find((r) => r.slug === 'talked')!.discussion, 1 + 3 + 2 * 2);
+  assert.equal(ranked.find((r) => r.slug === 'busy')!.prDays7d, 7);
 });
 
 test('PR: đếm số PR và số ngày có PR trong 7 ngày', async () => {
@@ -130,6 +132,11 @@ test('bảng: chạy đủ từ đầu tới cuối, có nguồn thiếu, chỉ 
   assert.ok(f.calls.filter((c) => c.url.includes('search/issues')).length <= 3);
   assert.equal(new Set(board.skills.map((s) => s.key)).size, board.skills.length, 'không có dòng trùng');
   assert.ok(board.skills.every((s) => (s.mentionCount ?? 0) >= s.mentions.length && s.mentions.length <= 3), 'mentionCount là tổng, mentions giữ tối đa 3');
+  // Không có ANTHROPIC_API_KEY: không có số token nào; nguyên văn SKILL.md không lên bảng.
+  assert.equal(board.tokenModel, undefined);
+  assert.equal(board.scoreFormula, 'hot-v2');
+  assert.ok(board.skills.every((s) => s.skillMdTokens === undefined && s.descriptionTokens === undefined));
+  assert.ok(board.skills.every((s) => !s.size || !('text' in s.size) && !('frontName' in s.size)), 'size chỉ giữ path, words, bytes');
 });
 
 test('bảng: ngày sau dùng số của bảng hôm qua để tính mức tăng 24 giờ', async () => {
@@ -142,9 +149,9 @@ test('bảng: ngày sau dùng số của bảng hôm qua để tính mức tăng
   assert.equal(board.firstDay, false);
 });
 
-test('điểm: bằng điểm thì kho nhiều sao đứng trên (ngày đầu chưa có mức tăng)', () => {
+test('điểm hot-v2: bằng điểm thì xếp theo tên, không theo sao của kho', () => {
   const merged = mergeSkills([res('github', [raw('github', 'aaa', 'o/aaa', { stars: 10 }), raw('github', 'zzz', 'o/zzz', { stars: 5000 })])]);
-  assert.deepEqual(rankSkills(merged).map((r) => r.slug), ['zzz', 'aaa']);
+  assert.deepEqual(rankSkills(merged).map((r) => r.slug), ['aaa', 'zzz']);
 });
 
 test('gộp: tên kiểu "owner/repo" trong danh sách awesome chỉ giữ phần tên', () => {

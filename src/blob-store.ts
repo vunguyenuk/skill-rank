@@ -54,13 +54,15 @@ export function blobStore(api: BlobApi, read: typeof fetch = fetch): BoardStore 
 }
 
 /** Một tệp JSON nhỏ trong cùng kho Blob (ví dụ cache/aiuxplayground.json), để nguồn nhớ trang đã đọc giữa các ngày. */
-export function blobJson<T>(api: BlobApi, pathname: string, read: typeof fetch = fetch): { read(): Promise<T | undefined>; write(v: T): Promise<void> } {
+/** strict: tệp có mà đọc lỗi thì báo lỗi (thay vì coi như chưa có), để sổ chỉ-thêm không bị ghi đè bằng sổ rỗng. */
+export function blobJson<T>(api: BlobApi, pathname: string, read: typeof fetch = fetch, strict = false): { read(): Promise<T | undefined>; write(v: T): Promise<void> } {
   return {
     read: async () => {
       const hit = (await api.list({ prefix: pathname })).blobs.find((b) => b.pathname === pathname);
       if (!hit) return undefined;
       const res = await read(`${hit.url}?v=${Date.now()}`, { cache: 'no-store' });
-      return res.ok ? ((await res.json()) as T) : undefined;
+      if (!res.ok) { if (strict) throw new Error(`HTTP ${res.status} for ${pathname}`); return undefined; }
+      return (await res.json()) as T;
     },
     write: async (v) => {
       await api.put(pathname, JSON.stringify(v), { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/json', cacheControlMaxAge: 60 });

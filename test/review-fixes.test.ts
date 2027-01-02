@@ -37,10 +37,10 @@ test('R2: skills.sh lỗi một ngày thì hôm sau vẫn tính mức tăng từ
   assert.equal(figma.gain, 620, '(9660 - 8420) / 2 ngày');
 });
 
-test('R2: không so số sao lấy từ hai nguồn khác nhau', () => {
+test('R2 (hot-v2): sao không còn tính vào mức tăng, dù cùng hay khác nguồn', () => {
   const [s] = mergeSkills([res('skillsmp', [raw('skillsmp', 'solo', 'o/solo', { stars: 900 })])]);
   assert.equal(scoreSkill(s, { stars: 150, starsFrom: 'github' }).gain, 0);
-  assert.equal(scoreSkill(s, { stars: 850, starsFrom: 'skillsmp' }).gain, 50);
+  assert.equal(scoreSkill(s, { stars: 850, starsFrom: 'skillsmp' }).gain, 0);
 });
 
 test('R3: kho một skill giữ được hạng hôm qua dù hôm nay skills.sh mới thấy tên skill', async () => {
