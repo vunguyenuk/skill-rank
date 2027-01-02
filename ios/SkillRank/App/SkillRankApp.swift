@@ -48,7 +48,7 @@ struct SkillRankApp: App {
     }
 }
 
-/// Thanh tab có sẵn của iPhone: Today, Fields, Saved.
+/// Thanh tab có sẵn của iPhone (Figma 402:7015, 02/01): Explore, Search, Watch, Settings.
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -56,7 +56,7 @@ struct RootView: View {
     @Environment(SavedSkills.self) private var saved
     @State private var selection: AppTab =
         (BoardStore.captureFlag("-ci-saved-compare") ||
-         BoardStore.captureFlag("-ci-saved-hint")) ? .saved : .today
+         BoardStore.captureFlag("-ci-saved-hint")) ? .watch : .explore
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage("appearance") private var tabAppearance = "dark"
 
@@ -66,12 +66,13 @@ struct RootView: View {
 
     /// Thứ tự tab và icon của Teera ở một chỗ, để cầu nối tô màu thanh tab luôn khớp số tab thật.
     enum AppTab: Hashable, CaseIterable {
-        case today, fields, saved
+        case explore, search, watch, settings
         var outlineIcon: String {
             switch self {
-            case .today: return "teera-sun-03"
-            case .fields: return "teera-four-modules"
-            case .saved: return "teera-library"
+            case .explore: return "teera-sun-03"
+            case .search: return "teera-search-01"
+            case .watch: return "teera-library"
+            case .settings: return "teera-settings-02"
             }
         }
         var solidIcon: String { outlineIcon + "-solid" }
@@ -122,31 +123,39 @@ struct RootView: View {
     private var tabs: some View {
         // Icon của Teera: tab đang chọn dùng bản tô đặc, như trong Figma.
         TabView(selection: $selection) {
-            Tab(value: AppTab.today) {
+            Tab(value: AppTab.explore) {
                 TodayView()
                     .toolbarColorScheme(tabColorScheme, for: .tabBar)
             } label: {
-                Label { Text(L10n.t("Today")) } icon: {
-                    nativeTabIcon(outline: AppTab.today.outlineIcon, solid: AppTab.today.solidIcon, selected: selection == .today)
+                Label { Text(L10n.choose("Explore", "Khám phá")) } icon: {
+                    nativeTabIcon(outline: AppTab.explore.outlineIcon, solid: AppTab.explore.solidIcon, selected: selection == .explore)
                 }
             }
-            Tab(value: AppTab.fields) {
-                FieldsView { filter in
-                    store.pendingFieldFilter = filter
-                    selection = .today
-                }
-                .toolbarColorScheme(tabColorScheme, for: .tabBar)
+            Tab(value: AppTab.search) {
+                SearchView()
+                    .toolbarColorScheme(tabColorScheme, for: .tabBar)
             } label: {
-                Label { Text(L10n.t("Fields")) } icon: {
-                    nativeTabIcon(outline: AppTab.fields.outlineIcon, solid: AppTab.fields.solidIcon, selected: selection == .fields)
+                Label { Text(L10n.choose("Search", "Tìm")) } icon: {
+                    nativeTabIcon(outline: AppTab.search.outlineIcon, solid: AppTab.search.solidIcon, selected: selection == .search)
                 }
             }
-            Tab(value: AppTab.saved) {
+            Tab(value: AppTab.watch) {
                 SavedView()
                     .toolbarColorScheme(tabColorScheme, for: .tabBar)
             } label: {
-                Label { Text(L10n.t("Saved")) } icon: {
-                    nativeTabIcon(outline: AppTab.saved.outlineIcon, solid: AppTab.saved.solidIcon, selected: selection == .saved)
+                Label { Text(L10n.choose("Watch", "Theo dõi")) } icon: {
+                    nativeTabIcon(outline: AppTab.watch.outlineIcon, solid: AppTab.watch.solidIcon, selected: selection == .watch)
+                }
+            }
+            Tab(value: AppTab.settings) {
+                NavigationStack {
+                    SettingsView()
+                        .toolbar(.hidden, for: .navigationBar)
+                }
+                .toolbarColorScheme(tabColorScheme, for: .tabBar)
+            } label: {
+                Label { Text(L10n.t("Settings")) } icon: {
+                    nativeTabIcon(outline: AppTab.settings.outlineIcon, solid: AppTab.settings.solidIcon, selected: selection == .settings)
                 }
             }
         }
@@ -162,7 +171,7 @@ struct RootView: View {
         // Widget: skillrank://skill/<key> mở trang chi tiết, skillrank://today mở Today.
         .onOpenURL { url in
             guard url.scheme == "skillrank" else { return }
-            selection = .today
+            selection = .explore
             if url.host == "skill" {
                 let key = url.pathComponents.dropFirst().joined(separator: "/").removingPercentEncoding ?? ""
                 if Self.isValidSkillKey(key) { store.pendingSkillKey = key }
@@ -210,10 +219,10 @@ struct RootView: View {
         .task {
             NotificationDelegate.shared.onOpenSkill = { key, safetyAlert in
                 if safetyAlert {
-                    selection = .saved
+                    selection = .watch
                     store.pendingSkillKey = nil
                 } else {
-                    selection = .today
+                    selection = .explore
                     store.pendingSkillKey = key
                 }
             }

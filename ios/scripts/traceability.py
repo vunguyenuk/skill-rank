@@ -68,7 +68,7 @@ def validate_manifest(manifest, root=ROOT):
     ids = [r["id"] for r in reqs]
     check(bool(ids) and len(ids) == len(set(ids)), "Missing/duplicate requirement ids")
     baseline = manifest.get("baseline", {})
-    check(baseline == {"ui_tests": 9, "ui_shots": 36, "smoke_shots": 7, "unit_tests": 42, "live_tests": 1}, "Current QA baseline changed; explicit review required")
+    check(baseline == {"ui_tests": 9, "ui_shots": 36, "smoke_shots": 7, "unit_tests": 51, "live_tests": 1}, "Current QA baseline changed; explicit review required")
     for label, contract, count in (("UI test", UI_TESTS, 9), ("UI screenshot", UI_SHOTS, 36), ("smoke screenshot", SMOKE_SHOTS, 7)):
         check(len(contract) == count and len(set(contract)) == count, f"{label} count/uniqueness differs from baseline")
     source = read_text(root / UI_SOURCE)
@@ -85,7 +85,7 @@ def validate_manifest(manifest, root=ROOT):
     units = manifest.get("unit_cases", {})
     offline, live = units.get("offline", []), units.get("live", [])
     all_units = offline + live
-    check(len(offline) == 42 and len(live) == 1, "Unit/live coverage count changed")
+    check(len(offline) == 51 and len(live) == 1, "Unit/live coverage count changed")
     check(Counter(all_units) == Counter(unit_declarations(root)), "Unit/live test names differ from actual XCTest core source")
     check(live == ["BoardDecodingTests.testTodaysRealFilesDecode"], "Live decode must be a separate required case")
     workflow = read_text(root / WORKFLOW)
@@ -318,11 +318,11 @@ def main():
                 print("::error title=Traceability SHA gate::" + str(exc))
                 return 1
             print("Verified checkout:", checkout)
-        print(f"Traceability preflight PASS: {len(manifest['requirements'])} requirements; 43 unit/live cases, 9 XCTest cases, 43 images.")
+        print(f"Traceability preflight PASS: {len(manifest['requirements'])} requirements; 52 unit/live cases, 9 XCTest cases, 43 images.")
         summary = os.getenv("GITHUB_STEP_SUMMARY")
         if summary:
             with open(summary, "a") as output:
-                output.write("## Traceability preflight PASS\n11 requirements; 43 unit/live cases, 9 XCTest cases, 43 images. Source references and exact PR checkout verified.\n")
+                output.write("## Traceability preflight PASS\n11 requirements; 52 unit/live cases, 9 XCTest cases, 43 images. Source references and exact PR checkout verified.\n")
         return 0
     qa = ROOT / "ios/qa"
     qa.mkdir(exist_ok=True)

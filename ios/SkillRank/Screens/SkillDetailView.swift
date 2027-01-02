@@ -38,10 +38,12 @@ struct SkillDetailView: View {
     }
 
     var body: some View {
+        let current = currentSkill ?? skill
         ScrollView {
+            // Figma 600:8365 (02/01): tiêu đề, Before you install (4 ô riêng), What it can touch, lệnh cài,
+            // Hot Score (riêng, chỉ lượt cài), Versions. Thiếu dữ liệu ở đâu thì ô đó nói rõ.
             VStack(alignment: .leading, spacing: SR.Space.s20) {
                 titleBlock
-                StatsStrip(stats: stripStats)
                 if installBlocked {
                     SRBanner(message: L10n.t("A safety check reported Warn or Fail. The install command is unavailable. Review the latest check before use."),
                              tone: .warning)
@@ -52,23 +54,11 @@ struct SkillDetailView: View {
                 if store.isStale || store.isOffline {
                     SRBanner(message: L10n.choose("Showing cached checks. Safety status may have changed since this board.", "Đang hiển thị kết quả đã lưu. Trạng thái an toàn có thể đã thay đổi kể từ bảng này."), tone: .warning)
                 }
-                DetailPanel {
-                    SectionTitle(title: L10n.t("Before you install"))
-                    if let audit = currentNotice?.audit ?? currentSkill?.audit {
-                        SafetyChecks(audit: audit, showsDivider: false)
-                    } else {
-                        Text(L10n.t("Not checked yet"))
-                            .srFont(.bodySM)
-                            .foregroundStyle(Color.sr.textSecondary)
-                    }
-                }
-                if let facts = (currentSkill ?? skill).skillFile { InstallChecksCard(facts: facts) }
-                whyItsHot
-                UsageCard(skill: currentSkill ?? skill, board: store.board ?? board, days: rankDays)
-                QuickStatsCard(skill: currentSkill ?? skill)
-                if !installBlocked { InstallCard(skill: currentSkill ?? skill) }
-                PromptBlock(title: L10n.t("Remove · Claude or Codex"), prompt: removePrompt,
-                            copied: copied == .remove) { copy(.remove) }
+                EvidenceCard(skill: current)
+                SignalsCard(skill: current)
+                if !installBlocked { InstallCard(skill: current) }
+                HotScoreCard(skill: current, board: store.board ?? board, gains: gainChart.series, dates: gainChart.dates)
+                VersionsCard(skill: current)
                 Text(L10n.t("SkillRank never installs anything. You copy the command and run it yourself."))
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textTertiary)
@@ -90,7 +80,6 @@ struct SkillDetailView: View {
         .background(Color.sr.bgRaised)
         // Lịch sử 30 ngày chỉ tải khi có người mở trang chi tiết, mỗi ngày một lần.
         .task(id: store.board?.revision) { await store.loadHistoryIfNeeded() }
-        .task(id: board.date) { shareImage = ShareCard.image(skill: skill, boardDate: board.date) }
     }
 
     // MARK: - Phần trên cùng
@@ -101,18 +90,6 @@ struct SkillDetailView: View {
             Capsule().fill(Color.sr.borderStrong).frame(width: 36, height: 5).padding(.top, 6)
                 .accessibilityHidden(true)
             HStack {
-                // Ảnh chia sẻ dựng sẵn khi mở trang (ShareCard), gửi qua bảng chia sẻ của iPhone.
-                if let shareImage {
-                    ShareLink(item: shareImage,
-                              preview: SharePreview(L10n.choose("\(skill.name) on SkillRank", "\(skill.name) trên SkillRank"), image: shareImage)) {
-                        Text(L10n.t("Share"))
-                            .srFont(.labelMD)
-                            .foregroundStyle(Color.sr.textPrimary)
-                            .padding(.horizontal, SR.Space.s20)
-                            .frame(minHeight: SR.Size.controlLg)
-                    }
-                    .accessibilityHint(L10n.choose("Shares an image with \(skill.name)’s hot score and rank", "Chia sẻ ảnh điểm xu hướng và thứ hạng của \(skill.name)"))
-                }
                 Spacer()
                 Button(L10n.t("Done")) { dismiss() }
                     .srFont(.labelMD)
@@ -191,6 +168,19 @@ struct SkillDetailView: View {
         }
         let days = series.compactMap { $0 }.count
         return (series, dates, Self.chartSubtitle(days: days, onThisPhone: onThisPhone, hasNote: note != nil), note)
+    }
+
+    /// Lượt cài tăng mỗi ngày từ history.json (bộ gom ghi từ 30/12). Ngày không có số theo ngày thì để trống.
+    private var gainChart: (series: [Double?], dates: [String]) {
+        let dates = ScoreHistory.dates(endingAt: board.date)
+        guard let history = store.historyForBoard else {
+            return (dates.map { $0 == board.date && skill.gainBasis == "installs" ? skill.gain : nil }, dates)
+        }
+        let points = history.skills[skill.key] ?? [:]
+        return (dates.map { day in
+            guard let p = points[day], p.gainBasis == "installs" else { return nil }
+            return p.gain
+        }, dates)
     }
 
     /// Hạng 9 ngày gần nhất từ history.json của bộ gom. Chưa có history.json thì không hiện thẻ.

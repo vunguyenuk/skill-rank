@@ -273,13 +273,15 @@ struct DailyChart: View {
     let subtitle: String
     /// Câu ghi chú dưới cột (ví dụ điểm trước 23/12 bị bỏ vì công thức cũ).
     var note: String?
+    var title: String = L10n.t("Hot score per day")
+    var emptyText: String = L10n.choose("No score history yet.", "Chưa có lịch sử điểm.")
 
     private var window: ScorePlotWindow { ScorePlotWindow(series) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: SR.Space.s12) {
             VStack(alignment: .leading, spacing: SR.Space.s4) {
-                Text(L10n.t("Hot score per day"))
+                Text(title)
                     .srFont(.labelMD)
                     .foregroundStyle(Color.sr.textPrimary)
                 Text(subtitle)
@@ -287,7 +289,7 @@ struct DailyChart: View {
                     .foregroundStyle(Color.sr.textSecondary)
             }
             if window.values.isEmpty {
-                Text(L10n.choose("No score history yet.", "Chưa có lịch sử điểm."))
+                Text(emptyText)
                     .srFont(.bodySM)
                     .foregroundStyle(Color.sr.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 64)

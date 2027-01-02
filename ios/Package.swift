@@ -10,7 +10,7 @@ let package = Package(
         .target(
             name: "SkillRankCore",
             path: "SkillRank/Data",
-            sources: ["Board.swift", "BoardRevision.swift", "BoardStore.swift", "LocalHistory.swift", "DailyNotification.swift", "Overlap.swift", "SavedWatch.swift", "L10n.swift", "DataLog.swift"]
+            sources: ["Board.swift", "BoardRevision.swift", "BoardStore.swift", "LocalHistory.swift", "DailyNotification.swift", "Overlap.swift", "SavedWatch.swift", "Evidence.swift", "L10n.swift", "DataLog.swift"]
         ),
         .testTarget(
             name: "SkillRankCoreTests",

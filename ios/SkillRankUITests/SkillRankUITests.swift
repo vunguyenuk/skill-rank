@@ -41,8 +41,8 @@ final class SkillRankUITests: XCTestCase {
     // isHittable alone can be true for a partially obscured control. Evidence of
     // the final board action must show the entire control clear of the tab.
     private func revealAboveFloatingTab(_ element: XCUIElement, in app: XCUIApplication) {
-        let todayTab = tab("Today", app: app)
-        XCTAssertTrue(todayTab.waitForExistence(timeout: 5), "Native Today tab must exist")
+        let todayTab = tab("Explore", app: app)
+        XCTAssertTrue(todayTab.waitForExistence(timeout: 5), "Native Explore tab must exist")
         func hasClearance() -> Bool {
             guard element.exists, element.isHittable, todayTab.exists else { return false }
             let control = element.frame
@@ -137,23 +137,23 @@ final class SkillRankUITests: XCTestCase {
         tap(app.buttons["notify-save"], in: app)
         XCTAssertEqual(time.value as? String, "8:30")
         tap(app.buttons["Not Now"], in: app)
-        XCTAssertTrue(tab("Today", app: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(tab("Explore", app: app).waitForExistence(timeout: 5))
     }
 
     func testSavedEmptyLightAndSettingsAppearance() {
         let app = launch(appearance: "light")
-        tap(tab("Saved", app: app), in: app)
-        XCTAssertTrue(app.staticTexts["Save skills to compare them later"].waitForExistence(timeout: 5))
+        tap(tab("Watch", app: app), in: app)
+        XCTAssertTrue(app.staticTexts["Save skills to watch them"].waitForExistence(timeout: 5))
         capture("saved-empty-light", app: app)
         audit("saved-empty-light", app: app)
-        tap(tab("Today", app: app), in: app)
+        tap(tab("Explore", app: app), in: app)
         XCTAssertTrue(app.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
         capture("today-light-matched", app: app)
         tap(app.buttons["today-skill-qa/demo/alpha"], in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         capture("skill-detail-light", app: app)
         tap(app.buttons["Done"], in: app)
-        tap(app.buttons["Settings"], in: app)
+        tap(tab("Settings", app: app), in: app)
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
         capture("settings-light", app: app)
         audit("settings-light", app: app)
@@ -167,23 +167,28 @@ final class SkillRankUITests: XCTestCase {
         waitForExpectations(timeout: 5)
         Thread.sleep(forTimeInterval: 2)
         capture("settings-dark", app: app)
-        let back = app.buttons["Back to Today"]
-        XCTAssertTrue(back.waitForExistence(timeout: 5) && back.isHittable, "Back must remain reachable when Settings is scrolled")
-        back.tap()
-        XCTAssertTrue(app.textFields["Search skills"].waitForExistence(timeout: 5))
+        // Settings là một tab (02/01): về Explore bằng thanh tab.
+        let explore = tab("Explore", app: app)
+        XCTAssertTrue(explore.waitForExistence(timeout: 5) && explore.isHittable, "Tab bar must remain reachable from Settings")
+        explore.tap()
+        XCTAssertTrue(app.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
         capture("today-dark-after-appearance", app: app)
     }
 
     func testTodaySearchKeyboardAndDetailSave() {
         let app = launch()
+        XCTAssertTrue(app.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
+        audit("today-dark", app: app)
+        // Tab Search (Figma 605:9535): tìm theo việc, kết quả cùng dòng bằng chứng.
+        tap(tab("Search", app: app), in: app)
         let field = app.textFields["Search skills"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        audit("today-dark", app: app)
         tap(field, in: app)
-        field.typeText("qa-alpha")
+        field.typeText("accessibility contrast")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["2 skills match \"accessibility contrast\""].waitForExistence(timeout: 5))
         capture("today-search-keyboard", app: app)
-        let row = app.buttons["today-skill-qa/demo/alpha"]
+        let row = app.buttons["search-skill-qa/demo/alpha"]
         tap(row, in: app)
         XCTAssertTrue(app.buttons["Save skill"].waitForExistence(timeout: 5))
         capture("skill-detail-dark", app: app)
@@ -196,7 +201,7 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
         tap(app.buttons["Done"], in: app)
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 8), "Search keyboard must stay dismissed after closing detail")
-        let savedTab = tab("Saved", app: app)
+        let savedTab = tab("Watch", app: app)
         XCTAssertTrue(savedTab.waitForExistence(timeout: 5) && savedTab.isHittable)
         savedTab.tap()
         XCTAssertTrue(app.buttons["saved-row-qa/demo/alpha"].waitForExistence(timeout: 5))
@@ -208,7 +213,7 @@ final class SkillRankUITests: XCTestCase {
         attachReview("today-expanded-dark", app: fullBoard)
         XCTAssertFalse(overflow.exists)
         revealAboveFloatingTab(more, in: fullBoard)
-        XCTAssertEqual(more.label, "Show all 12 skills")
+        XCTAssertEqual(more.label, "Show all 13 skills")
         capture("today-show-more-dark", app: fullBoard)
         more.tap()
         XCTAssertTrue(overflow.waitForExistence(timeout: 5), "Expanded view must contain remaining real matching rows")
@@ -221,42 +226,43 @@ final class SkillRankUITests: XCTestCase {
 
     func testRepeatedUndoRestoresBothSavedItems() {
         let app = launch(saved: true)
-        // Tab Fields (30/12): một dòng mỗi lĩnh vực; chạm dòng thì Today lọc đúng lĩnh vực đó.
-        tap(tab("Fields", app: app), in: app)
-        let design = app.buttons["field-row-Design"]
+        // Search: lọc theo lĩnh vực (Figma 605:9535) thay cho tab Fields cũ.
+        tap(tab("Search", app: app), in: app)
+        let design = app.buttons["search-field-Design"]
         XCTAssertTrue(design.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["field-row-none"].exists, "Skills with no field get their own row")
-        attachReview("fields-dark", app: app)
-        audit("fields-dark", app: app)
+        XCTAssertTrue(app.buttons["search-field-none"].exists, "Skills with no field get their own chip")
         tap(design, in: app)
-        let fieldChip = app.buttons["today-field-chip"]
-        XCTAssertTrue(fieldChip.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["today-skill-qa/demo/gamma"].exists, "Engineering skill must be filtered out of Design")
-        attachReview("today-field-filter-dark", app: app)
-        tap(fieldChip, in: app)
-        XCTAssertTrue(app.buttons["today-skill-qa/demo/gamma"].waitForExistence(timeout: 5))
-        // Thẻ mới trong chi tiết, từ chính SKILL.md và history.json.
+        XCTAssertTrue(app.buttons["search-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["search-skill-qa/demo/gamma"].exists, "Engineering skill must be filtered out of Design")
+        attachReview("search-field-filter-dark", app: app)
+        audit("search-field-filter-dark", app: app)
+        tap(design, in: app)
+        XCTAssertTrue(app.buttons["search-skill-qa/demo/gamma"].waitForExistence(timeout: 5))
+        // Chi tiết theo hướng thẩm định: 4 ô bằng chứng riêng, dấu hiệu, lệnh cài, phiên bản.
+        tap(tab("Explore", app: app), in: app)
         tap(app.buttons["today-skill-qa/demo/beta"], in: app)
-        XCTAssertTrue(app.staticTexts["When you install it"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Before you install"].waitForExistence(timeout: 5))
+        let tested = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Tested by SkillRank: Not tested yet")).firstMatch
+        XCTAssertTrue(tested.waitForExistence(timeout: 5), "SkillRank has not run any skill, so Tested stays Not tested yet")
         attachReview("skill-detail-top-dark", app: app)
-        reveal(app.staticTexts["Quick stats"], in: app)
-        attachReview("skill-detail-quick-stats-dark", app: app)
+        reveal(app.staticTexts["What it can touch"], in: app)
+        attachReview("skill-detail-signals-dark", app: app)
         let command = app.staticTexts["install-command"]
         reveal(command, in: app)
         XCTAssertEqual(command.label, "npx skills add qa/demo --skill qa-beta -a claude-code")
         attachReview("skill-detail-install-dark", app: app)
+        reveal(app.staticTexts["Versions"], in: app)
+        attachReview("skill-detail-versions-dark", app: app)
         tap(app.buttons["Done"], in: app)
-        tap(app.buttons["today-skill-qa/demo/alpha"], in: app)
-        reveal(app.staticTexts["Usage"], in: app)
-        attachReview("skill-detail-usage-dark", app: app)
-        tap(app.buttons["Done"], in: app)
-        // Bảng giải thích điểm hot: ví dụ là skill đứng đầu bảng thật.
-        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ranked by hot score")).firstMatch, in: app)
-        XCTAssertTrue(app.staticTexts["The 4 parts"].waitForExistence(timeout: 5))
-        attachReview("hot-score-sheet-dark", app: app)
-        tap(app.buttons["Done"], in: app)
+        // Explore: Trending 7 days chỉ hiện khi đủ 7 ngày số thật; Most installed xếp theo tổng lượt cài.
+        tap(app.buttons["explore-sort-installed"], in: app)
+        let alphaRow = app.buttons["today-skill-qa/demo/alpha"]
+        XCTAssertTrue(alphaRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(alphaRow.label.contains("1,000 installs"), "Most installed shows the real total: \(alphaRow.label)")
+        attachReview("explore-most-installed-dark", app: app)
+        tap(app.buttons["explore-sort-hot"], in: app)
         // Settings dạng dòng tóm tắt, mở trang Daily updates và Your fields.
-        tap(app.buttons["Settings"], in: app)
+        tap(tab("Settings", app: app), in: app)
         let daily = app.buttons["settings-daily-updates-row"]
         XCTAssertTrue(daily.waitForExistence(timeout: 5))
         XCTAssertEqual(daily.value as? String, "2 of 2 skills")
@@ -277,8 +283,7 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertEqual(app.switches["field-toggle-Product"].value as? String, "0")
         attachReview("settings-your-fields-dark", app: app)
         tap(app.buttons["Back to Settings"], in: app)
-        tap(app.buttons["Back to Today"], in: app)
-        tap(tab("Saved", app: app), in: app)
+        tap(tab("Watch", app: app), in: app)
         for key in ["alpha", "beta"] {
             tap(app.buttons["saved-actions-qa/demo/\(key)"], in: app)
             tap(app.buttons["Remove from Saved"], in: app)
@@ -294,7 +299,7 @@ final class SkillRankUITests: XCTestCase {
 
     func testCompareKeepAndUndo() {
         let app = launch(saved: true)
-        tap(tab("Saved", app: app), in: app)
+        tap(tab("Watch", app: app), in: app)
         XCTAssertTrue(app.buttons["Compare them"].waitForExistence(timeout: 5))
         attachReview("saved-dark", app: app)
         tap(app.buttons["Compare them"], in: app)
@@ -302,6 +307,7 @@ final class SkillRankUITests: XCTestCase {
         capture("compare-dark", app: app)
         audit("compare-dark", app: app)
         XCTAssertTrue(app.staticTexts["How they differ"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["BEFORE YOU INSTALL"].exists, "Compare shows both skills' evidence on one scale")
         attachReview("compare-top-dark", app: app)
         let headToHead = app.staticTexts["HEAD TO HEAD"]
         reveal(headToHead, in: app)
@@ -342,23 +348,25 @@ final class SkillRankUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Can’t load today’s board"].waitForExistence(timeout: 5))
         capture("today-offline-dark", app: app)
         tap(app.buttons["Try Again"], in: app)
-        XCTAssertTrue(app.textFields["Search skills"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
         app.terminate()
         app = launch(mode: "cached", appearance: "light")
         XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 5))
         capture("today-cached-light", app: app)
         tap(app.buttons["Try Again"], in: app)
-        XCTAssertTrue(app.textFields["Search skills"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
     }
 
     func testVietnameseLanguageAndLegalSettings() {
         let app = launch()
-        tap(app.buttons["Settings"], in: app)
+        tap(tab("Settings", app: app), in: app)
         tap(app.buttons["language-picker"], in: app)
         tap(app.buttons["Tiếng Việt"], in: app)
-        XCTAssertTrue(tab("Hôm nay", app: app).waitForExistence(timeout: 8))
+        XCTAssertTrue(tab("Khám phá", app: app).waitForExistence(timeout: 8))
+        tap(tab("Khám phá", app: app), in: app)
+        XCTAssertTrue(app.buttons["today-skill-qa/demo/alpha"].waitForExistence(timeout: 5))
         capture("today-vietnamese-dark", app: app)
-        tap(app.buttons["Cài đặt"], in: app)
+        tap(tab("Cài đặt", app: app), in: app)
         let privacy = app.buttons["legal-privacy"]
         for _ in 0..<6 {
             if privacy.isHittable { break }
@@ -375,23 +383,23 @@ final class SkillRankUITests: XCTestCase {
         }
         tap(picker, in: app)
         tap(app.buttons["English"], in: app)
-        XCTAssertTrue(tab("Today", app: app).waitForExistence(timeout: 8))
+        XCTAssertTrue(tab("Explore", app: app).waitForExistence(timeout: 8))
     }
 
     func testSafetyTipAndUncheckedDetail() {
         let app = launch(tips: true)
-        let next = app.buttons["Next"]
-        XCTAssertTrue(next.waitForExistence(timeout: 8))
-        tap(next, in: app)
-        let gotIt = app.buttons["Got it"]
-        XCTAssertTrue(gotIt.waitForExistence(timeout: 8))
+        // Explore (02/01): dòng chưa có kết quả quét ghi rõ "Safety not checked" bằng chữ, không chỉ bằng màu.
+        let gamma = app.buttons["today-skill-qa/demo/gamma"]
+        XCTAssertTrue(gamma.waitForExistence(timeout: 8))
+        XCTAssertTrue(gamma.label.contains("Not checked yet"), "Unchecked safety must be stated in the row: \(gamma.label)")
         capture("today-safety-tip-dark", app: app)
-        tap(gotIt, in: app)
-        tap(app.buttons["today-skill-qa/demo/gamma"], in: app)
+        tap(gamma, in: app)
         XCTAssertTrue(app.staticTexts["Not fully safety-checked. SkillRank has no current result showing all three required checks passed."].waitForExistence(timeout: 5))
         capture("skill-detail-unchecked-dark", app: app)
         tap(app.buttons["Done"], in: app)
+        tap(tab("Search", app: app), in: app)
         let field = app.textFields["Search skills"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
         tap(field, in: app)
         field.typeText("no-matching-fixture")
         XCTAssertTrue(app.staticTexts["No skills on today’s board match."].waitForExistence(timeout: 5))
@@ -416,17 +424,17 @@ final class SkillRankUITests: XCTestCase {
         capture("notification-sheet-accessibility-large-light", app: app)
         tap(close, in: app)
         tap(app.buttons["Not Now"], in: app)
-        tap(tab("Saved", app: app), in: app)
+        tap(tab("Watch", app: app), in: app)
         capture("saved-empty-accessibility-large-light", app: app)
-        XCTAssertTrue(tab("Today", app: app).exists)
-        tap(tab("Today", app: app), in: app)
+        XCTAssertTrue(tab("Explore", app: app).exists)
+        tap(tab("Explore", app: app), in: app)
         let row = app.buttons["today-skill-qa/demo/alpha"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(row.frame.height, 100, "Accessibility rows must expand instead of clipping text into fixed heights")
         capture("today-accessibility-large-light", app: app)
         tap(row, in: app)
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
-        // Detail sheet at the largest tested text size: the top bar must grow, not clip Share and Done.
+        // Detail sheet at the largest tested text size: the top bar must grow, not clip Done.
         XCTAssertTrue(app.buttons["Done"].isHittable)
         attachReview("skill-detail-accessibility-large-light", app: app)
         audit("skill-detail-accessibility-large-light", app: app)

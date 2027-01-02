@@ -152,6 +152,22 @@
       {
         "id": "411:530",
         "name": "Explicit safety tip example fixture"
+      },
+      {
+        "id": "600:8365",
+        "name": "Skill detail · thẩm định"
+      },
+      {
+        "id": "601:8705",
+        "name": "Explore"
+      },
+      {
+        "id": "605:9535",
+        "name": "Search"
+      },
+      {
+        "id": "606:8583",
+        "name": "Watch"
       }
     ],
     "open_findings": [
@@ -309,7 +325,7 @@
     "ui_tests": 9,
     "ui_shots": 36,
     "smoke_shots": 7,
-    "unit_tests": 42,
+    "unit_tests": 51,
     "live_tests": 1
   },
   "ui_cases": {
@@ -411,7 +427,16 @@
       "HardeningRegressionTests.testHistoryWindowDoesNotDiscardNewerDaysOnOldInput",
       "HardeningRegressionTests.testDailyPlanUsesSameDayRevisionAndRejectsOlderPlan",
       "HardeningRegressionTests.testSafetyOutboxRetriesAfterFailureAndDoesNotDuplicateAfterDelivery",
-      "HardeningRegressionTests.testCaptureFlagsAreInertInRelease"
+      "HardeningRegressionTests.testCaptureFlagsAreInertInRelease",
+      "EvidenceTests.testSafetyUsesOnlyTheThreeScannersSkillsShShows",
+      "EvidenceTests.testSafetyWarnFailAndMissingAreStatedNotHidden",
+      "EvidenceTests.testMaintenanceComesFromTheSkillFolderAndUnknownKeepsItsReason",
+      "EvidenceTests.testCompatibilityIsTheAuthorsWordsAndTestedIsNeverClaimed",
+      "EvidenceTests.testSignalsDistinguishNotReadFromNotSeenAndQuoteTheLine",
+      "EvidenceTests.testVersionLinesNewestFirstWithMeasuredChanges",
+      "EvidenceTests.testSavedSkillAlertsOnlyWhenANewVersionAddsTerminalOrTools",
+      "EvidenceTests.testTrendingNeedsSevenFullDaysAndMostInstalledSortsByTotal",
+      "EvidenceTests.testSearchByTaskMatchesEveryWordAcrossNameDescriptionAndField"
     ],
     "live": [
       "BoardDecodingTests.testTodaysRealFilesDecode"
@@ -980,6 +1005,84 @@
       "review_checks": [
         "Review warning/not safety-checked state and unavailable install prompt with real data; unit tests alone do not establish safety UI parity.",
         "Inspect real fixture safety tip and unchecked detail captures; actual provider failure/permission behavior requires additional device evidence."
+      ]
+    },
+    {
+      "id": "SR-20",
+      "title": "Evaluation direction · evidence, signals, versions, Explore/Search/Watch/Settings tabs",
+      "figma": [
+        "600:8365",
+        "601:8705",
+        "605:9535",
+        "606:8583",
+        "402:7015"
+      ],
+      "sources": [
+        {
+          "path": "ios/SkillRank/Data/Evidence.swift",
+          "symbol": "Evidence"
+        },
+        {
+          "path": "ios/SkillRank/Components/EvidenceViews.swift",
+          "symbol": "EvidenceCard"
+        },
+        {
+          "path": "ios/SkillRank/Components/EvidenceViews.swift",
+          "symbol": "SignalsCard"
+        },
+        {
+          "path": "ios/SkillRank/Components/EvidenceViews.swift",
+          "symbol": "VersionsCard"
+        },
+        {
+          "path": "ios/SkillRank/Components/EvidenceViews.swift",
+          "symbol": "EvidenceSkillRow"
+        },
+        {
+          "path": "ios/SkillRank/Screens/SearchView.swift",
+          "symbol": "SearchView"
+        },
+        {
+          "path": "ios/SkillRank/Screens/TodayView.swift",
+          "symbol": "TodayView"
+        },
+        {
+          "path": "ios/SkillRank/Data/SavedWatch.swift",
+          "symbol": "checkVersions"
+        }
+      ],
+      "ui_tests": [
+        "testTodaySearchKeyboardAndDetailSave",
+        "testRepeatedUndoRestoresBothSavedItems",
+        "testSafetyTipAndUncheckedDetail"
+      ],
+      "unit_tests": [
+        "EvidenceTests.testSafetyUsesOnlyTheThreeScannersSkillsShShows",
+        "EvidenceTests.testSafetyWarnFailAndMissingAreStatedNotHidden",
+        "EvidenceTests.testMaintenanceComesFromTheSkillFolderAndUnknownKeepsItsReason",
+        "EvidenceTests.testCompatibilityIsTheAuthorsWordsAndTestedIsNeverClaimed",
+        "EvidenceTests.testSignalsDistinguishNotReadFromNotSeenAndQuoteTheLine",
+        "EvidenceTests.testVersionLinesNewestFirstWithMeasuredChanges",
+        "EvidenceTests.testSavedSkillAlertsOnlyWhenANewVersionAddsTerminalOrTools",
+        "EvidenceTests.testTrendingNeedsSevenFullDaysAndMostInstalledSortsByTotal",
+        "EvidenceTests.testSearchByTaskMatchesEveryWordAcrossNameDescriptionAndField"
+      ],
+      "ui_shots": [
+        "today-search-keyboard",
+        "skill-detail-dark",
+        "skill-detail-scrolled-dark",
+        "today-safety-tip-dark",
+        "skill-detail-unchecked-dark",
+        "today-search-empty-dark"
+      ],
+      "smoke_shots": [
+        "today-dark",
+        "skill-detail-dark"
+      ],
+      "review_checks": [
+        "Compare detail cards (4 bordered evidence cells, What it can touch, Install, Hot Score, Versions) with 600:8365.",
+        "Every missing fact reads Not checked yet / Unknown / Not read yet with its reason; no number is invented or shown as 0.",
+        "Explore, Search and Watch headers, chips and rows match 601:8705, 605:9535, 606:8583; tab bar matches 402:7015."
       ]
     }
   ],

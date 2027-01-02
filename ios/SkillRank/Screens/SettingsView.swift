@@ -3,7 +3,8 @@ import UserNotifications
 
 /// Màn Settings (Figma "Settings · v2" 495:9595, 30/12): mỗi phần là dòng tóm tắt, chạm để mở trang riêng.
 struct SettingsView: View {
-    var backTitle = L10n.t("Today")
+    /// nil khi Settings là một tab (02/01): không có nút quay lại.
+    var backTitle: String? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -104,7 +105,9 @@ struct SettingsView: View {
             .padding(.bottom, SR.Space.s20)
         }
         // Keep navigation reachable when long Settings sections are scrolled.
-        .safeAreaInset(edge: .top, spacing: 0) { SettingsBackBar(title: backTitle) { dismiss() } }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let backTitle { SettingsBackBar(title: backTitle) { dismiss() } }
+        }
         .background(Color.sr.bgCanvas)
         .toolbar(.hidden, for: .navigationBar)
         // Keep the native glass tab's scheme in sync even while this destination is pushed.

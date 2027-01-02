@@ -1,69 +1,44 @@
 import SwiftUI
 import UIKit
 
-/// Màn Today: bảng của sáng nay, lọc "For you" theo lĩnh vực đã chọn hoặc "All".
+/// Tab Explore (Figma 601:8705, 02/01): bảng sáng nay, xếp theo Hot today (lượt cài tăng hôm nay trên skills.sh),
+/// Trending 7 days (tổng lượt cài tăng 7 ngày, chỉ khi đủ 7 ngày số theo ngày) hoặc Most installed (tổng lượt cài).
+/// Mỗi dòng có ba chấm bằng chứng riêng (An toàn, Duy trì, Tương thích), không gộp thành điểm.
+/// Tên kiểu giữ là TodayView để bản đồ kiểm thử (traceability) và widget vẫn trỏ đúng.
 struct TodayView: View {
     @Environment(BoardStore.self) private var store
     @Environment(\.openURL) private var openURL
-    @AppStorage("selectedFields") private var selectedFieldsRaw = "Design,Engineering"
-    @State private var filter: Filter = .forYou
-    @State private var query = ""
+    @State private var sort: ExploreSort = .hotToday
     @State private var viewportHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var retrying = false
     @State private var openSkill: BoardSkill?
-    @State private var showsSettings = false
-    @State private var showsScoreHelp = false
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(DailyNotification.minutesKey) private var dailyBoardMinutes = 8 * 60
-    @AppStorage("todayTipsSeen") private var tipsSeen = false
     @AppStorage("notificationsOffNoteHidden") private var offNoteHidden = false
     @State private var notificationsOn = true
-    @State private var showScoreTip = false
-    @State private var showBadgeTip = false
-    @State private var advancingTip = false
-    /// Neo khi cuộn (Figma "Today · Scrolled" 316:6885): tiêu đề lớn đã cuộn khuất, và ô tìm kiếm đã chạm thanh trên.
+    /// Neo khi cuộn: tiêu đề lớn đã khuất thì hiện thanh nhỏ "Explore".
     @State private var titleOut = false
-    @State private var controlsPinned = false
-    private static let scrollSpace = "todayScroll"
+    private static let scrollSpace = "exploreScroll"
     private static let barHeight: CGFloat = 44
 
-    /// Bản dựng thử trên máy Mac của GitHub không hiện gợi ý, để ảnh chụp giữ đúng màn.
-    private var isCIRun: Bool {
-        return BoardStore.captureFlag("-ci-open-first-skill") || BoardStore.captureFlag("-ci-skip-onboarding")
-    }
-
-    /// Today chỉ có For you và All (Vu 30/12: không lặp nút lọc lĩnh vực với tab Fields).
-    /// Lọc theo lĩnh vực chỉ đến từ tab Fields, và hiện thêm đúng một chip của lĩnh vực đó.
-    enum Filter: Hashable { case forYou, all, field(FieldFilter) }
-
-    /// App hiện 10 skill đầu của All hoặc của lĩnh vực đã chọn (src/board.ts).
+    /// App hiện 10 skill đầu; "Show all" mở phần còn lại của bảng (src/board.ts giữ 50).
     private let visibleCount = 10
     @State private var showsAllRows = false
-
-    private var selectedFields: Set<String> {
-        Set(selectedFieldsRaw.split(separator: ",").map(String.init).filter { !$0.isEmpty })
-    }
 
     var body: some View {
         NavigationStack {
             board
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(isPresented: $showsSettings) { SettingsView() }
         }
     }
 
     private var board: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SR.Space.s16) {
-                ScreenHeader(title: L10n.t("Today"), summary: summaryLine,
-                             trailingIcon: "teera-settings-02", trailingLabel: L10n.t("Settings"),
-                             trailingAction: { showsSettings = true },
-                             summaryAction: store.board == nil ? nil : { showsScoreHelp = true },
-                             summaryHint: L10n.t("Explains how the hot score works"))
+                ScreenHeader(date: BoardDateLine.header(store.board), title: L10n.choose("Explore", "Khám phá"), summary: summaryLine)
                     .onGeometryChange(for: Bool.self) { proxy in
-                        // Dòng tiêu đề lớn (cao 40) đã đi khuất mép trên.
                         proxy.frame(in: .named(Self.scrollSpace)).minY < -40
                     } action: { titleOut = $0 }
 
@@ -73,13 +48,11 @@ struct TodayView: View {
                     }
                 }
 
-                // Figma 2436391950409595772: lúc đang tải và lúc bảng hôm nay chưa ra cũng có ô tìm kiếm và hàng chip.
                 if store.phase != .failedNothingSaved {
-                    controls(showBanners: true)
-                        .onGeometryChange(for: Bool.self) { proxy in
-                            // Ô tìm kiếm chạm chỗ của nó trong thanh neo (dưới tiêu đề nhỏ 44, đệm trên 4).
-                            proxy.frame(in: .named(Self.scrollSpace)).minY <= Self.barHeight + SR.Space.s4
-                        } action: { controlsPinned = $0 }
+                    ForEach(banners, id: \.message) { banner in
+                        SRBanner(message: banner.message, tone: banner.tone)
+                    }
+                    sortChips
                 }
 
                 if store.board != nil && (store.isStale || store.isOffline) {
@@ -100,31 +73,22 @@ struct TodayView: View {
             .padding(.top, SR.Space.s8)
             .padding(.bottom, SR.Space.s20)
         }
-        // Keep illustrated empty states vertically centered in the available content area.
-        // At accessibility sizes, retain natural expansion/scrolling rather than enforcing a large minimum.
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
-        .onChange(of: filter) { _, _ in showsAllRows = false }
-        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: sort) { _, _ in showsAllRows = false }
         .coordinateSpace(name: Self.scrollSpace)
         .background(Color.sr.bgCanvas)
         .overlay(alignment: .top) {
             if titleOut && !dynamicTypeSize.isAccessibilitySize && store.phase != .failedNothingSaved { pinnedHeader }
         }
         .task { notificationsOn = await DailyNotification.isOn() }
+        // Trending 7 days cần history.json: chỉ tải khi người dùng chọn nút này, mỗi bảng một lần.
+        .task(id: sort) { if sort == .trending7 { await store.loadHistoryIfNeeded() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { notificationsOn = await DailyNotification.isOn() } }
         }
-        .onChange(of: store.board?.date, initial: true) { _, date in
-            guard date != nil, !tipsSeen, !isCIRun, !showScoreTip else { return }
-            Task {
-                try? await Task.sleep(for: .milliseconds(600))
-                if !tipsSeen && openSkill == nil { showScoreTip = true }
-            }
-        }
         .refreshable { await store.refresh(force: true) }
-        // Chạm một skill trên widget: mở đúng trang chi tiết khi bảng đã có.
+        // Chạm một skill trên widget hay thông báo: mở đúng trang chi tiết khi bảng đã có.
         .onChange(of: store.pendingSkillKey, initial: true) { _, _ in openPendingSkill() }
-        .onChange(of: store.pendingFieldFilter, initial: true) { _, _ in applyPendingField() }
         .onChange(of: store.board?.date) { _, _ in openPendingSkill() }
         // Chỉ cho bản dựng thử trên máy Mac của GitHub: mở sẵn skill đầu để chụp màn chi tiết.
         .onChange(of: store.board?.date, initial: true) { _, _ in
@@ -132,14 +96,7 @@ struct TodayView: View {
                 openSkill = store.board?.skills.first
             }
         }
-        .sheet(isPresented: $showsScoreHelp) {
-            HotScoreExplainer()
-                .presentationDetents([.large])
-                .presentationDragIndicator(.hidden)
-                .presentationCornerRadius(SR.Radius.sheet)
-                .presentationBackground(Color.sr.bgRaised)
-        }
-        .sheet(item: $openSkill, onDismiss: dismissSearchKeyboard) { skill in
+        .sheet(item: $openSkill) { skill in
             if let board = store.board {
                 SkillDetailView(skill: skill, board: board)
                     #if DEBUG
@@ -151,74 +108,29 @@ struct TodayView: View {
                     .presentationBackground(Color.sr.bgRaised)
             }
         }
-
     }
 
-    // A result selection ends text entry. Do not restore a keyboard over the tab bar
-    // when the detail sheet closes; keep the query and filtered results intact.
-    private func dismissSearchKeyboard() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-    }
-
-    /// Ô tìm kiếm và hàng chip, cách nhau 12.
-    private func controls(showBanners: Bool = false) -> some View {
-        let duplicated = showBanners && controlsPinned && !dynamicTypeSize.isAccessibilitySize
-        return VStack(alignment: .leading, spacing: SR.Space.s12) {
-            SearchField(text: $query, placeholder: L10n.t("Search skills"))
-                .opacity(duplicated ? 0 : 1)
-                .accessibilityHidden(duplicated)
-                .allowsHitTesting(!duplicated)
-            if showBanners {
-                ForEach(banners, id: \.message) { banner in
-                    SRBanner(message: banner.message, tone: banner.tone)
-                }
-            }
-            ChipRow {
-                FilterChip(label: forYouLabel, dot: nil, count: chipCount(.forYou), isOn: filter == .forYou) { filter = .forYou }
-                FilterChip(label: L10n.t("All"), dot: nil, count: chipCount(.all), isOn: filter == .all) { filter = .all }
-                if case .field(let picked) = filter {
-                    // Chạm lại chip lĩnh vực thì bỏ lọc, về All.
-                    FilterChip(label: fieldLabel(picked), dot: fieldDot(picked), count: chipCount(filter), isOn: true) { filter = .all }
-                        .accessibilityHint(L10n.choose("Clears this field and shows all skills", "Bỏ lọc lĩnh vực, hiện tất cả skill"))
-                        .accessibilityIdentifier("today-field-chip")
-                }
-            }
-            .opacity(duplicated ? 0 : 1)
-            .accessibilityHidden(duplicated)
-            .allowsHitTesting(!duplicated)
+    /// Hot today · Trending 7 days · Most installed.
+    private var sortChips: some View {
+        ChipRow {
+            FilterChip(label: L10n.choose("Hot today", "Nóng hôm nay"), dot: Color.sr.textTertiary, isOn: sort == .hotToday) { sort = .hotToday }
+                .accessibilityIdentifier("explore-sort-hot")
+            FilterChip(label: L10n.choose("Trending 7 days", "Tăng 7 ngày"), dot: Color.sr.textTertiary, isOn: sort == .trending7) { sort = .trending7 }
+                .accessibilityIdentifier("explore-sort-trending")
+            FilterChip(label: L10n.choose("Most installed", "Cài nhiều nhất"), dot: Color.sr.textTertiary, isOn: sort == .mostInstalled) { sort = .mostInstalled }
+                .accessibilityIdentifier("explore-sort-installed")
         }
     }
 
-    /// Thanh neo khi cuộn: "Today" 17 SemiBold giữa, nút cài đặt phải; khi ô tìm kiếm chạm thanh thì
-    /// ô tìm kiếm và hàng chip dính ngay dưới (đệm 4/20/12/20). Nền canvas kéo lên tới thanh trạng thái, viền dưới 1px.
+    /// Thanh neo khi cuộn: "Explore" 17 SemiBold giữa, viền dưới 1px.
     private var pinnedHeader: some View {
         VStack(spacing: 0) {
-            ZStack {
-                Text(L10n.t("Today"))
-                    .srFont(.navTitle)
-                    .foregroundStyle(Color.sr.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                HStack {
-                    Spacer()
-                    Button { showsSettings = true } label: {
-                        SRIcon(name: "teera-settings-02", size: 24)
-                            .foregroundStyle(Color.sr.iconSecondary)
-                            .frame(width: SR.Size.controlLg, height: SR.Size.controlLg)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressableStyle())
-                    .accessibilityLabel(L10n.t("Settings"))
-                    .accessibilityInputLabels([L10n.t("Settings"), L10n.choose("Preferences", "Tùy chọn")])
-                }
-                .padding(.trailing, SR.Space.s20 - 10)
-            }
-            .frame(height: Self.barHeight)
-            if controlsPinned {
-                controls()
-                    .padding(.horizontal, SR.Space.s20)
-                    .padding(.top, SR.Space.s4)
-                    .padding(.bottom, SR.Space.s12)
-            }
+            Text(L10n.choose("Explore", "Khám phá"))
+                .srFont(.navTitle)
+                .foregroundStyle(Color.sr.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.barHeight)
             Rectangle().fill(Color.sr.borderSubtle).frame(height: 1)
         }
         .background(Color.sr.bgCanvas, ignoresSafeAreaEdges: .top)
@@ -227,40 +139,16 @@ struct TodayView: View {
     @ViewBuilder
     private var content: some View {
         if let board = store.board {
-            let matches = rows(from: board)
-            let visibleRows = trimmedQuery.isEmpty && !showsAllRows ? Array(matches.prefix(visibleCount)) : matches
+            let matches = ExploreRanking.sorted(board.skills.filter { !$0.hasFailedAudit }, by: sort, history: store.historyForBoard)
+            let visibleRows = showsAllRows ? matches : Array(matches.prefix(visibleCount))
             if visibleRows.isEmpty {
-                if !trimmedQuery.isEmpty {
-                    Text(L10n.t("No skills on today’s board match."))
-                        .srFont(.bodyMD)
-                        .foregroundStyle(Color.sr.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, SR.Space.s20)
-               } else {
-                    EmptyState(icon: "teera-information-circle",
-                               title: L10n.t("Nothing in this field today"),
-                               message: L10n.t("Switch to All to see the whole board."),
-                               actionTitle: L10n.t("Show All")) { filter = .all }
-                        .frame(minHeight: 320)
-                }
-           } else {
+                emptySort
+            } else {
                 VStack(spacing: 0) {
-                    let firstUnchecked = visibleRows.firstIndex(where: \.isUnchecked)
                     ForEach(Array(visibleRows.enumerated()), id: \.element.id) { index, skill in
-                        Button {
-                            dismissSearchKeyboard()
-                            openSkill = skill
-                        } label: {
-                            SkillRow(skill: skill,
-                                     position: index + 1,
-                                     showsDivider: index < visibleRows.count - 1,
-                                     firstDay: board.firstDay,
-                                     scoreTip: index == 0 ? $showScoreTip : nil,
-                                     badgeTip: index == firstUnchecked ? $showBadgeTip : nil,
-                                     onScoreTip: { nextTip(hasBadge: firstUnchecked != nil) },
-                                     onBadgeTip: { showBadgeTip = false },
-                                     onScoreTipDismiss: scoreTipClosed,
-                                     onBadgeTipDismiss: { tipsSeen = true })
+                        Button { openSkill = skill } label: {
+                            EvidenceSkillRow(skill: skill, metric: metric(for: skill),
+                                             showsDivider: index < visibleRows.count - 1)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle())
@@ -273,14 +161,14 @@ struct TodayView: View {
                         }
                     }
                 }
-                .padding(.horizontal, SR.Space.s16)
-                .padding(.vertical, SR.Space.s4)
-                .srCard()
-                if trimmedQuery.isEmpty && matches.count > visibleCount {
+                if matches.count > visibleCount {
                     SRButton(title: showsAllRows ? L10n.choose("Show Top 10", "Hiện Top 10") : L10n.choose("Show all \(matches.count) skills", "Hiện tất cả \(matches.count) skill"), style: .secondary, fullWidth: true) {
                         showsAllRows.toggle()
                     }
                     .accessibilityIdentifier("today-show-more")
+                }
+                if sort == .mostInstalled && !board.coverage.isEmpty {
+                    coverageSection(board.coverage)
                 }
             }
         } else if store.phase == .loading {
@@ -295,7 +183,8 @@ struct TodayView: View {
             EmptyState(illustration: "Illustration-ConnectivityHub-Dark",
                        icon: "teera-alert-circle",
                        title: L10n.t("Can’t load today’s board"),
-                       message: L10n.t("Connect to the internet and try again. Your saved skills are still on the Saved tab."),
+                       message: L10n.choose("Connect to the internet and try again. Your watched skills are still on the Watch tab.",
+                                            "Hãy kết nối mạng rồi thử lại. Skill bạn theo dõi vẫn ở tab Theo dõi."),
                        actionTitle: L10n.t("Try Again")) {
                 Task { await store.refresh(force: true) }
             }
@@ -303,36 +192,88 @@ struct TodayView: View {
         }
     }
 
+    /// Trending 7 days chưa đủ số: nói thật còn bao nhiêu ngày, không cộng dồn phần có được.
+    @ViewBuilder
+    private var emptySort: some View {
+        if sort == .trending7 {
+            let days = ExploreRanking.daysWithDailyInstalls(history: store.historyForBoard)
+            EmptyState(icon: "teera-information-circle",
+                       title: L10n.choose("Not enough days yet", "Chưa đủ ngày"),
+                       message: store.historyForBoard == nil
+                           ? L10n.choose("Loading the daily install history…", "Đang tải lịch sử lượt cài theo ngày…")
+                           : L10n.choose("Trending needs 7 days of daily install numbers from skills.sh. SkillRank has \(days) so far.",
+                                         "Cần số lượt cài theo ngày của 7 ngày từ skills.sh. SkillRank mới có \(days) ngày."),
+                       actionTitle: L10n.choose("Show Hot today", "Xem Nóng hôm nay")) { sort = .hotToday }
+                .frame(minHeight: 320)
+        } else {
+            EmptyState(icon: "teera-information-circle",
+                       title: L10n.choose("No install numbers on this board", "Bảng này chưa có số lượt cài"),
+                       message: L10n.choose("skills.sh did not give install numbers for these skills.", "skills.sh chưa cho số lượt cài của các skill này."),
+                       actionTitle: L10n.choose("Show Hot today", "Xem Nóng hôm nay")) { sort = .hotToday }
+                .frame(minHeight: 320)
+        }
+    }
+
+    /// Top lâu năm của skills.sh không có trên bảng hôm nay, kèm lý do (chỉ xem, không mở chi tiết vì không có bằng chứng).
+    private func coverageSection(_ entries: [CoverageEntry]) -> some View {
+        let sorted = entries.sorted { $0.installs > $1.installs }
+        return VStack(alignment: .leading, spacing: SR.Space.s8) {
+            Text(L10n.choose("Also in the skills.sh all-time top, not on today’s board", "Cũng trong top lâu năm của skills.sh, không có trên bảng hôm nay"))
+                .srFont(.labelMD)
+                .foregroundStyle(Color.sr.textPrimary)
+                .padding(.top, SR.Space.s8)
+            ForEach(Array(sorted.enumerated()), id: \.element.id) { index, entry in
+                VStack(alignment: .leading, spacing: SR.Space.s4) {
+                    HStack(alignment: .firstTextBaseline, spacing: SR.Space.s8) {
+                        Text(entry.name).srFont(.titleMD).foregroundStyle(Color.sr.textPrimary).lineLimit(1)
+                        if let repo = entry.repo {
+                            Text(repo).srFont(.monoBody).foregroundStyle(Color.sr.textTertiary).lineLimit(1).truncationMode(.middle)
+                        }
+                        Spacer(minLength: SR.Space.s8)
+                        Text(L10n.choose("\(ScoreText.grouped(entry.installs)) installs", "\(ScoreText.grouped(entry.installs)) lượt cài"))
+                            .srFont(.bodySMMedium).foregroundStyle(Color.sr.textPrimary).monospacedDigit().fixedSize()
+                    }
+                    Text(coverageReason(entry))
+                        .srFont(.bodySM)
+                        .foregroundStyle(Color.sr.textSecondary)
+                }
+                .padding(.vertical, SR.Space.s12)
+                .overlay(alignment: .bottom) {
+                    if index < sorted.count - 1 { Rectangle().fill(Color.sr.borderSubtle).frame(height: 1) }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func coverageReason(_ entry: CoverageEntry) -> String {
+        switch entry.reason {
+        case "scan-flagged":
+            return L10n.choose("Left off: a skills.sh scanner reports Warn or Fail", "Không lên bảng: một dịch vụ quét của skills.sh báo Warn hoặc Fail")
+        case "install-pattern":
+            return L10n.choose("Left off: installs grew in an unusual pattern", "Không lên bảng: lượt cài tăng bất thường")
+        default:
+            return L10n.choose("Fewer installs gained today than the top 50", "Lượt cài tăng hôm nay thấp hơn top 50")
+        }
+    }
+
+    private func metric(for skill: BoardSkill) -> String? {
+        switch sort {
+        case .hotToday:
+            guard skill.gainBasis == "installs" else { return nil }
+            return L10n.choose("+\(ScoreText.grouped(Int(skill.gain))) installs", "+\(ScoreText.grouped(Int(skill.gain))) lượt cài")
+        case .trending7:
+            return ExploreRanking.sevenDayGain(key: skill.key, history: store.historyForBoard)
+                .map { L10n.choose("+\(ScoreText.grouped(Int($0))) in 7 days", "+\(ScoreText.grouped(Int($0))) trong 7 ngày") }
+        case .mostInstalled:
+            return skill.installs.map { L10n.choose("\(ScoreText.grouped($0)) installs", "\(ScoreText.grouped($0)) lượt cài") }
+        }
+    }
+
     private func openPendingSkill() {
         guard let key = store.pendingSkillKey, let board = store.board else { return }
         store.pendingSkillKey = nil
-        if let skill = board.skills.first(where: { $0.key == key }) {
-            showScoreTip = false
-            openSkill = skill
-        }
-    }
-
-    /// Thẻ 1 đóng: bấm Next thì sang thẻ 2 (nếu có dòng chưa kiểm an toàn), còn lại coi như đã xem.
-    private func scoreTipClosed() {
-        if !advancingTip { tipsSeen = true }
-    }
-
-    /// Bấm Next ở thẻ 1: đóng thẻ 1 rồi mở thẻ 2 khi thẻ 1 đã đóng hẳn. Không chờ sự kiện đóng của
-    /// thẻ 1 (có bản iOS không báo), và chờ đủ lâu để iPhone mở được thẻ mới.
-    private func nextTip(hasBadge: Bool) {
-        guard hasBadge else {
-            showScoreTip = false
-            tipsSeen = true
-            return
-        }
-        advancingTip = true
-        showScoreTip = false
-        Task {
-            try? await Task.sleep(for: .milliseconds(650))
-            showBadgeTip = true
-            try? await Task.sleep(for: .milliseconds(300))
-            advancingTip = false
-        }
+        if let skill = board.skills.first(where: { $0.key == key }) { openSkill = skill }
     }
 
     /// Chưa hỏi thì hỏi quyền; đã bị từ chối thì mở phần thông báo trong Settings của iPhone.
@@ -342,92 +283,28 @@ struct TodayView: View {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                     await UIApplication.shared.open(url)
                 }
-           } else {
+            } else {
                 notificationsOn = await DailyNotification.requestAndSchedule()
             }
         }
     }
 
-    private var forYouLabel: String {
-        let n = selectedFields.count
-        return n == 0 ? L10n.t("For you") : L10n.choose("For you · \(n) field\(n == 1 ? "" : "s")", "Dành cho bạn · \(n) lĩnh vực")
-    }
-
-    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
-
-    /// Số skill của từng nút lọc (Figma 30/12), đếm trên đúng danh sách Today dùng, chưa tính chữ gõ.
-    /// Chưa có bảng thì không hiện số.
-    private func chipCount(_ chip: Filter) -> Int? {
-        guard let board = store.board else { return nil }
-        return skills(for: chip, in: board.skills.filter { !$0.hasFailedAudit }).count
-    }
-
-    private func skills(for chip: Filter, in skills: [BoardSkill]) -> [BoardSkill] {
-        switch chip {
-        case .all:
-            return skills
-        case .forYou:
-            return selectedFields.isEmpty ? skills : skills.filter { !selectedFields.isDisjoint(with: $0.fields) }
-        case .field(let picked):
-            return skills.filter(picked.matches)
-        }
-    }
-
-    private func fieldLabel(_ picked: FieldFilter) -> String {
-        switch picked {
-        case .field(let f): return L10n.t(f.rawValue)
-        case .none: return L10n.t("No field yet")
-        }
-    }
-
-    private func fieldDot(_ picked: FieldFilter) -> Color? {
-        if case .field(let f) = picked { return f.color }
-        return nil
-    }
-
-    /// Chạm một dòng ở tab Fields: lọc Today theo lĩnh vực đó, xoá chữ đang gõ để thấy cả nhóm.
-    private func applyPendingField() {
-        guard let picked = store.pendingFieldFilter else { return }
-        store.pendingFieldFilter = nil
-        query = ""
-        filter = .field(picked)
-    }
-
-    /// Lọc theo chip rồi theo chữ gõ (tên và mô tả). Không gõ gì: 10 skill đầu; có gõ: mọi skill khớp trên bảng.
-    private func rows(from board: Board) -> [BoardSkill] {
-        // Skill có bên kiểm của skills.sh ghi "fail" không hiện trên Today.
-        let skills = board.skills.filter { !$0.hasFailedAudit }
-        let byChip = self.skills(for: filter, in: skills)
-        let q = trimmedQuery
-        guard !q.isEmpty else { return byChip }
-        return byChip.filter { $0.name.localizedCaseInsensitiveContains(q) || ($0.description ?? "").localizedCaseInsensitiveContains(q) }
-    }
-
     // MARK: - Chữ trên đầu màn
-
-    private static var boardLocalDateString: String {
-        SRDate.formatter(format: "yyyy-MM-dd", locale: SRDate.posix,
-                         timeZone: TimeZone(identifier: "Asia/Ho_Chi_Minh") ?? .gmt).string(from: Date())
-    }
 
     private var summaryLine: String? {
         guard let board = store.board else {
             return store.phase == .loading ? L10n.t("Loading today’s board…") : L10n.t("No board on this phone yet.")
         }
-        let total = board.skills.count
-        let base: String
-        if store.isStale {
-            base = L10n.choose("Board from \(board.date) · \(total) skills", "Bảng ngày \(board.date) · \(total) skill")
-        } else if board.date != Self.boardLocalDateString {
-            base = L10n.choose("Latest board: \(board.date) · \(total) skills", "Bảng mới nhất: \(board.date) · \(total) skill")
-        } else if board.firstDay {
-            base = L10n.choose("First board today · \(total) skills", "Bảng đầu tiên hôm nay · \(total) skill")
-        } else {
-            let newCount = board.skills.filter(\.isNew).count
-            base = newCount > 0 ? L10n.choose("\(newCount) new on your board · \(total) skills", "\(newCount) skill mới · \(total) skill") : L10n.choose("\(total) skills on today’s board", "\(total) skill trong bảng hôm nay")
+        let day = BoardDateLine.short(board.date)
+        let stale = store.isStale ? L10n.choose(" · older board", " · bảng cũ") : ""
+        switch sort {
+        case .hotToday:
+            return L10n.choose("\(day) · ranked by installs gained today on skills.sh", "\(day) · xếp theo lượt cài tăng hôm nay trên skills.sh") + stale
+        case .trending7:
+            return L10n.choose("\(day) · ranked by installs gained in the last 7 days", "\(day) · xếp theo lượt cài tăng 7 ngày qua") + stale
+        case .mostInstalled:
+            return L10n.choose("\(day) · ranked by total installs on skills.sh", "\(day) · xếp theo tổng lượt cài trên skills.sh") + stale
         }
-        // Nhãn cột HOT SCORE trong thẻ đã bỏ (Vu, 23/12): nói cách xếp hạng ở dòng này.
-        return base + L10n.t(" · Ranked by hot score")
     }
 
     private var banners: [(message: String, tone: SRBanner.Tone)] {
@@ -441,10 +318,23 @@ struct TodayView: View {
         }
         if !board.missing.isEmpty {
             let names = board.missing.map { SourceInfo.displayName[$0.source] ?? $0.source }
-            let left = max(0, SourceInfo.totalSources - board.missing.count)
             let who = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + L10n.choose(" and ", " và ") + names.last!
-            list.append((L10n.choose("\(who) didn’t answer at 7:00. Scores use the other \(left) sources.", "\(who) không phản hồi lúc 7:00. Điểm tính từ \(left) nguồn còn lại."), .warning))
+            list.append((L10n.choose("\(who) didn’t answer at 7:00. Facts from it may be from an earlier day, shown with their date.",
+                                     "\(who) không phản hồi lúc 7:00. Dữ kiện từ nguồn này có thể là của ngày trước, có ghi ngày."), .warning))
         }
         return list
+    }
+}
+
+/// Dòng ngày trên đầu màn (Figma: "SATURDAY, JANUARY 2") và ngày ngắn ("Jan 2"), lấy từ ngày của bảng.
+enum BoardDateLine {
+    static func header(_ board: Board?) -> String? {
+        guard let board, let date = SRDate.boardDay(board.date) else { return nil }
+        return SRDate.formatter(format: "EEEE, MMMM d", locale: L10n.locale, timeZone: .gmt).string(from: date).uppercased(with: L10n.locale)
+    }
+
+    static func short(_ day: String) -> String {
+        guard let date = SRDate.boardDay(day) else { return day }
+        return SRDate.formatter(template: "MMMd", locale: L10n.locale, timeZone: .gmt).string(from: date)
     }
 }
