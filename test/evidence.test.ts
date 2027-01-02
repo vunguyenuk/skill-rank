@@ -207,3 +207,24 @@ test('quét: dịch vụ API còn trả mà trang skills.sh không hiện (Runla
   assert.deepEqual(scans.notShownOnPage?.map((r) => [r.provider, r.auditedAt]),
     [['Runlayer', '2026-02-26T16:11:43.664Z'], ['ZeroLeaks', '2026-04-16T08:13:04.747Z']]);
 });
+
+test('bảng mang theo các bản SKILL.md của từng skill, mới nhất trước, kèm allowed-tools của từng bản', async () => {
+  const base = fakeFetch(skillsSh(1));
+  const md = '---\nname: figma-auto-layout-pro\ndescription: Auto layout help\nallowed-tools: Bash, Read\n---\nUse it.\n';
+  const withFile = (async (url: string, init?: RequestInit) => {
+    if (url.includes('/figma-tools/figma-auto-layout-pro/git/trees/')) return Response.json({ tree: [{ path: 'skills/figma-auto-layout-pro/SKILL.md', type: 'blob', size: md.length }] });
+    if (url.includes('raw.githubusercontent.com/figma-tools/figma-auto-layout-pro/') && url.endsWith('/SKILL.md')) return new Response(md);
+    return base(url, init);
+  }) as typeof base;
+  let saved: SkillVersions | undefined = {};
+  const store = { read: async () => saved, write: async (v: SkillVersions) => { saved = v; } };
+  const b = await runDaily(withFile, memoryStore(), { now: at('2026-12-21'), vercelOidcToken: 't', prTop: 0, versions: store });
+  const row = rowOf(b, 'figma-auto-layout-pro');
+  assert.ok(row.skillMd, 'fixture có SKILL.md');
+  assert.deepEqual(row.versions?.map((v) => [v.fingerprint, v.firstSeen]), [[row.skillMd!.fingerprint, '2026-12-21']]);
+  assert.deepEqual(row.versions?.[0].allowedTools, ['Bash', 'Read']);
+  // Bản cũ hơn đã có trong sổ: bảng ghi cả hai, mới trước cũ.
+  saved = { [row.skillId!]: [{ fingerprint: 'sha256:older', firstSeen: '2026-12-01', path: row.skillMd!.path }] };
+  const b2 = await runDaily(withFile, memoryStore(), { now: at('2026-12-21'), vercelOidcToken: 't', prTop: 0, versions: store });
+  assert.deepEqual(rowOf(b2, 'figma-auto-layout-pro').versions?.map((v) => v.firstSeen), ['2026-12-21', '2026-12-01']);
+});

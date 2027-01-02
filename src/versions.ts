@@ -15,6 +15,8 @@ export interface SkillVersion {
   tokenModel?: string;
   /** Số dòng khớp theo từng loại dấu hiệu trong bản này. */
   signalCounts?: Partial<Record<SignalKind, number>>;
+  /** `allowed-tools` ghi trong phần đầu SKILL.md của bản này (đúng chữ tác giả); không có khi chưa đọc được. */
+  allowedTools?: string[];
 }
 
 /** Theo mã skill ổn định (xem skillIdOf trong board.ts): các bản theo thứ tự thấy, cũ trước. */
@@ -28,6 +30,7 @@ export interface SeenVersion {
   skillMdTokens?: number;
   tokenModel?: string;
   signalCounts?: Partial<Record<SignalKind, number>>;
+  allowedTools?: string[];
 }
 
 /** Bản đang có của skill theo dấu vân tay, nếu đã thấy trước đây. */
@@ -63,6 +66,7 @@ export function recordVersions(previous: SkillVersions, seen: SeenVersion[], tod
       ...(s.descriptionTokens !== undefined ? { descriptionTokens: s.descriptionTokens } : {}),
       ...(s.tokenModel ? { tokenModel: s.tokenModel } : {}),
       ...(s.signalCounts ? { signalCounts: s.signalCounts } : {}),
+      ...(s.allowedTools ? { allowedTools: s.allowedTools } : {}),
     });
     firstSeen.set(s.skillId, today);
     added++;

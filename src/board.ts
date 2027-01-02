@@ -10,7 +10,7 @@ import { readSkillSizes, type SkillFileFacts, type SkillSize } from './sources/s
 import { maintenanceOf, readRepoFacts, skillDir, type Maintenance, type RepoFacts } from './sources/repofacts.ts';
 import { descriptionText, readTokenCounts, TOKEN_MODEL, type TokenCounts } from './sources/tokens.ts';
 import type { SignalReport } from './sources/signals.ts';
-import { knownVersion, recordVersions, type SkillVersions } from './versions.ts';
+import { knownVersion, recordVersions, type SkillVersion, type SkillVersions } from './versions.ts';
 
 export interface BoardSkill {
   rank: number;
@@ -70,7 +70,12 @@ export interface BoardSkill {
   signals?: SignalReport;
   /** Kết quả riêng của từng dịch vụ quét, như skills.sh hiện. Không bao giờ gộp thành "an toàn". */
   scans?: SkillScans;
+  /** Các bản SKILL.md đã thấy của skill này, mới nhất trước, tối đa VERSIONS_ON_BOARD (lấy từ sổ history/skill-versions.json). */
+  versions?: SkillVersion[];
 }
+
+/** Số bản SKILL.md gắn kèm mỗi skill trên bảng, để app hiện lịch sử và báo bản mới mà không tải thêm file. */
+export const VERSIONS_ON_BOARD = 10;
 
 /** Kết quả quét của từng dịch vụ trên skills.sh cho một skill. */
 export interface SkillScans {
@@ -279,7 +284,8 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
     const t = tokens.counts.get(s.key);
     return [{ skillId: idOf(s), fingerprint: z.fingerprint, path: z.path,
       ...(t ? { skillMdTokens: t.skillMdTokens, ...(t.descriptionTokens !== undefined ? { descriptionTokens: t.descriptionTokens } : {}), tokenModel: TOKEN_MODEL } : {}),
-      ...(z.signals ? { signalCounts: z.signals.counts } : {}) }];
+      ...(z.signals ? { signalCounts: z.signals.counts } : {}),
+      ...(z.file ? { allowedTools: z.file.allowedTools } : {}) }];
   }), today);
 
   // Số của hôm trước cho phần hôm nay đọc lỗi (kế hoạch 01/01): giữ số cũ, ghi đúng ngày của số đó.
@@ -368,6 +374,10 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
     if (s.stars !== undefined) { e.stars = s.stars; e.starsAt = today; e.starsFrom = s.starsFrom; }
     for (const k of [s.key, ...s.aliases]) snapshot[k] = e;
   }
+  const versionsOf = (s: (typeof ranked)[number]): { versions?: SkillVersion[] } => {
+    const list = recorded.versions[idOf(s)];
+    return list && list.length > 0 ? { versions: [...list].reverse().slice(0, VERSIONS_ON_BOARD) } : {};
+  };
   const board: Board = {
     date: today,
     generatedAt: o.now.toISOString(),
@@ -385,6 +395,7 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       ...(repoFacts.has(s.key) ? { github: repoFacts.get(s.key) } : {}),
       ...tokenFields(tokens.counts.get(s.key)),
       ...newFields(s),
+      ...versionsOf(s),
     })),
     ...(tokens.counts.size > 0 ? { tokenModel: TOKEN_MODEL } : {}),
     scoreFormula: SCORE_FORMULA,
