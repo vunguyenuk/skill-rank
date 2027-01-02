@@ -125,9 +125,8 @@ struct CompareView: View {
     }
 
     private func metaLine(_ item: SavedSkill, board: BoardSkill?) -> String {
-        let publisher = board?.publisher ?? item.publisher
-        let rank = board.map { "#\($0.rank)" }
-        return [publisher, rank].compactMap { $0 }.joined(separator: " · ")
+        // Không hiện số hạng (Vu bỏ số hạng khỏi thiết kế thẩm định, 02/01).
+        board?.publisher ?? item.publisher ?? ""
     }
 
     // MARK: - Đối đầu
