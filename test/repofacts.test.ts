@@ -34,8 +34,8 @@ test('quick stats: fork và giấy phép của kho, commit cuối và người �
     { key: 'anthropics/skills#pdf', repo: 'anthropics/skills', path: 'skills/pdf/SKILL.md' },
     { key: 'a/b#one', repo: 'a/b', path: 'SKILL.md' },
     { key: 'none', path: 'SKILL.md' },
-  ], 2);
-  assert.deepEqual(out.get('anthropics/skills#frontend-design'), { forks: 24899, lastCommit: '2026-09-03T10:00:00Z', contributors: 2 });
+  ], 2, new Date('2026-12-31T00:00:00Z'));
+  assert.deepEqual(out.get('anthropics/skills#frontend-design'), { forks: 24899, lastCommit: '2026-09-03T10:00:00Z', contributors: 2, commits90d: 0 });
   assert.deepEqual(out.get('a/b#one'), { forks: 3, license: 'MIT' });
   assert.equal(out.has('none'), false);
   // Kho đọc một lần cho nhiều skill; commit đọc theo đúng thư mục.
@@ -47,6 +47,7 @@ test('quick stats: fork và giấy phép của kho, commit cuối và người �
 test('quick stats: đủ 100 commit thì ghi là còn nhiều hơn', async () => {
   const many = Array.from({ length: 100 }, (_, i) => ({ author: { login: `u${i % 7}` }, commit: { committer: { date: '2026-12-01T00:00:00Z' } } }));
   const f: Fetcher = async (url) => url.includes('/commits') ? Response.json(many) : Response.json({ forks_count: 1 });
-  const out = await readRepoFacts(f, undefined, [{ key: 'k', repo: 'o/r', path: 'x/SKILL.md' }]);
-  assert.deepEqual(out.get('k'), { forks: 1, lastCommit: '2026-12-01T00:00:00Z', contributors: 7, contributorsMore: true });
+  const out = await readRepoFacts(f, undefined, [{ key: 'k', repo: 'o/r', path: 'x/SKILL.md' }], 4, new Date('2026-12-31T00:00:00Z'));
+  // Cả 5 trang (500 commit) đều trong 90 ngày: ghi 500 kèm "còn nhiều hơn", không đoán số thật.
+  assert.deepEqual(out.get('k'), { forks: 1, lastCommit: '2026-12-01T00:00:00Z', contributors: 7, contributorsMore: true, commits90d: 500, commits90dMore: true });
 });

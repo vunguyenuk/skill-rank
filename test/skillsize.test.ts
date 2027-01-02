@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countScriptFiles, countShellCommands, countWords, pickSkillFile, readFrontmatter, readFrontmatterDescription, readSkillFileFacts, readSkillSizes } from '../src/sources/skillsize.ts';
+import { SIGNAL_KINDS } from '../src/sources/signals.ts';
+import { fingerprintOf, countScriptFiles, countShellCommands, countWords, pickSkillFile, readFrontmatter, readFrontmatterDescription, readSkillFileFacts, readSkillSizes } from '../src/sources/skillsize.ts';
 import type { Fetcher } from '../src/types.ts';
 
 const tree = [
@@ -42,6 +43,8 @@ test('độ dài: đọc cây kho một lần cho nhiều skill cùng kho, đế
     { key: '~#nogit', slug: 'nogit' },
   ]);
   assert.deepEqual(out.get('anthropics/skills#frontend-design'), { path: 'skills/frontend-design/SKILL.md', words: 4, bytes: 4410, text: 'one two three four',
+    fingerprint: fingerprintOf('one two three four'),
+    signals: { checked: [...SIGNAL_KINDS], counts: {}, hits: [], files: ['skills/frontend-design/SKILL.md'] },
     file: { compatibility: null, license: null, allowedTools: [], shellCommands: 0, scriptFiles: 0 } });
   assert.equal(out.get('anthropics/skills#pdf')?.words, 2);
   assert.equal(out.has('broken/repo#x'), false);

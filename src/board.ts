@@ -2,13 +2,15 @@
 import type { Fetcher, Mention, SourceId } from './types.ts';
 import { collectAll, type CollectOptions } from './collect.ts';
 import { mergeSkills } from './merge.ts';
-import { rankSkills, type GainBasis, type Previous } from './score.ts';
+import { lookup, rankSkills, SCORE_FORMULA, type GainBasis, type Previous } from './score.ts';
 import { readPrActivity } from './sources/prs.ts';
 import type { Field } from './fields.ts';
 import { readAudit, screen, type SafetyLabel, type SafetyStats, type SkillAudit } from './safety.ts';
 import { readSkillSizes, type SkillFileFacts, type SkillSize } from './sources/skillsize.ts';
-import { readRepoFacts, type RepoFacts } from './sources/repofacts.ts';
+import { maintenanceOf, readRepoFacts, skillDir, type Maintenance, type RepoFacts } from './sources/repofacts.ts';
 import { readTokenCounts, TOKEN_MODEL, type TokenCounts } from './sources/tokens.ts';
+import type { SignalReport } from './sources/signals.ts';
+import { knownVersion, recordVersions, type SkillVersions } from './versions.ts';
 
 export interface BoardSkill {
   rank: number;
@@ -49,6 +51,55 @@ export interface BoardSkill {
   descriptionTokens?: number;
   /** Token của cả SKILL.md (phần nạp khi dùng skill), đếm bằng Anthropic count_tokens. */
   skillMdTokens?: number;
+  // Các trường dưới đây luôn có trên bảng từ hot-v2 (02/01); bảng cũ đã lưu trước đó không có.
+  /** Mã skill ổn định: kho + đường dẫn thư mục + tên ("owner/repo:skills/pdf:pdf"). Đường dẫn chưa biết thì ghi "?". */
+  skillId?: string;
+  /** Thư mục chứa SKILL.md trong kho ("" là gốc kho); không có khi chưa tìm ra file. */
+  skillPath?: string;
+  /** Ngày của số lượt cài (giờ Việt Nam). Khác ngày của bảng khi skills.sh lỗi hôm nay và số được giữ từ hôm trước. */
+  installsAt?: string;
+  /** Sao của cả kho GitHub. Chỉ để hiện; không dùng xếp hạng. */
+  repo_stars?: number;
+  /** Ngày đọc repo_stars (giờ Việt Nam); khác ngày của bảng khi là số giữ từ hôm trước. */
+  repo_stars_at?: string;
+  /** Duy trì theo riêng thư mục skill: commit cuối, số commit 90 ngày, link lịch sử commit. */
+  maintenance?: Maintenance;
+  /** Phiên bản SKILL.md đang thấy: dấu vân tay, ngày thấy lần đầu, link file. */
+  skillMd?: { fingerprint: string; firstSeen: string; path: string; sourceUrl: string };
+  /** Dấu hiệu "skill đụng tới đâu" kèm dòng trích (sources/signals.ts). Không phải kết luận. */
+  signals?: SignalReport;
+  /** Kết quả riêng của từng dịch vụ quét, như skills.sh hiện. Không bao giờ gộp thành "an toàn". */
+  scans?: SkillScans;
+}
+
+/** Kết quả quét của từng dịch vụ trên skills.sh cho một skill. */
+export interface SkillScans {
+  /** audited: có ít nhất một dịch vụ quét. not-audited: skills.sh chưa có lần quét nào. unknown: không hỏi được. */
+  state: 'audited' | 'not-audited' | 'unknown';
+  reason?: string;
+  results: { provider: string; status: string; riskLevel?: string; auditedAt?: string; summary?: string }[];
+  /** Trang skill trên skills.sh, nơi hiện các kết quả này. */
+  sourceUrl?: string;
+  /** Giờ hỏi skills.sh. */
+  checkedAt?: string;
+}
+
+/** Skill nằm trong top lâu năm của skills.sh (theo tổng lượt cài) mà không lên bảng hôm nay, kèm lý do. */
+export interface CoverageEntry {
+  skillsShId: string;
+  key: string;
+  name: string;
+  repo?: string;
+  installs: number;
+  /** Hạng theo tổng lượt cài trong danh sách All Time của skills.sh hôm nay. */
+  allTimeRank: number;
+  /** Vì sao không có trên bảng: ranked-below (dưới hạng 50 theo Hot Score), scan-flagged (có dịch vụ ghi warn/fail),
+   *  install-pattern (dấu hiệu bơm số). */
+  reason: 'ranked-below' | 'scan-flagged' | 'install-pattern';
+  hotRank?: number;
+  score?: number;
+  scans: SkillScans;
+  sourceUrl: string;
 }
 
 /** Cảnh báo đã quan sát thật, tách khỏi bảng xếp hạng. observedAt là thời điểm hỏi nguồn, không phải thời điểm audit. */
@@ -88,6 +139,10 @@ export interface Board {
   missing: { source: string; error: string }[];
   /** Mô hình đã dùng để đếm descriptionTokens/skillMdTokens; không có khi không đếm được skill nào. */
   tokenModel?: string;
+  /** Phiên bản công thức Hot Score (score.ts). */
+  scoreFormula?: string;
+  /** Top lâu năm của skills.sh không có trên bảng hôm nay, kèm lý do và kết quả quét (kế hoạch 01/01, mục độ phủ). */
+  coverage?: CoverageEntry[];
   /** Lọc an toàn: bao nhiêu skill bị bỏ vì dấu hiệu bơm số, chưa được kiểm, hoặc không qua đủ 3 lần kiểm của skills.sh. */
   safety?: SafetyStats;
   /** Cảnh báo từ nguồn kiểm thật, kể cả skill không còn trong Top 50. Không đồng nghĩa kiểm tra liên tục. */
@@ -103,14 +158,14 @@ const withinSafetyWindow = (at: string, now: Date) => {
   return Number.isFinite(age) && age >= 0 && age < SAFETY_WINDOW_DAYS * 86_400_000;
 };
 
-export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number; maxAudits?: number; measureSize?: boolean; anthropicKey?: string; previousSafety?: PreviousSafety; maxWatchAudits?: number }
+export interface BuildOptions extends CollectOptions { previous?: Previous; previousDays?: number; prTop?: number; size?: number; maxAudits?: number; measureSize?: boolean; anthropicKey?: string; previousBoard?: Board; previousVersions?: SkillVersions; coverageTop?: number; previousSafety?: PreviousSafety; maxWatchAudits?: number }
 
 export async function buildBoard(fetcher: Fetcher, o: BuildOptions): Promise<Board> {
   return (await buildDay(fetcher, o)).board;
 }
 
 /** Bảng của ngày kèm số liệu của mọi skill đã gộp (để mai tính mức tăng, kể cả skill hôm nay chưa lên bảng). */
-export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ board: Board; snapshot: Previous; safetyWatch: SafetyWatchEntry[] }> {
+export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ board: Board; snapshot: Previous; safetyWatch: SafetyWatchEntry[]; versions: SkillVersions }> {
   const startedAt = Date.now();
   const { results, missing } = await collectAll(fetcher, o);
   const merged = mergeSkills(results);
@@ -185,14 +240,110 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
     : await readSkillSizes(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, slug: s.slug })));
   // Fork, giấy phép, commit cuối, người đóng góp cho thẻ Quick stats (sources/repofacts.ts).
   const repoFacts = o.measureSize === false ? new Map<string, RepoFacts>()
-    : await readRepoFacts(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, path: sizes.get(s.key)?.path })));
+    : await readRepoFacts(fetcher, o.githubToken, ranked.map((s) => ({ key: s.key, repo: s.repo, path: sizes.get(s.key)?.path })), 4, o.now);
   // Số token thật của SKILL.md (sources/tokens.ts); không có khóa thì để trống và ghi vào missing.
+  // Bản SKILL.md đã đếm token trước đây (cùng dấu vân tay, cùng mô hình) thì dùng lại số cũ, không gọi lại.
+  const previousVersions = o.previousVersions ?? {};
+  const idOf = (s: { key: string; repo?: string; slug: string }) => skillIdOf(s.repo, sizes.get(s.key)?.path, s.slug);
+  const reused = new Map<string, TokenCounts>();
   const tokenInputs = o.measureSize === false ? [] : ranked.flatMap((s) => {
     const z = sizes.get(s.key);
-    return z?.text !== undefined ? [{ key: s.key, name: z.frontName, description: z.description, text: z.text }] : [];
+    if (z?.text === undefined || !z.fingerprint) return [];
+    const old = knownVersion(previousVersions, idOf(s), z.fingerprint);
+    if (old?.skillMdTokens !== undefined && old.tokenModel === TOKEN_MODEL) {
+      reused.set(s.key, { skillMdTokens: old.skillMdTokens, ...(old.descriptionTokens !== undefined ? { descriptionTokens: old.descriptionTokens } : {}) });
+      return [];
+    }
+    return [{ key: s.key, name: z.frontName, description: z.description, text: z.text }];
   });
-  const tokens = o.measureSize === false ? { counts: new Map<string, TokenCounts>() } : await readTokenCounts(fetcher, o.anthropicKey, tokenInputs, startedAt + 240_000);
-  if (tokens.error) missing.push({ source: 'anthropic-count-tokens', error: tokens.error });
+  const counted = o.measureSize === false ? { counts: new Map<string, TokenCounts>() }
+    : tokenInputs.length === 0 ? { counts: new Map<string, TokenCounts>() }
+    : await readTokenCounts(fetcher, o.anthropicKey, tokenInputs, startedAt + 240_000);
+  if (counted.error) missing.push({ source: 'anthropic-count-tokens', error: counted.error });
+  const tokens = { counts: new Map([...reused, ...counted.counts]) };
+  // Phiên bản SKILL.md: lưu thêm khi dấu vân tay mới, không sửa dòng cũ (versions.ts).
+  const recorded = recordVersions(previousVersions, ranked.flatMap((s) => {
+    const z = sizes.get(s.key);
+    if (!z?.fingerprint) return [];
+    const t = tokens.counts.get(s.key);
+    return [{ skillId: idOf(s), fingerprint: z.fingerprint, path: z.path,
+      ...(t ? { skillMdTokens: t.skillMdTokens, ...(t.descriptionTokens !== undefined ? { descriptionTokens: t.descriptionTokens } : {}), tokenModel: TOKEN_MODEL } : {}),
+      ...(z.signals ? { signalCounts: z.signals.counts } : {}) }];
+  }), today);
+
+  // Số của hôm trước cho phần hôm nay đọc lỗi (kế hoạch 01/01): giữ số cũ, ghi đúng ngày của số đó.
+  const prevSkills = new Map<string, BoardSkill>();
+  for (const p of o.previousBoard?.skills ?? []) for (const k of [p.key, ...(p.aliases ?? [])]) if (!prevSkills.has(k)) prevSkills.set(k, p);
+  const prevOf = (s: { key: string; aliases: string[] }) => [s.key, ...s.aliases].map((k) => prevSkills.get(k)).find((v) => v !== undefined);
+  const scansOf = (skillsShId: string | undefined, previous?: SkillScans): SkillScans => {
+    if (!skillsShId) return { state: 'unknown', reason: 'not listed on skills.sh', results: [] };
+    const sourceUrl = `https://skills.sh/${skillsShId}`;
+    if (!o.vercelOidcToken) return previous ?? { state: 'unknown', reason: 'missing Vercel OIDC token', results: [], sourceUrl };
+    const ob = observations.get(skillsShId);
+    if (!ob || ob.verdict === 'error' || !ob.audit) {
+      if (previous && previous.state !== 'unknown') return previous;
+      return { state: 'unknown', reason: ob ? 'skills.sh audit page could not be read' : 'not checked in this run', results: [], sourceUrl };
+    }
+    return { state: ob.audit.state, results: ob.audit.results.map(({ provider, status, riskLevel, auditedAt, summary }) =>
+      ({ provider, status, ...(riskLevel ? { riskLevel } : {}), ...(auditedAt ? { auditedAt } : {}), ...(summary ? { summary } : {}) })),
+      sourceUrl, checkedAt: observedAt };
+  };
+  const newFields = (s: (typeof ranked)[number]) => {
+    const z = sizes.get(s.key);
+    const f = repoFacts.get(s.key);
+    const prev = prevOf(s);
+    const out: Partial<BoardSkill> & Required<Pick<BoardSkill, 'skillId' | 'maintenance' | 'scans'>> = {
+      skillId: idOf(s),
+      maintenance: maintenanceOf(s.repo, z?.path, f, observedAt),
+      scans: scansOf(s.skillsShId, prev?.scans),
+    };
+    if (z) out.skillPath = skillDir(z.path);
+    if (s.installs !== undefined) out.installsAt = today;
+    else {
+      const p = lookup(o.previous, s);
+      if (p?.installs !== undefined && p.installsAt) { out.installs = p.installs; out.installsAt = p.installsAt; }
+    }
+    if (f?.repoStars !== undefined) { out.repo_stars = f.repoStars; out.repo_stars_at = today; }
+    else if (prev?.repo_stars !== undefined && prev.repo_stars_at) { out.repo_stars = prev.repo_stars; out.repo_stars_at = prev.repo_stars_at; }
+    if (out.maintenance.status === 'unknown' && out.maintenance.reason === 'GitHub commit history could not be read'
+      && prev?.maintenance?.status === 'known' && prev.maintenance.path === out.maintenance.path) out.maintenance = prev.maintenance;
+    if (z?.fingerprint && s.repo) {
+      out.skillMd = { fingerprint: z.fingerprint, firstSeen: recorded.firstSeen.get(out.skillId) ?? today, path: z.path,
+        sourceUrl: `https://github.com/${s.repo}/blob/HEAD/${z.path.split('/').map(encodeURIComponent).join('/')}` };
+    }
+    if (z?.signals) out.signals = z.signals;
+    return out;
+  };
+
+  // Độ phủ: top lâu năm của skills.sh (theo tổng lượt cài) mà không lên bảng hôm nay, kèm lý do và kết quả quét.
+  const onBoard = new Set(ranked.map((s) => s.key));
+  const allTime = merged.filter((s) => s.skillsShId && s.installs !== undefined && s.sources.includes('skills.sh'))
+    .sort((a, b) => b.installs! - a.installs! || a.key.localeCompare(b.key))
+    .slice(0, o.coverageTop ?? 30);
+  const hotIndex = new Map(candidates.map((s, i) => [s.key, i]));
+  // Dùng chung ngân sách hỏi trang quét (maxAudits) với phần lọc an toàn và danh sách kiểm lại.
+  const coverageTodo = allTime.filter((s) => !onBoard.has(s.key) && !observations.has(s.skillsShId!))
+    .slice(0, Math.max(0, maxAudits - observations.size));
+  if (o.vercelOidcToken) {
+    for (let i = 0; i < coverageTodo.length && Date.now() - startedAt < 200_000; i += 4) {
+      const group = coverageTodo.slice(i, i + 4);
+      const results = await Promise.all(group.map((x) => readAudit(fetcher, o.vercelOidcToken!, x.skillsShId!)));
+      group.forEach((x, j) => observations.set(x.skillsShId!, results[j]));
+    }
+  }
+  const coverage: CoverageEntry[] = allTime.flatMap((s, i) => {
+    if (onBoard.has(s.key)) return [];
+    const verdict = observations.get(s.skillsShId!)?.verdict;
+    const flagged = verdict === 'flagged' || notices.has(s.key) || blockedIds.has(s.skillsShId!);
+    const pattern = verdict !== 'pass' && (s.burst || s.cluster || s.webSource);
+    const idx = hotIndex.get(s.key);
+    const c = candidates[idx ?? -1];
+    return [{ skillsShId: s.skillsShId!, key: s.key, name: s.name, ...(s.repo ? { repo: s.repo } : {}), installs: s.installs!, allTimeRank: i + 1,
+      reason: flagged ? 'scan-flagged' : pattern ? 'install-pattern' : 'ranked-below',
+      ...(idx !== undefined ? { hotRank: idx + 1, score: Math.round(c.score * 1000) / 1000 } : {}),
+      scans: scansOf(s.skillsShId), sourceUrl: `https://skills.sh/${s.skillsShId}` } satisfies CoverageEntry];
+  });
+
   const snapshot: Previous = {};
   for (const s of merged) {
     if (s.installs === undefined && s.stars === undefined) continue;
@@ -217,13 +368,16 @@ export async function buildDay(fetcher: Fetcher, o: BuildOptions): Promise<{ boa
       ...(sizes.get(s.key)?.file ? { skillFile: sizes.get(s.key)!.file } : {}),
       ...(repoFacts.has(s.key) ? { github: repoFacts.get(s.key) } : {}),
       ...tokenFields(tokens.counts.get(s.key)),
+      ...newFields(s),
     })),
     ...(tokens.counts.size > 0 ? { tokenModel: TOKEN_MODEL } : {}),
+    scoreFormula: SCORE_FORMULA,
+    ...(coverage.length > 0 ? { coverage } : {}),
     missing,
     safety,
     safetyNotices,
   };
-  return { board, snapshot, safetyWatch };
+  return { board, snapshot, safetyWatch, versions: recorded.versions };
 }
 
 /**
@@ -237,6 +391,12 @@ function skillDescription(size: SkillSize | undefined): string | undefined {
 function tokenFields(t: TokenCounts | undefined): { descriptionTokens?: number; skillMdTokens?: number } {
   if (!t) return {};
   return { ...(t.descriptionTokens !== undefined ? { descriptionTokens: t.descriptionTokens } : {}), skillMdTokens: t.skillMdTokens };
+}
+
+/** Mã skill ổn định: kho + đường dẫn thư mục chứa SKILL.md + tên (kế hoạch 01/01), để hai skill trùng tên không bị gộp.
+ *  Không có kho GitHub thì "~"; chưa tìm ra SKILL.md thì đường dẫn là "?". */
+export function skillIdOf(repo: string | undefined, skillMdPath: string | undefined, slug: string): string {
+  return `${repo ?? '~'}:${skillMdPath === undefined ? '?' : skillDir(skillMdPath)}:${slug}`;
 }
 
 /** Phần "size" trên bảng giữ đúng 3 số như trước; mô tả đã nằm ở "description". */
