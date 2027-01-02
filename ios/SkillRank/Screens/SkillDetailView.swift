@@ -172,11 +172,13 @@ struct SkillDetailView: View {
 
     /// Lượt cài tăng mỗi ngày từ history.json (bộ gom ghi từ 30/12). Ngày không có số theo ngày thì để trống.
     private var gainChart: (series: [Double?], dates: [String]) {
-        let dates = ScoreHistory.dates(endingAt: board.date)
+        let shownBoard = store.board ?? board
+        let shownSkill = currentSkill ?? skill
+        let dates = ScoreHistory.dates(endingAt: shownBoard.date)
         guard let history = store.historyForBoard else {
-            return (dates.map { $0 == board.date && skill.gainBasis == "installs" ? skill.gain : nil }, dates)
+            return (dates.map { $0 == shownBoard.date && shownSkill.gainBasis == "installs" ? shownSkill.gain : nil }, dates)
         }
-        let points = history.skills[skill.key] ?? [:]
+        let points = history.skills[shownSkill.key] ?? [:]
         return (dates.map { day in
             guard let p = points[day], p.gainBasis == "installs" else { return nil }
             return p.gain

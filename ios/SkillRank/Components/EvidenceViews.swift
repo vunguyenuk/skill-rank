@@ -38,6 +38,22 @@ struct EvidenceCell: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        if let url = fact.sourceURL {
+            Button { openURL(url) } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+                .accessibilityAddTraits(.isLink)
+        } else {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+        }
+    }
+
+    private var label: String { "\(fact.title): \(fact.value). \(fact.detail)" }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: SR.Space.s6) {
             HStack(spacing: SR.Space.s8) {
                 EvidenceDot(level: fact.level)
@@ -59,11 +75,6 @@ struct EvidenceCell: View {
         .overlay(RoundedRectangle(cornerRadius: SR.Radius.sm, style: .continuous)
             .strokeBorder(Color.sr.borderSubtle, lineWidth: 1))
         .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(fact.title): \(fact.value). \(fact.detail)")
-        .accessibilityAddTraits(fact.sourceURL != nil ? .isLink : [])
-        .onTapGesture { if let url = fact.sourceURL { openURL(url) } }
-        .accessibilityAction { if let url = fact.sourceURL { openURL(url) } }
     }
 }
 
@@ -265,12 +276,31 @@ struct EvidenceSkillRow: View {
     /// Chữ bên phải (lượt cài tăng hôm nay, 7 ngày, hay tổng). nil thì không hiện.
     let metric: String?
     var showsDivider = true
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let safety = Evidence.safety(skill)
         let maintenance = Evidence.maintenance(skill)
         let compatibility = Evidence.compatibility(skill)
         VStack(alignment: .leading, spacing: SR.Space.s8) {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: SR.Space.s4) {
+                    Text(skill.name)
+                        .srFont(.titleMD)
+                        .foregroundStyle(Color.sr.textPrimary)
+                    if let repo = skill.repo {
+                        Text(repo)
+                            .srFont(.monoBody)
+                            .foregroundStyle(Color.sr.textTertiary)
+                    }
+                    if let metric {
+                        Text(metric)
+                            .srFont(.bodySMMedium)
+                            .foregroundStyle(Color.sr.textPrimary)
+                            .monospacedDigit()
+                    }
+                }
+            } else {
             HStack(alignment: .firstTextBaseline, spacing: SR.Space.s8) {
                 Text(skill.name)
                     .srFont(.titleMD)
@@ -294,11 +324,12 @@ struct EvidenceSkillRow: View {
                         .fixedSize()
                 }
             }
+            }
             if let description = skill.description, !description.isEmpty {
                 Text(description)
                     .srFont(.bodyMD)
                     .foregroundStyle(Color.sr.textSecondary)
-                    .lineLimit(2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ViewThatFits(in: .horizontal) {

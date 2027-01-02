@@ -71,6 +71,9 @@ struct SearchView: View {
             return store.phase == .loading ? L10n.t("Loading today’s board…") : L10n.t("No board on this phone yet.")
         }
         let n = matches.count
+        if trimmed.isEmpty, field != nil {
+            return L10n.choose("\(n) skill\(n == 1 ? "" : "s") in this field on today’s board", "\(n) skill thuộc lĩnh vực này trong bảng hôm nay")
+        }
         if trimmed.isEmpty {
             return L10n.choose("Search by what you want to do · \(board.skills.count) skills on today’s board",
                                "Tìm theo việc bạn cần làm · \(board.skills.count) skill trong bảng hôm nay")

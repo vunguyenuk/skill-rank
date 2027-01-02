@@ -316,7 +316,8 @@ struct DailyChart: View {
     private var accessibleSummary: String {
         let count = window.values.compactMap { $0 }.count
         let gap = window.values.contains { $0 == nil }
-        let base = L10n.choose("Hot score per day. \(subtitle). \(count) of the displayed \(window.values.count) days have a score.", "Điểm xu hướng theo ngày. \(subtitle). Có điểm trong \(count)/\(window.values.count) ngày hiển thị.")
+        if window.values.isEmpty { return "\(title). \(subtitle). \(emptyText)" + (note.map { " " + $0 } ?? "") }
+        let base = L10n.choose("\(title). \(subtitle). \(count) of the displayed \(window.values.count) days have a number.", "\(title). \(subtitle). Có số trong \(count)/\(window.values.count) ngày hiển thị.")
         return base + (gap ? " " + L10n.t("Gaps indicate days with no available score.") : "") + (note.map { " " + $0 } ?? "")
     }
 

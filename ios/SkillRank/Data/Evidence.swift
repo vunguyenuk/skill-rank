@@ -105,6 +105,13 @@ enum Evidence {
                                 detail: ["GitHub · " + L10n.choose("skill folder", "thư mục skill"), lastText].compactMap { $0 }.joined(separator: " · "),
                                 sourceURL: source)
         }
+        if m.status == "known", let last = m.lastCommit.flatMap(isoDay).map(displayDay) {
+            // Đọc được lần sửa cuối nhưng chưa đếm xong 90 ngày: nói đúng phần đã biết.
+            return EvidenceFact(level: .unknown, title: title,
+                                value: L10n.choose("Last change \(last)", "Sửa lần cuối \(last)"),
+                                detail: "GitHub · " + L10n.choose("skill folder · 90-day count not finished", "thư mục skill · chưa đếm xong 90 ngày"),
+                                sourceURL: source)
+        }
         switch m.reason {
         case "not a GitHub repository":
             return EvidenceFact(level: .unknown, title: title, value: L10n.choose("Unknown", "Không rõ"),
